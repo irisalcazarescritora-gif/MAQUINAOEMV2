@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v5-2026-12-28">
+<meta name="maquina-version" content="limpia-v8-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -21,7 +21,8 @@
   nav#subpestanas button{ min-height:54px; padding:8px 14px; font-size:1rem; font-weight:700; font-family:inherit; background:#fff; color:#111; border:3px solid #111; border-radius:10px; cursor:pointer; }
   nav#subpestanas button.activa{ background:#111; color:#fff; }
   nav#subpestanas button .mini{ display:block; font-size:.75rem; font-weight:400; }
-  main{ padding:16px; max-width:1000px; margin:0 auto; }
+  main{ padding:16px; max-width:1560px; margin:0 auto; }
+  #scr-crear, #scr-paso, #scr-capitulos, #scr-capitulo, #scr-revision, #scr-motores, #scr-buscar{ max-width:1020px; }
   section.pantalla{ display:none; }
   section.pantalla.visible{ display:block; }
   h2{ font-size:1.45rem; margin:6px 0 10px; }
@@ -50,11 +51,11 @@
   .tarjeta{ border:3px solid #111; border-radius:10px; padding:16px; margin:12px 0; background:#fff; }
   .tarjeta h3{ margin-top:0; }
   .tarjeta img.portada{ max-width:150px; width:100%; border:2px solid #111; border-radius:6px; display:block; margin:8px 0; }
-  .libreria-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(215px, 1fr)); gap:22px; margin:14px 0 8px; }
+  .libreria-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); gap:16px; margin:14px 0 8px; }
   .vitrina{ border:3px solid #111; border-radius:10px; padding:14px; background:#fff; display:flex; flex-direction:column; gap:8px; }
   .vitrina .cubierta{ position:relative; aspect-ratio:2/3; border:2px solid #111; border-radius:4px 8px 8px 4px; overflow:hidden; box-shadow:inset 10px 0 18px rgba(0,0,0,.28); display:flex; flex-direction:column; justify-content:space-between; padding:16px 14px 14px 20px; color:#f5efe0; text-align:center; }
   .vitrina .cubierta img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  .vitrina .cubierta .c-titulo{ font-size:1.28rem; font-weight:700; line-height:1.3; }
+  .vitrina .cubierta .c-titulo{ font-size:1.12rem; font-weight:700; line-height:1.3; }
   .vitrina .cubierta .c-autor{ font-size:.92rem; letter-spacing:.04em; }
   .vitrina .cubierta .c-formato{ font-size:.78rem; text-transform:uppercase; letter-spacing:.14em; opacity:.85; }
   .vitrina h3{ margin:2px 0 0; font-size:1.12rem; }
@@ -74,6 +75,13 @@
   .modal{ background:#fff; border:3px solid #111; border-radius:12px; max-width:640px; width:100%; padding:20px; max-height:88vh; overflow:auto; }
   .modal h3{ margin-top:0; font-size:1.3rem; }
   :focus-visible{ outline:4px solid #005fcc; outline-offset:2px; }
+  #panel-trabajo{ border:3px solid #111; border-radius:10px; padding:14px 16px; background:#fff; margin:12px 16px; }
+  #panel-trabajo p{ margin:4px 0; }
+  #panel-trabajo h3{ margin:12px 0 4px; }
+  @media (min-width:1250px){
+    body{ padding-right:372px; }
+    #panel-trabajo{ position:fixed; top:8px; right:8px; width:356px; margin:0; max-height:calc(100vh - 16px); overflow:auto; z-index:60; }
+  }
 </style>
 </head>
 <body>
@@ -92,6 +100,22 @@
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
 </nav>
+
+<aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
+  <h2 style="margin-top:0">📊 La Máquina, en vivo</h2>
+  <p id="pt-ahora-a"><b>LM Studio:</b> —</p>
+  <p id="pt-ahora-b"><b>Ollama:</b> —</p>
+  <h3>✒ Escribir</h3>
+  <p id="pt-escribir">—</p>
+  <div class="barra"><div id="pt-barra-escribir"></div></div>
+  <h3>🔍 Revisar</h3>
+  <p id="pt-revisar">—</p>
+  <div class="barra"><div id="pt-barra-revisar"></div></div>
+  <h3>En esta sesión</h3>
+  <p id="pt-sesion">—</p>
+  <p id="pt-tokens">Tokens: 0</p>
+  <p id="pt-tiempo"></p>
+</aside>
 
 <main>
   <div id="barra-subpestanas" class="oculto">
@@ -186,8 +210,8 @@
     <p id="caps-resumen"></p>
     <div class="barra"><div id="caps-barra"></div></div>
     <div class="fila">
-      <button class="btn btn-principal" id="btn-escribir-siguiente">✒ Escribir el siguiente capítulo</button>
-      <button class="btn" id="btn-escribir-todos">✒ Escribir todos los que faltan</button>
+      <button class="btn" id="btn-escribir-siguiente">✒ Escribir el siguiente capítulo (de este libro)</button>
+      <button class="btn btn-principal" id="btn-escribir-todos">✒✒ Escribir TODO lo que falta (todos los libros, los dos motores)</button>
     </div>
     <div id="mensaje-caps"></div>
     <div id="lista-caps"></div>
@@ -222,8 +246,8 @@
     <p id="rev-resumen"></p>
     <div class="barra"><div id="rev-barra"></div></div>
     <div class="fila">
-      <button class="btn btn-principal" id="btn-revisar-todo">🔍 Revisar todo el libro (Lector 0 + anti IA + Corrector)</button>
-      <button class="btn" id="btn-revisar-cola">🔍 Revisar todos los libros que faltan</button>
+      <button class="btn" id="btn-revisar-todo">🔍 Revisar todo este libro (Lector 0 + anti IA + Corrector)</button>
+      <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar TODO lo que falta (todos los libros, los dos motores)</button>
     </div>
     <div id="mensaje-rev"></div>
     <div id="rev-lista"></div>
@@ -935,10 +959,56 @@ function irPestana(clave){
 
 /* ---------- La banda de trabajo (¿está trabajando o no?) ---------- */
 var trabajoActual = null;
+var trabajoPorMotor = { bionic: null, ollama: null };
 function fmtDuracion(ms){
   var s = Math.floor(ms / 1000);
   var m = Math.floor(s / 60);
   return m > 0 ? (m + " min " + (s % 60) + " s") : (s + " s");
+}
+/* ---------- El informe en vivo (el lateral) ---------- */
+var sesion = { capsEscritos: 0, palabrasEscritas: 0, capsRevisados: 0, palabrasRevisadas: 0, tokens: 0, tokensDelMotor: false, inicio: null };
+var tareaCont = null;
+var haciendoAhora = { A: "", B: "" };
+function pintarPanelTrabajo(){
+  if (!estado) return;
+  var pa = $("pt-ahora-a"), pb = $("pt-ahora-b");
+  if (!pa || !pb) return;
+  if (estado.pausaTotal){
+    pa.innerHTML = "<b>LM Studio:</b> ⏸ pausado por tu orden";
+    pb.innerHTML = "<b>Ollama:</b> ⏸ pausado por tu orden";
+  } else {
+    var tA = trabajoPorMotor.bionic, tB = trabajoPorMotor.ollama;
+    pa.innerHTML = "<b>LM Studio:</b> " + esc(tA ? (tA.texto + " · lleva " + fmtDuracion(Date.now() - tA.desde)) : (haciendoAhora.A || (corriendoCarril.A ? "trabajando…" : "en espera")));
+    pb.innerHTML = "<b>Ollama:</b> " + esc(tB ? (tB.texto + " · lleva " + fmtDuracion(Date.now() - tB.desde)) : (haciendoAhora.B || (corriendoCarril.B ? "trabajando…" : "en espera")));
+  }
+  var pe = $("pt-escribir"), pr = $("pt-revisar");
+  if (tareaCont && tareaCont.tarea === "escribir"){
+    var hechosE = Object.keys(tareaCont.librosHechos).length;
+    pe.innerHTML = "Tarea grande de escribir: <b>libro " + Math.min(hechosE + 1, tareaCont.librosTotal) + " de " + tareaCont.librosTotal + "</b> · capítulos <b>" + tareaCont.capsHechos + " de " + tareaCont.capsTotal + "</b> · ya terminados: " + hechosE + " libro(s).";
+    $("pt-barra-escribir").style.width = (tareaCont.capsTotal ? Math.round(tareaCont.capsHechos / tareaCont.capsTotal * 100) : 0) + "%";
+  } else {
+    var pendE = librosParaEscribir();
+    var capsPendE = pendE.reduce(function(s, x){ return s + x.capitulos.filter(function(c){ return palabras(c.texto) === 0 || c.parcial; }).length; }, 0);
+    pe.innerHTML = "Quedan <b>" + pendE.length + " libro(s)</b> y <b>" + capsPendE + " capítulo(s)</b> por escribir, de " + estado.libros.length + " libros en total.";
+    var totalCaps = estado.libros.reduce(function(s, x){ return s + x.capitulos.length; }, 0);
+    var capsConTexto = estado.libros.reduce(function(s, x){ return s + x.capitulos.filter(function(c){ return palabras(c.texto) > 0; }).length; }, 0);
+    $("pt-barra-escribir").style.width = (totalCaps ? Math.round(capsConTexto / totalCaps * 100) : 0) + "%";
+  }
+  if (tareaCont && tareaCont.tarea === "revisar"){
+    var hechosR = Object.keys(tareaCont.librosHechos).length;
+    pr.innerHTML = "Tarea grande de revisar: <b>libro " + Math.min(hechosR + 1, tareaCont.librosTotal) + " de " + tareaCont.librosTotal + "</b> · capítulos <b>" + tareaCont.capsHechos + " de " + tareaCont.capsTotal + "</b> · ya revisados: " + hechosR + " libro(s).";
+    $("pt-barra-revisar").style.width = (tareaCont.capsTotal ? Math.round(tareaCont.capsHechos / tareaCont.capsTotal * 100) : 0) + "%";
+  } else {
+    var pendR = librosParaRevisar();
+    var capsPendR = pendR.reduce(function(s, x){ return s + x.capitulos.filter(function(c){ return palabras(c.texto) > 0 && typeof c.nota !== "number"; }).length; }, 0);
+    pr.innerHTML = "Quedan <b>" + pendR.length + " libro(s)</b> y <b>" + capsPendR + " capítulo(s)</b> por revisar.";
+    var totalRev = estado.libros.reduce(function(s, x){ return s + x.capitulos.filter(function(c){ return palabras(c.texto) > 0; }).length; }, 0);
+    var capsMedidos = estado.libros.reduce(function(s, x){ return s + x.capitulos.filter(function(c){ return typeof c.nota === "number"; }).length; }, 0);
+    $("pt-barra-revisar").style.width = (totalRev ? Math.round(capsMedidos / totalRev * 100) : 0) + "%";
+  }
+  $("pt-sesion").innerHTML = "Capítulos escritos: <b>" + sesion.capsEscritos + "</b> (" + fmtNum(sesion.palabrasEscritas) + " palabras) · revisados: <b>" + sesion.capsRevisados + "</b> (" + fmtNum(sesion.palabrasRevisadas) + " palabras).";
+  $("pt-tokens").innerHTML = "Tokens usados: <b>" + fmtNum(sesion.tokens) + "</b>" + (sesion.tokensDelMotor ? " (los cuenta el propio motor)" : " (aprox., calculados por la Máquina)");
+  $("pt-tiempo").textContent = sesion.inicio ? ("La sesión de trabajo lleva " + fmtDuracion(Date.now() - sesion.inicio) + ".") : "";
 }
 function pintarCartelTrabajo(){
   var el = $("cartel-trabajo");
@@ -949,14 +1019,14 @@ function pintarCartelTrabajo(){
     txt = "⏩ HACIENDO PRIMERO: «" + (l ? (l.titulo || "Sin título") : "…") + "» (" + (estado.prioridad.tarea === "escribir" ? "escribirlo" : "revisarlo") + "). Todo lo demás está pausado.";
   } else if (estado.pausaTotal){
     txt = "⏸ PAUSADO por tu orden: nada se mueve hasta que toques «Reanudar todo» en la Biblioteca.";
-  } else if (trabajoActual){
-    txt = "🟢 TRABAJANDO: " + trabajoActual.texto + " · lleva " + fmtDuracion(Date.now() - trabajoActual.desde) + " en esta pieza.";
-  } else if (corriendoCarril.crear || corriendoCarril.revisar){
-    txt = "🟢 TRABAJANDO: las colas están en marcha.";
   } else {
-    txt = "⚪ En espera: ahora no hay nada en marcha.";
+    txt = "";
   }
-  if (el.textContent !== txt) el.textContent = txt;
+  var lm = trabajoPorMotor.bionic, ol = trabajoPorMotor.ollama;
+  var lineaA = estado.pausaTotal ? "LM Studio: ⏸ pausado" : (lm ? "LM Studio: 🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "LM Studio: ⚪ en espera");
+  var lineaB = estado.pausaTotal ? "Ollama: ⏸ pausado" : (ol ? "Ollama: 🟢 " + esc(ol.texto) + " · lleva " + fmtDuracion(Date.now() - ol.desde) + " en esta pieza" : "Ollama: ⚪ en espera");
+  var html = (txt ? esc(txt) + "<br>" : "") + lineaA + "<br>" + lineaB;
+  if (el.innerHTML !== html) el.innerHTML = html;
 }
 
 /* ---------- Pantalla de paso (genérica) ---------- */
@@ -1458,7 +1528,8 @@ async function chatLM(mensajes, maxTokens, opciones){
   var ctrl = new AbortController();
   var temporizador = setTimeout(function(){ ctrl.abort(); }, 8 * 60 * 1000);
   motorTrabajando[motor] = true;
-  trabajoActual = { texto: pedir + " (con " + (motor === "bionic" ? "LM Studio" : "Ollama") + ")", desde: Date.now() };
+  trabajoPorMotor[motor] = { texto: pedir, desde: Date.now() };
+  trabajoActual = trabajoPorMotor[motor];
   pintarCartelTrabajo();
   registroAnadir("Pidiendo " + pedir + " a " + (motor === "bionic" ? "LM Studio" : "Ollama") + "…");
   try {
@@ -1472,7 +1543,7 @@ async function chatLM(mensajes, maxTokens, opciones){
     var resp = await fetch(baseMotor(motor) + "/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: modelo, messages: mensajes, max_tokens: maxTokens || 4096, temperature: 0.7, stream: true }),
+      body: JSON.stringify({ model: modelo, messages: mensajes, max_tokens: maxTokens || 4096, temperature: 0.7, stream: true, stream_options: { include_usage: true } }),
       signal: ctrl.signal
     });
     if (!resp.ok) throw new Error("El motor ha respondido HTTP " + resp.status + ".");
@@ -1482,7 +1553,7 @@ async function chatLM(mensajes, maxTokens, opciones){
     }
     var lector = resp.body.getReader();
     var dec = new TextDecoder();
-    var bufer = "", salida = "";
+    var bufer = "", salida = "", tokensPieza = 0;
     while (true) {
       var trozo = await lector.read();
       if (trozo.done) break;
@@ -1496,10 +1567,17 @@ async function chatLM(mensajes, maxTokens, opciones){
         if (datos === "[DONE]") continue;
         try {
           var pj = JSON.parse(datos);
+          if (pj.usage && pj.usage.total_tokens) tokensPieza = pj.usage.total_tokens;
           var delta = pj.choices && pj.choices[0] && pj.choices[0].delta && pj.choices[0].delta.content;
           if (delta) salida += delta;
         } catch (e) {}
       }
+    }
+    if (!sesion.inicio) sesion.inicio = Date.now();
+    if (tokensPieza > 0){ sesion.tokens += tokensPieza; sesion.tokensDelMotor = true; }
+    else {
+      var charsIn = mensajes.reduce(function(s, m){ return s + String(m.content || "").length; }, 0);
+      sesion.tokens += Math.round((charsIn + salida.length) / 4);
     }
     registroAnadir("Recibido " + pedir + " (" + fmtNum(palabras(salida)) + " palabras).");
     return salida;
@@ -1513,7 +1591,8 @@ async function chatLM(mensajes, maxTokens, opciones){
   } finally {
     clearTimeout(temporizador);
     motorTrabajando[motor] = false;
-    trabajoActual = null;
+    trabajoPorMotor[motor] = null;
+    trabajoActual = trabajoPorMotor.bionic || trabajoPorMotor.ollama;
     pintarCartelTrabajo();
   }
 }
@@ -1635,7 +1714,7 @@ async function crearFasesQueFaltan(l, motor){
   }
   var orden = CADENA_FASES;
   for (var i = 0; i < orden.length; i++){
-    if (pararCarril.crear) return false;
+    if (pararCarril.A && pararCarril.B) return false;
     var clave = orden[i];
     if (String(l[clave] || "").trim()) continue;
     registroAnadir("A «" + (l.titulo || "Sin título") + "» le falta " + PASOS[clave].titulo + ": lo creo con el motor…");
@@ -1687,6 +1766,9 @@ async function escribirCapitulo(l, indice, motor){
   }
   cap.texto = texto;
   cap.parcial = palabras(texto) < f.minimo;
+  sesion.capsEscritos++;
+  sesion.palabrasEscritas += palabras(texto);
+  if (tareaCont && tareaCont.tarea === "escribir") tareaCont.capsHechos++;
   guardarEstado();
   registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» escrito (" + fmtNum(palabras(texto)) + " palabras) y guardado.");
   return true;
@@ -1752,6 +1834,9 @@ async function pasadaRevision(l, indice, motor){
     guardarEstado();
     registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Corrector " + fmtNota(cap.notaC) + "/5, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos.");
   }
+  sesion.capsRevisados++;
+  sesion.palabrasRevisadas += palabras(cap.texto);
+  if (tareaCont && tareaCont.tarea === "revisar") tareaCont.capsHechos++;
 }
 async function revisionFinalLibro(l, motor){
   var resumen = l.capitulos.map(function(c, i){
@@ -1767,11 +1852,18 @@ async function revisionFinalLibro(l, motor){
 }
 
 /* ================================================================
-   LAS DOS COLAS (dos carriles que no se pisan)
+   LOS DOS CARRILES (un motor con un libro, el otro con otro)
+   Carril A = LM Studio (rápido). Carril B = Ollama (despacio).
+   En reparto: A escribe y B revisa a la vez. Con los botones
+   grandes de «TODO», los dos carriles hacen lo mismo, cada uno
+   con un libro distinto, hasta acabar todos los libros.
    ================================================================ */
-var corriendoCarril = { crear: false, revisar: false };
+var corriendoCarril = { A: false, B: false };
+var pararCarril = { A: false, B: false };
+var MOTOR_CARRIL = { A: "bionic", B: "ollama" };
+var tareaGlobal = null;
 var reclamados = {};
-function colaDe(carril){ return carril === "crear" ? estado.colaEscribir : estado.colaRevisar; }
+function colaDeTarea(tarea){ return tarea === "escribir" ? estado.colaEscribir : estado.colaRevisar; }
 function librosParaEscribir(){ return estado.libros.filter(function(l){ return !crearHecho(l); }); }
 function librosParaRevisar(){ return estado.libros.filter(function(l){ return crearHecho(l) && !revisarHecho(l); }); }
 function reconstruirColas(){
@@ -1780,59 +1872,79 @@ function reconstruirColas(){
   estado.colaRevisar.librosIds = librosParaRevisar().map(function(l){ return l.id; });
   guardarEstado();
 }
+function tareaDeCarril(carril){
+  if (estado.prioridad){
+    if (estado.prioridad.tarea === "escribir") return carril === "A" ? "escribir" : null;
+    return carril === "B" ? "revisar" : null;
+  }
+  if (tareaGlobal) return tareaGlobal;
+  var modo = estado.motores.modo || "reparto";
+  if (modo === "escribir") return "escribir";
+  if (modo === "revisar") return "revisar";
+  return carril === "A" ? "escribir" : "revisar";
+}
 function lanzarCarriles(){
   if (estado.pausaTotal){
-    if (estado.prioridad) ejecutarCola(estado.prioridad.tarea === "escribir" ? "crear" : "revisar");
+    if (estado.prioridad) ejecutarCarril(estado.prioridad.tarea === "escribir" ? "A" : "B");
     return;
   }
-  ejecutarCola("crear");
-  ejecutarCola("revisar");
+  ejecutarCarril("A");
+  ejecutarCarril("B");
 }
-async function ejecutarCola(carril){
+async function ejecutarCarril(carril){
   if (corriendoCarril[carril]) return;
-  var cola = colaDe(carril);
+  var tarea = tareaDeCarril(carril);
+  if (!tarea) return;
+  var cola = colaDeTarea(tarea);
   if (!cola || !cola.librosIds.length || cola.pausada) return;
   corriendoCarril[carril] = true;
   pararCarril[carril] = false;
-  var motor = motorDeTarea(carril === "crear" ? "escribir" : "revisar", carril);
-  registroAnadir("Carril de " + (carril === "crear" ? "ESCRIBIR" : "REVISAR") + " en marcha con " + (motor === "bionic" ? "LM Studio" : "Ollama") + ": " + cola.librosIds.length + " libro(s).");
+  var motor = MOTOR_CARRIL[carril];
+  registroAnadir("Carril " + carril + " (" + (motor === "bionic" ? "LM Studio" : "Ollama") + ") se pone a " + (tarea === "escribir" ? "ESCRIBIR" : "REVISAR") + ": " + cola.librosIds.length + " libro(s) en su lista.");
+  pintarCartelTrabajo();
   try {
     for (var bi = 0; bi < cola.librosIds.length; bi++){
       if (pararCarril[carril]) break;
+      if (tareaDeCarril(carril) !== tarea) break;
       var l = estado.libros.find(function(x){ return x.id === cola.librosIds[bi]; });
       if (!l) continue;
-      var hecho = carril === "crear" ? crearHecho(l) : revisarHecho(l);
+      var hecho = tarea === "escribir" ? crearHecho(l) : revisarHecho(l);
       if (hecho) continue;
-      if (reclamados[l.id] && reclamados[l.id] !== carril) continue;
+      if (reclamados[l.id]) continue;
       reclamados[l.id] = carril;
       try {
-        if (carril === "crear"){
+        if (tarea === "escribir"){
+          haciendoAhora[carril] = "Creando el mundo de «" + (l.titulo || "Sin título") + "» (premisa, personajes, biblia, escaleta…)";
           var fasesOk = await crearFasesQueFaltan(l, motor);
-          if (!fasesOk && !pararCarril.crear){
-            registroAnadir("«" + (l.titulo || "Sin título") + "»: no se ha podido completar su cadena de fases; la cola sigue con el siguiente.");
+          if (!fasesOk && !pararCarril[carril]){
+            registroAnadir("«" + (l.titulo || "Sin título") + "»: no se ha podido completar su cadena de fases; el carril sigue con el siguiente libro.");
             continue;
           }
           for (var ci = 0; ci < l.capitulos.length; ci++){
-            if (pararCarril.crear) break;
+            if (pararCarril[carril]) break;
             if (palabras(l.capitulos[ci].texto) === 0 || l.capitulos[ci].parcial){
+              haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: escribiendo el capítulo " + (ci + 1) + " de " + l.capitulos.length;
               await escribirCapitulo(l, ci, motor);
               pintarSiVisible();
             }
           }
+          if (tareaCont && tareaCont.tarea === "escribir" && crearHecho(l)) tareaCont.librosHechos[l.id] = true;
         } else {
           for (var ri = 0; ri < l.capitulos.length; ri++){
-            if (pararCarril.revisar) break;
+            if (pararCarril[carril]) break;
             if (palabras(l.capitulos[ri].texto) > 0 && typeof l.capitulos[ri].nota !== "number"){
+              haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: revisando el capítulo " + (ri + 1) + " de " + l.capitulos.length;
               await pasadaRevision(l, ri, motor);
               pintarSiVisible();
             }
           }
+          if (tareaCont && tareaCont.tarea === "revisar" && revisarHecho(l)) tareaCont.librosHechos[l.id] = true;
           if (revisarHecho(l) && !l.revisionFinal){
             try { await revisionFinalLibro(l, motor); } catch (eF) { registroAnadir("La revisión final de «" + (l.titulo || "Sin título") + "» no se ha podido hacer ahora."); }
           }
         }
       } catch (eL) {
-        registroAnadir("«" + (l.titulo || "Sin título") + "»: " + (eL && eL.message ? eL.message : "error") + " — la cola sigue con el siguiente libro.");
+        registroAnadir("«" + (l.titulo || "Sin título") + "»: " + (eL && eL.message ? eL.message : "error") + " — el carril sigue con el siguiente libro.");
         if (eL && eL.timeoutAgotado) break;
       } finally {
         if (reclamados[l.id] === carril) delete reclamados[l.id];
@@ -1840,12 +1952,60 @@ async function ejecutarCola(carril){
     }
   } finally {
     corriendoCarril[carril] = false;
-    registroAnadir("Carril de " + (carril === "crear" ? "ESCRIBIR" : "REVISAR") + " parado.");
+    haciendoAhora[carril] = "";
+    registroAnadir("Carril " + carril + " parado.");
+    if (tareaGlobal && !corriendoCarril.A && !corriendoCarril.B){
+      var quedan = tareaGlobal === "escribir" ? librosParaEscribir().length : librosParaRevisar().length;
+      registroAnadir(quedan ? ("La tarea grande ha parado con " + quedan + " libro(s) aún por " + (tareaGlobal === "escribir" ? "escribir" : "revisar") + ".") : "✅ Tarea grande terminada: ya no queda ningún libro por " + (tareaGlobal === "escribir" ? "escribir" : "revisar") + ".");
+      tareaGlobal = null;
+      tareaCont = null;
+    }
     finalizarPrioridadSiHecha();
+    pintarCartelTrabajo();
     pintarSiVisible();
   }
 }
+function quitarPausaParaTareaGrande(){
+  var habiaPausa = estado.pausaTotal || estado.prioridad || estado.prioridadTerminada || estado.colaEscribir.pausada || estado.colaRevisar.pausada;
+  estado.pausaTotal = false;
+  estado.prioridad = null;
+  estado.prioridadTerminada = null;
+  estado.colaEscribir.pausada = false;
+  estado.colaRevisar.pausada = false;
+  guardarEstado();
+  pintarCartelPrioridad();
+  if (habiaPausa) registroAnadir("La tarea grande manda: quito la pausa y me pongo con todo.");
+}
+function escribirTodoGlobal(){
+  quitarPausaParaTareaGrande();
+  reconstruirColas();
+  if (!estado.colaEscribir.librosIds.length){
+    mostrarModal("Nada por escribir", "<p>Todos tus libros están escritos enteros. Lo que falte será de revisar.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  tareaGlobal = "escribir";
+  tareaCont = { tarea: "escribir", librosTotal: estado.colaEscribir.librosIds.length, capsTotal: estado.colaEscribir.librosIds.reduce(function(s, id){ var lx = estado.libros.find(function(x){ return x.id === id; }); return s + (lx ? lx.capitulos.filter(function(c){ return palabras(c.texto) === 0 || c.parcial; }).length : 0); }, 0), librosHechos: {}, capsHechos: 0 };
+  if (!sesion.inicio) sesion.inicio = Date.now();
+  registroAnadir("✒ A ESCRIBIR TODO: " + estado.colaEscribir.librosIds.length + " libro(s) por terminar, con los dos motores a la vez, uno con cada libro.");
+  lanzarCarriles();
+  pintarSiVisible();
+}
+function revisarTodoGlobal(){
+  quitarPausaParaTareaGrande();
+  reconstruirColas();
+  if (!estado.colaRevisar.librosIds.length){
+    mostrarModal("Nada por revisar", "<p>No hay ningún libro escrito entero esperando revisión.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  tareaGlobal = "revisar";
+  tareaCont = { tarea: "revisar", librosTotal: estado.colaRevisar.librosIds.length, capsTotal: estado.colaRevisar.librosIds.reduce(function(s, id){ var lx = estado.libros.find(function(x){ return x.id === id; }); return s + (lx ? lx.capitulos.filter(function(c){ return palabras(c.texto) > 0 && typeof c.nota !== "number"; }).length : 0); }, 0), librosHechos: {}, capsHechos: 0 };
+  if (!sesion.inicio) sesion.inicio = Date.now();
+  registroAnadir("🔍 A REVISAR TODO: " + estado.colaRevisar.librosIds.length + " libro(s) por revisar, con los dos motores a la vez, uno con cada libro.");
+  lanzarCarriles();
+  pintarSiVisible();
+}
 function pintarSiVisible(){
+  pintarPanelTrabajo();
   if (pestanaActual === "biblioteca") pintarBiblioteca();
   if (pestanaActual === "capitulos") pintarCapitulos();
   if (pestanaActual === "revision") pintarRevision();
@@ -1874,8 +2034,9 @@ function pintarCartelPrioridad(){
   $("btn-reanudar-todo").addEventListener("click", reanudarTodo);
 }
 function pausarTodo(){
-  pararCarril.crear = true;
-  pararCarril.revisar = true;
+  pararCarril.A = true;
+  pararCarril.B = true;
+  tareaGlobal = null;
   estado.colaEscribir.pausada = true;
   estado.colaRevisar.pausada = true;
   estado.pausaTotal = true;
@@ -1898,7 +2059,7 @@ function reanudarTodo(){
     reconstruirColas();
   }
   guardarEstado();
-  registroAnadir("▶ Todo reanudado: las colas siguen con su orden de siempre.");
+  registroAnadir("▶ Todo reanudado: los carriles siguen con su orden de siempre.");
   pintarCartelPrioridad();
   pintarCartelTrabajo();
   lanzarCarriles();
@@ -1912,15 +2073,9 @@ function hacerPrimero(l, tarea){
       [{ texto: "Vale", clase: "btn-principal" }]);
     return;
   }
-  var modo = estado.motores.modo || "reparto";
-  if ((modo === "escribir" && tarea === "revisar") || (modo === "revisar" && tarea === "escribir")){
-    mostrarModal("El modo de motores no deja",
-      "<p>Los dos motores están en modo «los dos a " + (modo === "escribir" ? "escribir" : "revisar") + "» y tu prioridad es de " + (tarea === "escribir" ? "escribir" : "revisar") + ". Pon el modo en «Reparto» (abajo, en Motores) y vuelve a tocar el botón.</p>",
-      [{ texto: "Vale", clase: "btn-principal" }]);
-    return;
-  }
-  pararCarril.crear = true;
-  pararCarril.revisar = true;
+  pararCarril.A = true;
+  pararCarril.B = true;
+  tareaGlobal = null;
   estado.colaEscribir.pausada = true;
   estado.colaRevisar.pausada = true;
   estado.pausaTotal = true;
@@ -1935,7 +2090,7 @@ function hacerPrimero(l, tarea){
   guardarEstado();
   registroAnadir("⏩ Prioridad tuya: todo pausado y la Máquina se pone SOLO con «" + (l.titulo || "Sin título") + "» para " + (tarea === "escribir" ? "escribirlo" : "revisarlo") + ".");
   pintarCartelPrioridad();
-  setTimeout(function(){ ejecutarCola(tarea === "escribir" ? "crear" : "revisar"); }, 600);
+  setTimeout(function(){ ejecutarCarril(tarea === "escribir" ? "A" : "B"); }, 600);
   irPestana("biblioteca");
 }
 function finalizarPrioridadSiHecha(){
@@ -1962,8 +2117,11 @@ function pintarCapitulos(){
   var l = libroActual();
   var zona = $("lista-caps");
   zona.innerHTML = "";
+  $("btn-escribir-siguiente").disabled = !l;
   if (!l){
-    $("caps-resumen").textContent = "Abre primero un libro en la Biblioteca.";
+    var pend = librosParaEscribir();
+    var capsPend = pend.reduce(function(s, x){ return s + x.capitulos.filter(function(c){ return palabras(c.texto) === 0 || c.parcial; }).length; }, 0);
+    $("caps-resumen").innerHTML = "<b>Sin libro abierto.</b> En total quedan <b>" + pend.length + " libro(s)</b> por terminar y <b>" + capsPend + " capítulo(s)</b> por escribir. El botón grande de abajo los escribe TODOS, con los dos motores a la vez, uno con cada libro. Si quieres trabajar en un solo libro, ábrelo en la Biblioteca.";
     $("caps-barra").style.width = "0%";
     return;
   }
@@ -2039,8 +2197,10 @@ function pintarRevision(){
   var l = libroActual();
   var zona = $("rev-lista");
   zona.innerHTML = "";
+  $("btn-revisar-todo").disabled = !l;
   if (!l){
-    $("rev-resumen").textContent = "Abre primero un libro en la Biblioteca.";
+    var pendR = librosParaRevisar();
+    $("rev-resumen").innerHTML = "<b>Sin libro abierto.</b> En total quedan <b>" + pendR.length + " libro(s)</b> escritos esperando su revisión. El botón grande de abajo los revisa TODOS, con los dos motores a la vez, uno con cada libro. Si quieres revisar un solo libro, ábrelo en la Biblioteca.";
     $("rev-barra").style.width = "0%";
     return;
   }
@@ -2518,7 +2678,7 @@ function abrirComoVa(){
     var l = estado.libros.find(function(x){ return x.id === estado.prioridad.libroId; });
     if (l) lineas.push("⏩ Haciendo primero: «" + (l.titulo || "Sin título") + "» (" + estado.prioridad.tarea + ").");
   }
-  lineas.push("Carril de escribir: " + (corriendoCarril.crear ? "en marcha" : "parado") + " · Carril de revisar: " + (corriendoCarril.revisar ? "en marcha" : "parado") + ".");
+  lineas.push("Carril A (LM Studio): " + (corriendoCarril.A ? "en marcha" : "parado") + " · Carril B (Ollama): " + (corriendoCarril.B ? "en marcha" : "parado") + ".");
   estado.libros.filter(function(l){ return l.ritmoSesion || l.fechaObjetivo; }).forEach(function(l){
     lineas.push("Ritmo de «" + (l.titulo || "Sin título") + "»: " + (l.ritmoSesion ? l.ritmoSesion + " palabras por sesión" : "sin fijar") + (l.fechaObjetivo ? " · objetivo: " + l.fechaObjetivo : "") + ".");
   });
@@ -2776,7 +2936,7 @@ function init(){
     buscador.addEventListener("input", function(){ pintarBuscador(buscador.value); });
     pintarBuscador("");
   }
-  setInterval(pintarCartelTrabajo, 1000);
+  setInterval(function(){ pintarCartelTrabajo(); pintarPanelTrabajo(); }, 1000);
   $("btn-guiado").addEventListener("click", empezarGuiado);
   $("btn-manual").addEventListener("click", function(){
     guia = null;
@@ -2827,10 +2987,7 @@ function init(){
     pintarCapitulos();
   });
   $("btn-escribir-todos").addEventListener("click", function(){
-    reconstruirColas();
-    registroAnadir("A escribir: la cola lleva " + estado.colaEscribir.librosIds.length + " libro(s).");
-    lanzarCarriles();
-    pintarCapitulos();
+    escribirTodoGlobal();
   });
   $("btn-cap-guardar").addEventListener("click", guardarCapitulo);
   $("btn-cap-escribir").addEventListener("click", async function(){
@@ -2865,10 +3022,7 @@ function init(){
     pintarRevision();
   });
   $("btn-revisar-cola").addEventListener("click", function(){
-    reconstruirColas();
-    registroAnadir("A revisar: la cola lleva " + estado.colaRevisar.librosIds.length + " libro(s).");
-    lanzarCarriles();
-    pintarRevision();
+    revisarTodoGlobal();
   });
   $("btn-como-va").addEventListener("click", abrirComoVa);
   $("btn-pausar-todo").addEventListener("click", pausarTodo);
@@ -2889,7 +3043,7 @@ function init(){
   $("btn-archivo").addEventListener("click", conectarArchivo);
   $("btn-hibernar").addEventListener("click", hibernar);
   window.addEventListener("beforeunload", function(e){
-    if (trabajoActual || corriendoCarril.crear || corriendoCarril.revisar){ e.preventDefault(); e.returnValue = ""; }
+    if (trabajoActual || corriendoCarril.A || corriendoCarril.B){ e.preventDefault(); e.returnValue = ""; }
   });
   $("btn-exportar").addEventListener("click", exportarCopia);
   $("btn-importar").addEventListener("click", function(){ $("f-importar").click(); });
