@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v11-2026-12-28">
+<meta name="maquina-version" content="limpia-v12-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -107,7 +107,7 @@
   <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
-  <span id="version-nav" style="align-self:center; font-weight:800; font-size:1.1rem; border:3px solid #111; border-radius:10px; padding:10px 14px;">v11</span>
+  <span id="version-nav" style="align-self:center; font-weight:800; font-size:1.1rem; border:3px solid #111; border-radius:10px; padding:10px 14px;">v12</span>
 </nav>
 
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
@@ -273,6 +273,22 @@
       <p class="ayuda">Para apagar el ordenador corriendo sin perder nada: un toque y la Máquina guarda todo — en el navegador, en la copia de emergencia y en tu archivo del disco si está conectado. Si no lo está, te descarga el archivo de la copia para que lo tengas en la mano.</p>
       <button class="btn btn-principal" id="btn-guardar-todo" style="font-size:1.35rem; padding:20px 26px;">💾 GUARDAR TODO AHORA</button>
       <div id="mensaje-guardar"></div>
+    </div>
+    <div class="panel">
+      <h3>💾 Seguridad de tu trabajo: archivo, copias y subir lo guardado</h3>
+      <p class="ayuda"><b>El archivo de trabajo en tu disco</b> es la copia que vale: se guarda solo tras cada cambio y sobrevive aunque el navegador borre lo suyo. Conéctalo una vez y olvídate.</p>
+      <p id="estado-disco"><b>Archivo de trabajo:</b> sin conectar todavía.</p>
+      <div class="fila">
+        <button class="btn btn-principal" id="btn-archivo">📁 Conectar el archivo de trabajo en mi disco</button>
+        <button class="btn" id="btn-hibernar">💤 Hibernar (guardar todo en un archivo)</button>
+      </div>
+      <p class="ayuda">La copia de seguridad es un archivo con todos tus libros. <b>«Subir copia» es el botón para meter en la Máquina una copia guardada</b> (la que te descargas al guardar, o la de otro ordenador): la tocas, eliges el archivo, y tus libros entran.</p>
+      <div class="fila">
+        <button class="btn" id="btn-exportar">⬇ Descargar copia (archivo)</button>
+        <button class="btn btn-principal" id="btn-importar">⬆ Subir copia guardada</button>
+      </div>
+      <input type="file" id="f-importar" accept=".json" class="oculto">
+      <div id="mensaje-biblio"></div>
     </div>
     <div class="panel">
       <h3>🌙 Que no se duerma nunca</h3>
@@ -3422,14 +3438,15 @@ function init(){
   pintarVersion();
   registroAnadir("Máquina limpia v" + numeroVersionActual() + " en marcha.");
   $("btn-actualizar").addEventListener("click", actualizarAhora);
-  $("btn-archivo").addEventListener("click", conectarArchivo);
-  $("btn-hibernar").addEventListener("click", hibernar);
+  function cable(id, evento, fn){ var el = $(id); if (el) el.addEventListener(evento, fn); }
+  cable("btn-archivo", "click", conectarArchivo);
+  cable("btn-hibernar", "click", hibernar);
   window.addEventListener("beforeunload", function(e){
     if (trabajoActual || corriendoCarril.A || corriendoCarril.B){ e.preventDefault(); e.returnValue = ""; }
   });
-  $("btn-exportar").addEventListener("click", exportarCopia);
-  $("btn-importar").addEventListener("click", function(){ $("f-importar").click(); });
-  $("f-importar").addEventListener("change", async function(){
+  cable("btn-exportar", "click", exportarCopia);
+  cable("btn-importar", "click", function(){ $("f-importar").click(); });
+  cable("f-importar", "change", async function(){
     var file = this.files && this.files[0];
     if (!file) return;
     try {
