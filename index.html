@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v8-2026-12-28">
+<meta name="maquina-version" content="limpia-v9-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -53,6 +53,9 @@
   .tarjeta img.portada{ max-width:150px; width:100%; border:2px solid #111; border-radius:6px; display:block; margin:8px 0; }
   .libreria-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); gap:16px; margin:14px 0 8px; }
   .vitrina{ border:3px solid #111; border-radius:10px; padding:14px; background:#fff; display:flex; flex-direction:column; gap:8px; }
+  .vitrina details.de-que-va{ border-top:2px solid #ddd; padding-top:4px; }
+  .vitrina details.de-que-va summary{ font-weight:700; cursor:pointer; padding:10px 2px; font-size:1.05rem; }
+  .vitrina details.de-que-va p{ margin:4px 0 2px; }
   .vitrina .cubierta{ position:relative; aspect-ratio:2/3; border:2px solid #111; border-radius:4px 8px 8px 4px; overflow:hidden; box-shadow:inset 10px 0 18px rgba(0,0,0,.28); display:flex; flex-direction:column; justify-content:space-between; padding:16px 14px 14px 20px; color:#f5efe0; text-align:center; }
   .vitrina .cubierta img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .vitrina .cubierta .c-titulo{ font-size:1.12rem; font-weight:700; line-height:1.3; }
@@ -85,6 +88,10 @@
 </style>
 </head>
 <body>
+<div id="aviso-actualizacion" class="oculto">
+  <p><b>🆕 Hay una versión nueva de la Máquina.</b> Tu trabajo se guarda solo antes de actualizar, y la Máquina sigue con tu copia: no se pierde nada.</p>
+  <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
+</div>
 <header>
   <h1>✒ Máquina de escribir de Iris</h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
@@ -99,6 +106,7 @@
   <button data-pestana="biblioteca">📚 Biblioteca<span class="mini">todos tus libros</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
+  <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
 </nav>
 
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
@@ -255,6 +263,104 @@
     <div class="registro-lineas" data-registro></div>
   </section>
 
+  <!-- ============ GUARDAR ============ -->
+  <section class="pantalla" id="scr-guardar">
+    <h2>💾 Guardar</h2>
+    <div class="panel">
+      <h3>Guardar todo ahora</h3>
+      <p class="ayuda">Para apagar el ordenador corriendo sin perder nada: un toque y la Máquina guarda todo — en el navegador, en la copia de emergencia y en tu archivo del disco si está conectado. Si no lo está, te descarga el archivo de la copia para que lo tengas en la mano.</p>
+      <button class="btn btn-principal" id="btn-guardar-todo" style="font-size:1.35rem; padding:20px 26px;">💾 GUARDAR TODO AHORA</button>
+      <div id="mensaje-guardar"></div>
+    </div>
+    <div class="panel">
+      <h3>🌙 Que no se duerma nunca</h3>
+      <p class="ayuda">Con esto encendido, la Máquina mantiene la pantalla despierta y un guardián mira cada 20 segundos que el trabajo sigue en marcha. Si el navegador la congela un rato, al despertar ella sigue donde iba y te lo dice en el registro.</p>
+      <p id="estado-vigilia"></p>
+      <div class="fila">
+        <label style="display:flex; align-items:center; gap:10px; font-weight:600;"><input type="checkbox" id="chk-vigilia" style="width:28px; height:28px;"> Antisuspensión encendida</label>
+        <button class="btn" id="btn-vigilia">🌙 Despertarla ahora</button>
+      </div>
+      <p class="ayuda"><b>Y en Windows, una sola cosa</b> (una web no puede saltarse el sueño del ordenador): abre Configuración → Sistema → Inicio/apagado → donde dice «Suspender», con el cargador puesto elige <b>Nunca</b>. Por la noche, déjala enchufada y con esta pestaña delante: trabaja hasta que tú la pares.</p>
+    </div>
+    <div class="panel">
+      <h3>🕐 Copias de cada hora</h3>
+      <p class="ayuda">La Máquina guarda sola una copia cada hora, si algo ha cambiado (se quedan las últimas 6). Si un día algo sale mal, puedes volver a cualquiera de estas copias.</p>
+      <div id="lista-copias-horarias"></div>
+    </div>
+    <h3>📟 Registro</h3>
+    <div class="registro-lineas" data-registro></div>
+  </section>
+  <!-- ============ BIBLIOTECA ============ -->
+  <section class="pantalla" id="scr-biblioteca">
+    <h2>📚 Tu biblioteca</h2>
+    <div id="cartel-prioridad"></div>
+    <div class="fila">
+      <button class="btn" id="btn-como-va">📋 ¿Cómo va?</button>
+      <button class="btn" id="btn-pausar-todo">⏸ Pausar todo</button>
+    </div>
+    <div id="estantes"></div>
+    <div class="panel">
+      <h3>💾 Copias y guardado</h3>
+      <p class="ayuda">El archivo de trabajo, el guardado total y las copias de cada hora viven en la pestaña Guardar.</p>
+      <button class="btn" data-ir="guardar">Ir a 💾 Guardar</button>
+    </div>
+    <h3>📟 Registro</h3>
+    <div class="registro-lineas" data-registro></div>
+  </section>
+
+  <!-- ============ EDITOR DE CAPÍTULO ============ -->
+  <section class="pantalla" id="scr-capitulo">
+    <h2 id="cap-titulo">Capítulo</h2>
+    <p id="cap-datos"></p>
+    <label>Título del capítulo
+      <input type="text" id="cap-titulo-input">
+    </label>
+    <label>Texto
+      <textarea id="cap-texto" style="min-height:420px"></textarea>
+    </label>
+    <div class="fila">
+      <button class="btn btn-principal" id="btn-cap-guardar">💾 Guardar</button>
+      <button class="btn" id="btn-cap-escribir">✨ Escribirlo con el motor</button>
+      <button class="btn" id="btn-cap-revisar">🔍 Revisarlo (Lector 0)</button>
+    </div>
+    <div id="mensaje-cap"></div>
+    <div class="fila">
+      <button class="btn" id="btn-cap-volver">← Volver a los capítulos</button>
+    </div>
+  </section>
+
+  <!-- ============ REVISIÓN ============ -->
+  <section class="pantalla" id="scr-revision">
+    <h2>🔍 Revisión</h2>
+    <p id="rev-resumen"></p>
+    <div class="barra"><div id="rev-barra"></div></div>
+    <div class="fila">
+      <button class="btn" id="btn-revisar-todo">🔍 Revisar todo este libro (Lector 0 + anti IA + Corrector)</button>
+      <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar TODO lo que falta (todos los libros, los dos motores)</button>
+    </div>
+    <div id="mensaje-rev"></div>
+    <div id="rev-lista"></div>
+    <h3>📟 Registro</h3>
+    <div class="registro-lineas" data-registro></div>
+  </section>
+
+  <!-- ============ GUARDAR ============ -->
+  <section class="pantalla" id="scr-guardar">
+    <h2>💾 Guardar</h2>
+    <div class="panel">
+      <h3>Guardar todo ahora</h3>
+      <p class="ayuda">Para apagar el ordenador corriendo sin perder nada: un toque y la Máquina guarda todo — en el navegador, en la copia de emergencia y en tu archivo del disco si está conectado. Si no lo está, te descarga el archivo de la copia para que lo tengas en la mano.</p>
+      <button class="btn btn-principal" id="btn-guardar-todo" style="font-size:1.35rem; padding:20px 26px;">💾 GUARDAR TODO AHORA</button>
+      <div id="mensaje-guardar"></div>
+    </div>
+    <div class="panel">
+      <h3>🕐 Copias de cada hora</h3>
+      <p class="ayuda">La Máquina guarda sola una copia cada hora, si algo ha cambiado (se quedan las últimas 6). Si un día algo sale mal, puedes volver a cualquiera de estas copias.</p>
+      <div id="lista-copias-horarias"></div>
+    </div>
+    <h3>📟 Registro</h3>
+    <div class="registro-lineas" data-registro></div>
+  </section>
   <!-- ============ BIBLIOTECA ============ -->
   <section class="pantalla" id="scr-biblioteca">
     <h2>📚 Tu biblioteca</h2>
@@ -1109,7 +1215,8 @@ function detalleLibro(l){
   var conTexto = caps.filter(function(c){ return palabras(c.texto) > 0; }).length;
   var medidos = caps.filter(function(c){ return typeof c.nota === "number"; }).length;
   var totalPalabras = caps.reduce(function(s, c){ return s + palabras(c.texto); }, 0);
-  return conTexto + " de " + caps.length + " capítulos escritos · revisados " + medidos + " de " + caps.length + " · " + fmtNum(totalPalabras) + " palabras";
+  var flojos = caps.filter(function(c){ return c.flojo; }).length;
+  return conTexto + " de " + caps.length + " capítulos escritos · revisados " + medidos + " de " + caps.length + " · " + fmtNum(totalPalabras) + " palabras" + (flojos ? " · ⚠ " + flojos + " capítulo(s) flojos tras reescribirlos" : "");
 }
 function textoSiguientePaso(l){
   var falta = faseQueFalta(l);
@@ -1162,7 +1269,9 @@ function tarjetaLibro(l){
     "<h3>" + esc(l.titulo || "Sin título") + "</h3>" +
     "<p>" + esc(detalleLibro(l)) + "</p>";
   var dq = deQueVa(l);
-  html += dq ? "<p><b>De qué va:</b> " + esc(dq) + "</p>" : "<p class='suave'>Aún sin sinopsis.</p>";
+  html += dq ? '<details class="de-que-va"><summary>📖 De qué va (toca para ver)</summary><p>' + esc(dq) + "</p></details>" : "<p class='suave'>Aún sin sinopsis.</p>";
+  var tieneTexto = (l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0; });
+  if (!l.sinopsis && tieneTexto) html += '<p><button class="btn" data-acc="sinopsis">📖 Hacer la sinopsis (el resumen del libro)</button></p>';
   html += "<p><b>" + esc(textoSiguientePaso(l)) + "</b></p>";
   html += '<div class="fila">' +
     '<button class="btn btn-principal" data-acc="abrir">Abrir el libro</button>' +
@@ -1192,6 +1301,7 @@ function tarjetaLibro(l){
       if (acc === "caratula-kindle") caratulaKindle(l);
       if (acc === "caratula-papel") caratulaPapel(l);
       if (acc === "notas") abrirNotasCorreccion(l);
+      if (acc === "sinopsis"){ b.disabled = true; b.textContent = "Escribiendo la sinopsis…"; generarSinopsis(l, motorDeTarea("escribir")).then(function(){ pintarBiblioteca(); }); }
     });
   });
   return div;
@@ -1434,6 +1544,10 @@ function bloqueTaller(l){
    MOTORES
    ================================================================ */
 var motorTrabajando = { bionic: false, ollama: false };
+var controladores = { bionic: null, ollama: null };
+function abortarMotor(motor){
+  if (controladores[motor]){ try { controladores[motor].abort(); } catch (e) {} }
+}
 function baseMotor(motor){ return (estado.motores[motor].base || "").replace(/\/+$/, ""); }
 function origenMotor(motor){ return baseMotor(motor).replace(/\/v1$/, ""); }
 async function modelosDe(motor){
@@ -1528,6 +1642,8 @@ async function chatLM(mensajes, maxTokens, opciones){
   var ctrl = new AbortController();
   var temporizador = setTimeout(function(){ ctrl.abort(); }, 8 * 60 * 1000);
   motorTrabajando[motor] = true;
+  var controlador = ("AbortController" in window) ? new AbortController() : null;
+  if (controlador) controladores[motor] = controlador;
   trabajoPorMotor[motor] = { texto: pedir, desde: Date.now() };
   trabajoActual = trabajoPorMotor[motor];
   pintarCartelTrabajo();
@@ -1569,7 +1685,7 @@ async function chatLM(mensajes, maxTokens, opciones){
           var pj = JSON.parse(datos);
           if (pj.usage && pj.usage.total_tokens) tokensPieza = pj.usage.total_tokens;
           var delta = pj.choices && pj.choices[0] && pj.choices[0].delta && pj.choices[0].delta.content;
-          if (delta) salida += delta;
+          if (delta){ salida += delta; salidaParcial = salida; }
         } catch (e) {}
       }
     }
@@ -1837,6 +1953,137 @@ async function pasadaRevision(l, indice, motor){
   sesion.capsRevisados++;
   sesion.palabrasRevisadas += palabras(cap.texto);
   if (tareaCont && tareaCont.tarea === "revisar") tareaCont.capsHechos++;
+  await mejorarCapituloSiFlojo(l, indice, motor);
+}
+
+/* Si un capítulo sale flojo, se reescribe y se vuelve a medir,
+   hasta 3 veces, quedándose siempre con la mejor versión. */
+var NOTA_MINIMA_BUENA = 4;
+var OLOR_MAXIMO_BUENO = 40;
+var MAX_REESCRITURAS = 3;
+function puntuacionCap(cap){
+  return (typeof cap.nota === "number" ? cap.nota : 0) * 100 - (typeof cap.olor === "number" ? cap.olor : 100);
+}
+function capituloFlojo(cap){
+  return (typeof cap.nota === "number" && cap.nota < NOTA_MINIMA_BUENA) ||
+         (typeof cap.olor === "number" && cap.olor >= OLOR_MAXIMO_BUENO);
+}
+async function medirTexto(l, indice, texto, motor){
+  var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_ESCRITORA },
+    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: Revisa como LECTOR 0 (lector real y cruel, sin inflar notas) y detector de IA este " + f.singular + " " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "». Mide, señala y REESCRIBE el capítulo entero aplicando los arreglos (misma historia, mismo canon, mejor texto). Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + texto }
+  ], 8192, { motor: motor, pedir: "la nueva medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  var rev = parsearRevision(resp);
+  var rc = { nota: null, fallos: null, corregido: "" };
+  if (rev.revisado && palabras(rev.revisado) > 200){
+    var respC = await chatLM([
+      { role: "system", content: SISTEMA_ESCRITORA },
+      { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: Actúa de CORRECTOR profesional sobre este " + f.singular + " " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: ortografía, puntuación, concordancias, repeticiones y frases rotas. Corrige el texto entero. Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + rev.revisado }
+    ], 8192, { motor: motor, pedir: "el Corrector de la nueva versión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    rc = parsearCorrector(respC);
+  }
+  return { rev: rev, rc: rc };
+}
+async function reescribirCapitulo(l, cap, indice, motor){
+  var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var motivos = [];
+  if (typeof cap.nota === "number" && cap.nota < NOTA_MINIMA_BUENA) motivos.push("el Lector 0 le ha dado un " + fmtNota(cap.nota) + "/5: no engancha, le falta vida y conflicto en escena");
+  if (typeof cap.olor === "number" && cap.olor >= OLOR_MAXIMO_BUENO) motivos.push("huele a IA (" + Math.round(cap.olor) + "/100): frases genéricas y limpias, sin voz propia");
+  var encargo = fichaLibro(l) +
+    "\n\nBIBLIA:\n" + (l.biblia || "").slice(0, 2000) +
+    "\n\nESCALETA:\n" + (l.escaleta || "").slice(0, 2000) +
+    "\n\n=== CAPÍTULO A REESCRIBIR (" + f.singular + " " + (indice + 1) + ") ===\n" + cap.texto +
+    "\n\nTAREA: REESCRIBE ENTERO ese " + f.singular + ". Ha salido flojo: " + (motivos.join("; ") || "no da la talla") + "." +
+    "\n- Cuenta EXACTAMENTE los mismos hechos, en el mismo orden: no inventes giros ni cambies el argumento ni el canon." +
+    "\n- Lo que cambia es la VOZ: detalle físico concreto antes que ideas abstractas, frases largas que envuelven y una corta que corta, diálogo con subtexto, nada de frases de relleno ni de resumen." +
+    "\n- Que no huela a IA: evita las construcciones genéricas, los adverbios de manual y las listas de tres cosas; escribe como una persona con oficio." +
+    "\n- Largo: al menos " + Math.max(f.minimo, palabras(cap.texto)) + " palabras (objetivo " + objetivoDe(l) + "). No resumas: nárralo entero, escena a escena." +
+    "\n- Devuelve SOLO el texto del " + f.singular + ", sin título ni comentarios.";
+  var resp = await chatLM([{ role: "system", content: SISTEMA_ESCRITORA }, { role: "user", content: encargo }], 8192,
+    { motor: motor, pedir: "la reescritura del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  var s = String(resp || "").trim();
+  if (!s || palabras(s) < palabras(cap.texto) * 0.6) return "";
+  return s;
+}
+async function mejorarCapituloSiFlojo(l, indice, motor){
+  var cap = l.capitulos[indice];
+  var intentos = 0;
+  while (capituloFlojo(cap) && intentos < MAX_REESCRITURAS){
+    intentos++;
+    registroAnadir("♻ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» flojo (Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? cap.olor : "?") + "/100): lo reescribo (intento " + intentos + " de " + MAX_REESCRITURAS + ")…");
+    var nuevoTexto;
+    try {
+      nuevoTexto = await reescribirCapitulo(l, cap, indice, motor);
+    } catch (eMej) {
+      if (eMej && eMej.abortado){ registroAnadir("✂ La reescritura del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» se ha cortado por tu cambio de orden."); return; }
+      registroAnadir("La reescritura del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha fallado; me quedo con la versión que había.");
+      return;
+    }
+    if (!nuevoTexto){ registroAnadir("La reescritura ha salido vacía o muy corta; me quedo con la versión que había."); return; }
+    var m;
+    try {
+      m = await medirTexto(l, indice, nuevoTexto, motor);
+    } catch (eMed) {
+      if (eMed && eMed.abortado){ registroAnadir("✂ La medición de la reescritura se ha cortado por tu cambio de orden."); return; }
+      registroAnadir("No he podido medir la reescritura; me quedo con la versión que había.");
+      return;
+    }
+    var textoFinal = (m.rc.corregido && palabras(m.rc.corregido) > 200) ? m.rc.corregido : ((m.rev.revisado && palabras(m.rev.revisado) > 200) ? m.rev.revisado : nuevoTexto);
+    var candidato = { nota: m.rev.nota, olor: m.rev.olor, notaC: m.rc.nota, fallosC: m.rc.fallos };
+    if (puntuacionCap(candidato) > puntuacionCap(cap)){
+      cap.texto = textoFinal;
+      cap.nota = m.rev.nota;
+      cap.olor = m.rev.olor;
+      cap.notaC = m.rc.nota;
+      cap.fallosC = m.rc.fallos;
+      cap.senales = m.rev.senales || cap.senales || "";
+      cap.parcial = false;
+      cap.reescrituras = (cap.reescrituras || 0) + 1;
+      guardarEstado();
+      sesion.capsRevisados++;
+      sesion.palabrasRevisadas += palabras(cap.texto);
+      registroAnadir("♻ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» mejorado y guardado: Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? cap.olor : "?") + "/100, Corrector " + fmtNota(cap.notaC) + "/5.");
+    } else {
+      registroAnadir("♻ La reescritura del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» no ha mejorado la nota (Lector 0 " + fmtNota(m.rev.nota) + "/5, olor " + (typeof m.rev.olor === "number" ? m.rev.olor : "?") + "/100): me quedo con la versión anterior, que era mejor.");
+      return;
+    }
+  }
+  if (capituloFlojo(cap)){
+    cap.flojo = true;
+    guardarEstado();
+    registroAnadir("⚠ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» sigue flojo tras " + MAX_REESCRITURAS + " reescrituras (Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? cap.olor : "?") + "/100): queda guardado con la mejor versión lograda y MARCADO como flojo en su tarjeta.");
+  } else if (cap.flojo){
+    delete cap.flojo;
+    guardarEstado();
+  }
+}
+async function generarSinopsis(l, motor){
+  var encargo = fichaLibro(l) +
+    "\n\nPREMISA:\n" + (l.premisa || "(sin premisa)") +
+    "\n\nPERSONAJES:\n" + (l.personajes || "").slice(0, 2500) +
+    "\n\nBIBLIA (el mundo del libro):\n" + (l.biblia || "").slice(0, 2500) +
+    "\n\nESCALETA (el arco entero del libro):\n" + (l.escaleta || "").slice(0, 3000) +
+    "\n\nTAREA: Escribe la SINOPSIS DE CONTRAPORTADA de esta novela: un RESUMEN de qué va TODO el libro." +
+    "\n- Presenta al protagonista, su situación, el conflicto que lo arrastra, lo que se juega y el tono del libro." +
+    "\n- Es un resumen del argumento entero, con gancho comercial, de 120 a 180 palabras." +
+    "\n- PROHIBIDO narrar la primera escena o el primer capítulo: nada de contar el arranque como si fuera el texto de la novela." +
+    "\n- PROHIBIDO copiar frases del libro: son palabras nuevas que HABLAN DEL libro, no el libro." +
+    "\n- Sin destripar el final: deja la pregunta abierta." +
+    "\n- Devuelve SOLO la sinopsis, sin título ni comentarios.";
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_ESCRITORA },
+    { role: "user", content: encargo }
+  ], 1024, { motor: motor, pedir: "la sinopsis de «" + (l.titulo || "Sin título") + "»" });
+  var s = String(resp || "").trim();
+  if (s && palabras(s) >= 40){
+    l.sinopsis = s;
+    guardarEstado();
+    registroAnadir("📖 Sinopsis de «" + (l.titulo || "Sin título") + "» escrita: el resumen de qué va todo el libro.");
+    return true;
+  }
+  registroAnadir("La sinopsis de «" + (l.titulo || "Sin título") + "» ha salido vacía o muy corta; no la guardo.");
+  return false;
 }
 async function revisionFinalLibro(l, motor){
   var resumen = l.capitulos.map(function(c, i){
@@ -1899,13 +2146,14 @@ async function ejecutarCarril(carril){
   if (!cola || !cola.librosIds.length || cola.pausada) return;
   corriendoCarril[carril] = true;
   pararCarril[carril] = false;
+  var fueCortado = false;
   var motor = MOTOR_CARRIL[carril];
   registroAnadir("Carril " + carril + " (" + (motor === "bionic" ? "LM Studio" : "Ollama") + ") se pone a " + (tarea === "escribir" ? "ESCRIBIR" : "REVISAR") + ": " + cola.librosIds.length + " libro(s) en su lista.");
   pintarCartelTrabajo();
   try {
     for (var bi = 0; bi < cola.librosIds.length; bi++){
       if (pararCarril[carril]) break;
-      if (tareaDeCarril(carril) !== tarea) break;
+      if (tareaDeCarril(carril) !== tarea){ fueCortado = true; break; }
       var l = estado.libros.find(function(x){ return x.id === cola.librosIds[bi]; });
       if (!l) continue;
       var hecho = tarea === "escribir" ? crearHecho(l) : revisarHecho(l);
@@ -1942,8 +2190,12 @@ async function ejecutarCarril(carril){
           if (revisarHecho(l) && !l.revisionFinal){
             try { await revisionFinalLibro(l, motor); } catch (eF) { registroAnadir("La revisión final de «" + (l.titulo || "Sin título") + "» no se ha podido hacer ahora."); }
           }
+          if (revisarHecho(l) && !l.sinopsis){
+            try { await generarSinopsis(l, motor); } catch (eS) {}
+          }
         }
       } catch (eL) {
+        if (eL && eL.abortado){ registroAnadir("Carril " + carril + ": pieza cortada por tu orden; me pongo con la nueva orden."); fueCortado = true; break; }
         registroAnadir("«" + (l.titulo || "Sin título") + "»: " + (eL && eL.message ? eL.message : "error") + " — el carril sigue con el siguiente libro.");
         if (eL && eL.timeoutAgotado) break;
       } finally {
@@ -1963,6 +2215,7 @@ async function ejecutarCarril(carril){
     finalizarPrioridadSiHecha();
     pintarCartelTrabajo();
     pintarSiVisible();
+    if (fueCortado) setTimeout(lanzarCarriles, 400);
   }
 }
 function quitarPausaParaTareaGrande(){
@@ -2036,6 +2289,8 @@ function pintarCartelPrioridad(){
 function pausarTodo(){
   pararCarril.A = true;
   pararCarril.B = true;
+  abortarMotor("bionic");
+  abortarMotor("ollama");
   tareaGlobal = null;
   estado.colaEscribir.pausada = true;
   estado.colaRevisar.pausada = true;
@@ -2075,6 +2330,8 @@ function hacerPrimero(l, tarea){
   }
   pararCarril.A = true;
   pararCarril.B = true;
+  abortarMotor("bionic");
+  abortarMotor("ollama");
   tareaGlobal = null;
   estado.colaEscribir.pausada = true;
   estado.colaRevisar.pausada = true;
@@ -2588,6 +2845,7 @@ function abrirNotasCorreccion(l){
   }).join("") || "<p class='suave'>Sin notas todavía.</p>";
   mostrarModal("Taller de «" + esc(l.titulo || "Sin título") + "»",
     "<h3>Sinopsis</h3>" +
+    '<div class="fila"><button class="btn" id="t-btn-sinopsis">📖 Que la escriba Iris (resumen del libro entero)</button></div>' +
     '<textarea class="corta" id="t-sinopsis" placeholder="La sinopsis de contraportada">' + esc(l.sinopsis || "") + "</textarea>" +
     "<h3>Qué hay que corregir</h3>" + notasHtml +
     '<div class="fila"><input type="text" id="t-nota-nueva" placeholder="Nueva nota de corrección" style="flex:2 1 260px"><button class="btn" id="t-anadir-nota">Añadir nota</button></div>' +
@@ -2616,6 +2874,16 @@ function abrirNotasCorreccion(l){
       else l.notasCorreccion.splice(i, 1);
       guardarEstado();
       abrirNotasCorreccion(l);
+    });
+  });
+  $("t-btn-sinopsis").addEventListener("click", function(){
+    var b = this;
+    b.disabled = true;
+    b.textContent = "Escribiendo la sinopsis…";
+    generarSinopsis(l, motorDeTarea("escribir")).then(function(){
+      if ($("t-sinopsis")) $("t-sinopsis").value = l.sinopsis || "";
+      b.disabled = false;
+      b.textContent = "📖 Que la escriba Iris (resumen del libro entero)";
     });
   });
   $("t-anadir-nota").addEventListener("click", function(){
@@ -2867,6 +3135,141 @@ function hibernar(){
 }
 
 /* ================================================================
+   QUE NO SE DUERMA NUNCA (pantalla despierta + guardián)
+   ================================================================ */
+var wakeLockObj = null;
+var ultimoTickGuardian = Date.now();
+async function pedirWakeLock(){
+  if (!("wakeLock" in navigator)) { pintarVigilia(); return false; }
+  try {
+    wakeLockObj = await navigator.wakeLock.request("screen");
+    wakeLockObj.addEventListener("release", function(){ wakeLockObj = null; pintarVigilia(); });
+    pintarVigilia();
+    return true;
+  } catch (e) { wakeLockObj = null; pintarVigilia(); return false; }
+}
+function vigiliaActiva(){ return !estado || estado.antiSuspension !== false; }
+function guardianTick(){
+  var ahora = Date.now();
+  var hueco = ahora - ultimoTickGuardian;
+  ultimoTickGuardian = ahora;
+  if (!estado || !vigiliaActiva()) return;
+  if (hueco > 90000){
+    registroAnadir("🌙 La Máquina ha estado dormida " + fmtDuracion(hueco) + " (el navegador o el ordenador la paró). Sigo donde iba, sin perder nada.");
+    reconstruirColas();
+    lanzarCarriles();
+  }
+  if (document.visibilityState === "visible" && !wakeLockObj) pedirWakeLock();
+  reconstruirColas();
+  var hayTrabajo = (estado.colaEscribir.librosIds.length && !estado.colaEscribir.pausada) ||
+                    (estado.colaRevisar.librosIds.length && !estado.colaRevisar.pausada) || tareaGlobal;
+  if (hayTrabajo && !estado.pausaTotal && !corriendoCarril.A && !corriendoCarril.B && !trabajoActual && !estado.prioridad){
+    registroAnadir("🌙 El guardián ha visto trabajo esperando sin ningún motor en marcha: lo relanzo.");
+    lanzarCarriles();
+  }
+  pintarVigilia();
+}
+function pintarVigilia(){
+  var el = $("estado-vigilia");
+  if (!el || !estado) return;
+  el.innerHTML = "<b>Antisuspensión:</b> " + (vigiliaActiva() ? "encendida" : "APAGADA") +
+    " · pantalla despierta: " + (wakeLockObj ? "sí ✓" : "no (se pide sola en cuanto toques cualquier cosa)") +
+    " · el guardián vigila cada 20 segundos.";
+}
+
+/* ================================================================
+   GUARDAR TODO, COPIAS DE CADA HORA Y AVISO DE ACTUALIZACIÓN
+   ================================================================ */
+var copiasHorarias = [];
+async function guardarTodoAhora(){
+  guardarEstado();
+  await escribirEnDisco();
+  await hacerCopiaHoraria(true);
+  var partes = ["en el navegador ✓", "copia de emergencia ✓"];
+  if (manijaTrabajo) partes.push("en tu archivo del disco ✓");
+  else {
+    descargar("maquina-limpia-copia-" + hoy() + ".json", new Blob([JSON.stringify(datosParaGuardar(), null, 1)], { type: "application/json" }));
+    partes.push("y el archivo de la copia se te ha descargado (el archivo de trabajo no está conectado)");
+  }
+  var txt = "<p><b>Todo guardado</b> a las " + new Date().toLocaleTimeString("es-ES") + ": " + partes.join(" · ") + ". Ya puedes apagar tranquilo.</p>";
+  var mz = $("mensaje-guardar");
+  if (mz) aviso(mz, "ok", txt);
+  registroAnadir("💾 Guardado total: " + partes.join(", ") + ".");
+  pintarCopiasHorarias();
+}
+async function cargarCopiasHorarias(){
+  var t = await idbLeer("copias-horarias");
+  if (t){ try { copiasHorarias = JSON.parse(t) || []; } catch (e) { copiasHorarias = []; } }
+}
+async function hacerCopiaHoraria(forzada){
+  if (!estado || !estado.libros.length) return;
+  var marca = estado.libros.length + ":" + estado.libros.reduce(function(s, x){ return s + x.capitulos.reduce(function(s2, cp){ return s2 + palabras(cp.texto); }, 0); }, 0);
+  var ultima = copiasHorarias[copiasHorarias.length - 1];
+  if (ultima && ultima.marca === marca) return;
+  if (!forzada && ultima && (Date.now() - ultima.fecha) < 55 * 60 * 1000) return;
+  copiasHorarias.push({ fecha: Date.now(), marca: marca, datos: JSON.stringify(datosParaGuardar()) });
+  while (copiasHorarias.length > 6) copiasHorarias.shift();
+  await idbPoner("copias-horarias", JSON.stringify(copiasHorarias));
+  registroAnadir("🕐 Copia de seguridad guardada (" + new Date().toLocaleTimeString("es-ES") + ").");
+  pintarCopiasHorarias();
+}
+function pintarCopiasHorarias(){
+  var z = $("lista-copias-horarias");
+  if (!z) return;
+  if (!copiasHorarias.length){
+    z.innerHTML = '<p class="ayuda">Todavía no hay copias de cada hora: la primera sale cuando la Máquina lleve una hora abierta con cambios, o en cuanto toques «💾 GUARDAR TODO AHORA».</p>';
+    return;
+  }
+  z.innerHTML = copiasHorarias.map(function(cp, i){
+    return '<div class="tarjeta"><p><b>' + new Date(cp.fecha).toLocaleString("es-ES") + '</b></p>' +
+      '<button class="btn" data-restaurar-copia="' + i + '">↩ Volver a esta copia</button></div>';
+  }).reverse().join("");
+  z.querySelectorAll("[data-restaurar-copia]").forEach(function(b){
+    b.addEventListener("click", function(){ restaurarCopiaHoraria(Number(b.getAttribute("data-restaurar-copia"))); });
+  });
+}
+function restaurarCopiaHoraria(i){
+  var cp = copiasHorarias[i];
+  if (!cp) return;
+  mostrarModal("¿Volver a la copia de " + new Date(cp.fecha).toLocaleString("es-ES") + "?",
+    "<p>Tu trabajo actual se sustituye por esa copia. Lo hecho después de esa hora se pierde.</p>",
+    [ { texto: "Cancelar", clase: "btn" },
+      { texto: "Sí, volver a esa copia", clase: "btn-peligro", alPulsar: function(){
+          try {
+            aplicarDatosGuardados(JSON.parse(cp.datos));
+            guardarEstado();
+            registroAnadir("↩ Trabajo restaurado de la copia de " + new Date(cp.fecha).toLocaleString("es-ES") + ".");
+            irPestana("biblioteca");
+          } catch (e) { registroAnadir("Esa copia no se ha podido leer."); }
+        } } ]);
+}
+var versionNuevaDetectada = "";
+function versionEnPantalla(){
+  var m = document.querySelector('meta[name="maquina-version"]');
+  return m ? (m.getAttribute("content") || "") : "";
+}
+async function comprobarActualizacion(){
+  try {
+    var r = await fetch(location.href.split("#")[0], { cache: "no-store" });
+    if (!r.ok) return;
+    var t = await r.text();
+    var mm = t.match(/maquina-version" content="([^"]+)"/);
+    if (mm && mm[1] && versionEnPantalla() && mm[1] !== versionEnPantalla()){
+      versionNuevaDetectada = mm[1];
+      var a = $("aviso-actualizacion");
+      if (a) a.classList.remove("oculto");
+      registroAnadir("🆕 Hay una versión nueva de la Máquina (" + mm[1] + "): cuando quieras, toca «💾 Guardar todo y actualizar ahora» arriba del todo.");
+    }
+  } catch (e) {}
+}
+async function actualizarAhora(){
+  await guardarTodoAhora();
+  try { localStorage.setItem("limpia-actualizada", "1"); } catch (e) {}
+  registroAnadir("Actualizando: guardo todo y reinicio con la versión nueva…");
+  setTimeout(function(){ location.reload(); }, 600);
+}
+
+/* ================================================================
    BUSCADOR (lo que no encuentras, localizado)
    ================================================================ */
 var INDICE_BUSQUEDA = [
@@ -2911,6 +3314,27 @@ function pintarBuscador(texto){
 /* ================================================================
    ARRANQUE Y CABLEADO
    ================================================================ */
+function aplicarModoMotores(nuevoModo){
+  var textos = { reparto: "uno a escribir (LM Studio, el potente) y el otro a revisar (Ollama)", escribir: "los dos a escribir", revisar: "los dos a revisar" };
+  estado.motores.modo = nuevoModo;
+  guardarEstado();
+  tareaGlobal = null;
+  tareaCont = null;
+  var corto = false;
+  ["A", "B"].forEach(function(carril){
+    var nueva = tareaDeCarril(carril);
+    if (corriendoCarril[carril]){
+      pararCarril[carril] = true;
+      abortarMotor(MOTOR_CARRIL[carril]);
+      corto = true;
+    }
+  });
+  registroAnadir("🔀 Orden tuya: " + textos[nuevoModo] + "." + (corto ? " He cortado lo que estaba en marcha: lo escrito a medias queda guardado como parcial." : ""));
+  pintarMotores();
+  pintarCartelTrabajo();
+  pintarPanelTrabajo();
+  setTimeout(lanzarCarriles, 900);
+}
 function pintarMotores(){
   $("m-bionic-base").value = estado.motores.bionic.base;
   $("m-bionic-modelo").value = estado.motores.bionic.modelo;
@@ -3026,6 +3450,9 @@ function init(){
   });
   $("btn-como-va").addEventListener("click", abrirComoVa);
   $("btn-pausar-todo").addEventListener("click", pausarTodo);
+  $("m-modo").addEventListener("change", function(){
+    aplicarModoMotores($("m-modo").value || "reparto");
+  });
   $("btn-motores-guardar").addEventListener("click", function(){
     estado.motores.bionic.base = $("m-bionic-base").value.trim();
     estado.motores.bionic.modelo = $("m-bionic-modelo").value.trim();
@@ -3040,6 +3467,27 @@ function init(){
     var partes = await comprobarMotores();
     aviso($("mensaje-motores"), "ok", "<p>" + esc(partes.join(" · ")) + "</p>");
   });
+  $("btn-guardar-todo").addEventListener("click", guardarTodoAhora);
+  $("btn-vigilia").addEventListener("click", function(){ pedirWakeLock(); registroAnadir("🌙 Pantalla despierta pedida: la Máquina no se duerme mientras esta pestaña esté delante."); });
+  $("chk-vigilia").checked = vigiliaActiva();
+  $("chk-vigilia").addEventListener("change", function(){
+    estado.antiSuspension = this.checked;
+    guardarEstado();
+    if (this.checked){ pedirWakeLock(); registroAnadir("🌙 Antisuspensión encendida."); }
+    else {
+      if (wakeLockObj){ try { wakeLockObj.release(); } catch (e) {} wakeLockObj = null; }
+      registroAnadir("Antisuspensión apagada por tu orden.");
+    }
+    pintarVigilia();
+  });
+  document.addEventListener("click", function(){ if (vigiliaActiva() && !wakeLockObj) pedirWakeLock(); });
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible"){ pedirWakeLock(); guardianTick(); }
+  });
+  pedirWakeLock();
+  setInterval(guardianTick, 20000);
+  pintarVigilia();
+  $("btn-actualizar").addEventListener("click", actualizarAhora);
   $("btn-archivo").addEventListener("click", conectarArchivo);
   $("btn-hibernar").addEventListener("click", hibernar);
   window.addEventListener("beforeunload", function(e){
@@ -3063,6 +3511,16 @@ function init(){
   if (PASOS[destino] && !libroActual()) destino = "biblioteca";
   irPestana(destino);
   recuperarAlAbrir();
+  cargarCopiasHorarias().then(function(){ hacerCopiaHoraria(false); });
+  setInterval(function(){ hacerCopiaHoraria(false); }, 5 * 60 * 1000);
+  setTimeout(comprobarActualizacion, 60000);
+  setInterval(comprobarActualizacion, 30 * 60 * 1000);
+  try {
+    if (localStorage.getItem("limpia-actualizada")){
+      localStorage.removeItem("limpia-actualizada");
+      registroAnadir("✅ Actualización aplicada: la Máquina se ha reiniciado con la versión nueva y tu trabajo se ha recuperado entero de la copia. No se ha perdido nada.");
+    }
+  } catch (e) {}
   registroAnadir("Máquina limpia abierta: " + estado.libros.length + " libro(s) en la biblioteca.");
   comprobarMotores().catch(function(){});
   if (estado.pausaTotal){
