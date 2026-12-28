@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v20-2026-12-28">
+<meta name="maquina-version" content="limpia-v21-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -89,7 +89,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v20</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v21</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -2307,6 +2307,7 @@ function quitarPausaParaTareaGrande(){
   if (habiaPausa) registroAnadir("La tarea grande manda: quito la pausa y me pongo con todo.");
 }
 function escribirTodoGlobal(){
+  if (tareaGlobal === "escribir"){ lanzarCarriles(); return; }
   quitarPausaParaTareaGrande();
   reconstruirColas();
   if (!estado.colaEscribir.librosIds.length){
@@ -2321,6 +2322,7 @@ function escribirTodoGlobal(){
   pintarSiVisible();
 }
 function revisarTodoGlobal(){
+  if (tareaGlobal === "revisar"){ lanzarCarriles(); return; }
   quitarPausaParaTareaGrande();
   reconstruirColas();
   if (!estado.colaRevisar.librosIds.length){
