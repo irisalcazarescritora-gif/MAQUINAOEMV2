@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v10-2026-12-28">
+<meta name="maquina-version" content="limpia-v11-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -107,6 +107,7 @@
   <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
+  <span id="version-nav" style="align-self:center; font-weight:800; font-size:1.1rem; border:3px solid #111; border-radius:10px; padding:10px 14px;">v11</span>
 </nav>
 
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
@@ -266,6 +267,7 @@
   <!-- ============ GUARDAR ============ -->
   <section class="pantalla" id="scr-guardar">
     <h2>💾 Guardar</h2>
+    <p id="version-actual" style="font-size:1.2rem;"></p>
     <div class="panel">
       <h3>Guardar todo ahora</h3>
       <p class="ayuda">Para apagar el ordenador corriendo sin perder nada: un toque y la Máquina guarda todo — en el navegador, en la copia de emergencia y en tu archivo del disco si está conectado. Si no lo está, te descarga el archivo de la copia para que lo tengas en la mano.</p>
@@ -3167,6 +3169,17 @@ function versionEnPantalla(){
   var m = document.querySelector('meta[name="maquina-version"]');
   return m ? (m.getAttribute("content") || "") : "";
 }
+function numeroVersionActual(){
+  var mm = /v(\d+)/.exec(versionEnPantalla());
+  return mm ? mm[1] : "?";
+}
+function pintarVersion(){
+  var n = numeroVersionActual();
+  var nav = $("version-nav");
+  if (nav) nav.textContent = "v" + n;
+  var p = $("version-actual");
+  if (p) p.innerHTML = "📌 La versión que tienes ahora es la <b>v" + n + "</b>. Si sale una más nueva, la Máquina te avisa aquí y te deja guardar todo y actualizar de un toque.";
+}
 async function comprobarActualizacion(){
   try {
     var r = await fetch(location.href.split("#")[0], { cache: "no-store" });
@@ -3406,6 +3419,8 @@ function init(){
   pedirWakeLock();
   setInterval(guardianTick, 20000);
   pintarVigilia();
+  pintarVersion();
+  registroAnadir("Máquina limpia v" + numeroVersionActual() + " en marcha.");
   $("btn-actualizar").addEventListener("click", actualizarAhora);
   $("btn-archivo").addEventListener("click", conectarArchivo);
   $("btn-hibernar").addEventListener("click", hibernar);
