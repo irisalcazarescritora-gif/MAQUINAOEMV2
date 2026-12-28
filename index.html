@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v21-2026-12-28">
+<meta name="maquina-version" content="limpia-v23-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -64,7 +64,9 @@
   .vitrina h3{ margin:2px 0 0; font-size:1.12rem; }
   .vitrina p{ margin:2px 0; }
   .vitrina .fila{ margin:6px 0 0; }
-  .vitrina .fila .btn{ flex:1 1 100%; min-height:52px; font-size:1rem; padding:8px 12px; }
+  .vitrina .fila .btn{ flex:1 1 40%; min-height:52px; font-size:1rem; padding:8px 12px; }
+  .vitrina{ overflow:hidden; }
+  .vitrina p{ overflow-wrap:anywhere; }
   .estante{ font-size:1.3rem; border-bottom:3px solid #111; padding-bottom:4px; margin-top:26px; cursor:pointer; user-select:none; }
   .registro-lineas{ font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.92rem; border:3px solid #111; border-radius:8px; padding:12px; max-height:320px; overflow:auto; background:#fff; white-space:pre-wrap; }
   .aviso{ border:3px solid #111; border-radius:10px; padding:14px 16px; margin:12px 0; background:#fff8d6; font-size:1.05rem; }
@@ -89,7 +91,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v21</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v23</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -355,6 +357,43 @@
   </section>
 
   <!-- ============ REGISTRO ============ -->
+  <section class="pantalla" id="scr-libro">
+    <button class="btn" id="btn-libro-volver">⬅ Volver a la Biblioteca</button>
+    <h2 id="libro-pag-titulo">Libro</h2>
+    <p id="libro-pag-datos" class="suave"></p>
+    <div class="panel">
+      <h3>🖼 Carátula</h3>
+      <div id="libro-pag-portada"></div>
+      <div class="fila">
+        <button class="btn" id="btn-libro-subir-caratula">⬆ Subir mi carátula</button>
+        <input type="file" id="f-libro-caratula" accept="image/*" class="oculto">
+        <button class="btn" id="btn-libro-quitar-caratula">✖ Quitar carátula</button>
+        <button class="btn" id="btn-libro-kindle">🖼 Carátula Kindle (JPG)</button>
+        <button class="btn" id="btn-libro-papel">📕 Carátula tapa blanda (PDF)</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>📖 Sinopsis (el resumen de contraportada)</h3>
+      <textarea id="libro-pag-sinopsis" rows="6"></textarea>
+      <div class="fila">
+        <button class="btn" id="btn-libro-sinopsis-generar">✨ Que la haga Iris</button>
+        <button class="btn btn-principal" id="btn-libro-sinopsis-guardar">💾 Guardar la sinopsis</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>📚 Capítulos (toca Abrir para leerlo o corregirlo)</h3>
+      <div id="libro-pag-caps"></div>
+    </div>
+    <div class="panel">
+      <h3>⬇ Descargar el libro</h3>
+      <div class="fila">
+        <button class="btn" id="btn-libro-epub">⬇ EPUB</button>
+        <button class="btn" id="btn-libro-pdf">📄 PDF</button>
+        <button class="btn" id="btn-libro-notas">✏ Qué hay que corregir</button>
+      </div>
+      <div id="mensaje-libro"></div>
+    </div>
+  </section>
   <section class="pantalla" id="scr-registro">
     <h2>📟 Registro: la Máquina, en vivo, y su diario</h2>
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
@@ -1216,6 +1255,11 @@ function tarjetaLibro(l){
   if (!l.sinopsis && tieneTexto) html += '<p><button class="btn" data-acc="sinopsis">📖 Hacer la sinopsis (el resumen del libro)</button></p>';
   html += "<p><b>" + esc(textoSiguientePaso(l)) + "</b></p>";
   html += '<div class="fila">' +
+    '<button class="btn" data-acc="ver-caps">📖 Ver capítulos</button>' +
+    '<button class="btn" data-acc="desc-epub">⬇ EPUB</button>' +
+    '<button class="btn" data-acc="desc-pdf">📄 PDF</button>' +
+    "</div>";
+  html += '<div class="fila">' +
     '<button class="btn btn-principal" data-acc="abrir">Abrir el libro</button>' +
     '<button class="btn" data-acc="continuar">▶ Continuar donde iba</button>' +
     (etapa !== "terminados" ? '<button class="btn" data-acc="prio-escribir">⏩ Escribirlo primero</button>' : "") +
@@ -1224,7 +1268,6 @@ function tarjetaLibro(l){
     "</div>";
   if (etapa === "terminados"){
     html += '<div class="fila">' +
-      '<button class="btn" data-acc="epub">⬇ Descargar EPUB</button>' +
       '<button class="btn" data-acc="caratula-kindle">🖼 Carátula Kindle (JPG)</button>' +
       '<button class="btn" data-acc="caratula-papel">📕 Carátula tapa blanda (PDF)</button>' +
       '<button class="btn" data-acc="notas">✏ Qué hay que corregir</button>' +
@@ -1234,8 +1277,18 @@ function tarjetaLibro(l){
   div.querySelectorAll("button").forEach(function(b){
     b.addEventListener("click", function(){
       var acc = b.getAttribute("data-acc");
-      if (acc === "abrir"){ estado.libroAbiertoId = l.id; guardarEstado(); irPestana(siguientePestanaDeLibro(l) === "biblioteca" ? "idea" : siguientePestanaDeLibro(l)); }
-      if (acc === "continuar"){ estado.libroAbiertoId = l.id; guardarEstado(); irPestana(siguientePestanaDeLibro(l)); }
+      if (acc === "abrir"){ abrirLibro(l.id); }
+      if (acc === "continuar"){
+        estado.libroAbiertoId = l.id; guardarEstado();
+        var conCaps = (l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0; });
+        irPestana(conCaps ? "capitulos" : (siguientePestanaDeLibro(l) === "biblioteca" ? "idea" : siguientePestanaDeLibro(l)));
+      }
+      if (acc === "ver-caps"){ estado.libroAbiertoId = l.id; guardarEstado(); irPestana("capitulos"); }
+      if (acc === "desc-epub"){
+        if (!(l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0; })){ mostrarModal("Todavía no hay texto", "<p>Este libro aún no tiene capítulos escritos: no hay nada que descargar.</p>", [{ texto: "Vale", clase: "btn-principal" }]); }
+        else descargarEPUB(l);
+      }
+      if (acc === "desc-pdf") descargarPDF(l);
       if (acc === "borrar") confirmarBorrarLibro(l);
       if (acc === "prio-escribir") hacerPrimero(l, "escribir");
       if (acc === "prio-revisar") hacerPrimero(l, "revisar");
@@ -2345,6 +2398,65 @@ function pintarSiVisible(){
   if (l) $("libro-actual-nombre").textContent = "Libro abierto: «" + (l.titulo || "Sin título") + "»";
 }
 
+
+/* ================================================================
+   LA PÁGINA DEL LIBRO: todo en el mismo sitio
+   ================================================================ */
+var origenCapitulo = "capitulos";
+function abrirLibro(id){
+  estado.libroAbiertoId = id;
+  guardarEstado();
+  document.querySelectorAll("section.pantalla").forEach(function(s){ s.classList.remove("visible"); });
+  $("scr-libro").classList.add("visible");
+  pintarLibro();
+  window.scrollTo(0, 0);
+}
+function pintarLibro(){
+  var l = libroActual(); if (!l) return;
+  $("libro-pag-titulo").textContent = "«" + (l.titulo || "Sin título") + "»";
+  $("libro-pag-datos").textContent = detalleLibro(l) + " · " + textoSiguientePaso(l);
+  var zp = $("libro-pag-portada");
+  if (l.portada){
+    zp.innerHTML = '<img alt="Carátula del libro" src="' + l.portada + '" style="max-width:230px;width:100%;border:2px solid #111;border-radius:6px">';
+  } else {
+    zp.innerHTML = '<div class="cubierta" style="background:' + colorCubierta(l) + ';max-width:230px;aspect-ratio:2/3;border:2px solid #111;border-radius:4px 8px 8px 4px;color:#f5efe0;text-align:center;display:flex;flex-direction:column;justify-content:space-between;padding:16px 14px">' +
+      '<div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.14em;opacity:.85">' + esc((FORMATOS[l.formato] || FORMATOS.novela).nombre) + '</div>' +
+      '<div style="font-size:1.1rem;font-weight:700;line-height:1.3">' + esc(l.titulo || "Sin título") + '</div>' +
+      '<div style="font-size:.9rem">Iris Alcázar y David Fernández</div></div>' +
+      '<p class="suave">Esta es la cubierta automática. Si subes tu carátula, se usa la tuya.</p>';
+  }
+  $("libro-pag-sinopsis").value = l.sinopsis || "";
+  var zc = $("libro-pag-caps");
+  zc.innerHTML = "";
+  if (!(l.capitulos || []).length){
+    zc.innerHTML = '<p class="suave">Este libro aún no tiene capítulos. Se crean en la pestaña Capítulos o con las tareas grandes.</p>';
+  }
+  (l.capitulos || []).forEach(function(cp, i){
+    var fila = document.createElement("div");
+    fila.className = "cap-fila";
+    fila.innerHTML = '<span class="crece"><b>' + (i + 1) + ". " + esc(cp.titulo || "Sin título") + "</b><br>" +
+      fmtNum(palabras(cp.texto)) + " palabras" +
+      (typeof cp.nota === "number" ? " · Lector 0: " + fmtNota(cp.nota) + "/5" : "") +
+      (cp.parcial ? " · ⚠ corto" : "") + "</span>" +
+      '<button class="btn" data-acc="abrir">Abrir</button>' +
+      (palabras(cp.texto) > 0 && typeof cp.nota !== "number" ? '<button class="btn" data-acc="revisar">🔍 Revisar</button>' : "");
+    fila.querySelectorAll("button").forEach(function(b){
+      b.addEventListener("click", async function(){
+        var acc = b.getAttribute("data-acc");
+        if (acc === "abrir"){ origenCapitulo = "libro"; abrirCapitulo(i); }
+        if (acc === "revisar"){
+          b.disabled = true;
+          try { await pasadaRevision(l, i, motorDeTarea("revisar")); }
+          catch (e) { aviso($("mensaje-libro"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
+          b.disabled = false;
+          pintarLibro();
+        }
+      });
+    });
+    zc.appendChild(fila);
+  });
+}
+
 /* ================================================================
    PAUSAR TODO Y «HAZ PRIMERO ESTO»
    ================================================================ */
@@ -2776,6 +2888,109 @@ function descargarEPUB(l){
   l.capitulos.forEach(function(c, i){ entradas.push({ nombre: "OEBPS/cap" + i + ".xhtml", datos: enc.encode(xhtmlCapitulo(l, c, i)) }); });
   descargar(nombreArchivo(l.titulo, "epub"), escribirZip(entradas));
   registroAnadir("EPUB descargado: «" + (l.titulo || "Sin título") + "».");
+}
+
+function descargarPDF(l){
+  var caps = (l.capitulos || []).filter(function(c){ return (c.texto || "").trim(); });
+  if (!caps.length){
+    mostrarModal("Todavía no hay texto", "<p>Este libro aún no tiene capítulos escritos: no hay nada que descargar. Cuando tenga capítulos, este botón te dará el PDF entero.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  var MAPA = { "\u20AC": 0x80, "\u201A": 0x82, "\u201E": 0x84, "\u2026": 0x85, "\u2020": 0x86, "\u2021": 0x87, "\u2030": 0x89, "\u2039": 0x8B, "\u2018": 0x91, "\u2019": 0x92, "\u201C": 0x93, "\u201D": 0x94, "\u2022": 0x95, "\u2013": 0x96, "\u2014": 0x97, "\u2122": 0x99, "\u203A": 0x9B };
+  function bytesDe(s){
+    var out = [];
+    for (var i = 0; i < s.length; i++){
+      var ch = s[i], cod = s.charCodeAt(i);
+      if (MAPA[ch] !== undefined) out.push(MAPA[ch]);
+      else if (cod < 256) out.push(cod);
+      else out.push(0x3F);
+    }
+    return out;
+  }
+  function escPDF(s){ return s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
+  var ANCHO = 595, ALTO = 842, MARGEN = 60, ANCHO_TXT = ANCHO - MARGEN * 2, ABAJO = 62;
+  function anchoAprox(s, tam){ return s.length * tam * 0.50; }
+  function lineasDe(texto, tam){
+    var res = [];
+    var palabrasT = String(texto).replace(/\s+/g, " ").trim().split(/\s+/).filter(Boolean), actual = "";
+    palabrasT.forEach(function(w){
+      var prueba = actual ? actual + " " + w : w;
+      if (anchoAprox(prueba, tam) > ANCHO_TXT && actual){ res.push(actual); actual = w; }
+      else actual = prueba;
+    });
+    if (actual) res.push(actual);
+    return res;
+  }
+  var paginas = [], pagina = null, y = 0;
+  function nuevaPagina(){ pagina = []; paginas.push(pagina); y = ALTO - MARGEN; }
+  function escribe(t, tam, fuente, centro, sangria){
+    var x = centro ? Math.max(MARGEN, (ANCHO - anchoAprox(t, tam)) / 2) : MARGEN + (sangria || 0);
+    pagina.push({ f: fuente, tam: tam, x: x, y: y, t: t });
+    y -= tam * 1.45;
+  }
+  nuevaPagina();
+  y = ALTO / 2 + 70;
+  escribe(l.titulo || "Sin título", 23, "F2", true);
+  y -= 22;
+  escribe("Iris Alcázar y David Fernández", 13, "F1", true);
+  caps.forEach(function(c, ci){
+    nuevaPagina();
+    y -= 26;
+    escribe(c.titulo || ("Capítulo " + (ci + 1)), 17, "F2", true);
+    y -= 26;
+    var parrafos = String(c.texto).split(/\n\s*\n/);
+    parrafos.forEach(function(p, pi){
+      if (!p.trim()) return;
+      lineasDe(p, 11.5).forEach(function(li, liIdx){
+        if (y < ABAJO) nuevaPagina();
+        escribe(li, 11.5, "F1", false, (pi > 0 && liIdx === 0) ? 16 : 0);
+      });
+      y -= 7;
+    });
+  });
+  var objetos = [];
+  objetos[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  var hijos = paginas.map(function(_, i){ return (5 + i * 2) + " 0 R"; }).join(" ");
+  objetos[2] = "<< /Type /Pages /Kids [" + hijos + "] /Count " + paginas.length + " >>";
+  objetos[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  objetos[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+  paginas.forEach(function(ops, i){
+    var flujo = "";
+    ops.forEach(function(o){
+      flujo += "BT /" + o.f + " " + o.tam + " Tf 1 0 0 1 " + o.x.toFixed(1) + " " + o.y.toFixed(1) + " Tm (" + escPDF(o.t) + ") Tj ET\n";
+    });
+    if (i > 0){
+      var num = "\u2014 " + i + " \u2014";
+      flujo += "BT /F1 10 Tf 1 0 0 1 " + ((ANCHO - anchoAprox(num, 10)) / 2).toFixed(1) + " 34 Tm (" + escPDF(num) + ") Tj ET\n";
+    }
+    var idP = 5 + i * 2, idC = 6 + i * 2;
+    objetos[idP] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + ANCHO + " " + ALTO + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + idC + " 0 R >>";
+    objetos[idC] = { flujo: flujo };
+  });
+  var partes = [], total = 0;
+  function mete(s){ var b = (typeof s === "string") ? bytesDe(s) : s; partes.push(b); total += b.length; }
+  mete("%PDF-1.4\n");
+  var offsets = {}, maxId = 4 + paginas.length * 2;
+  for (var id = 1; id <= maxId; id++){
+    offsets[id] = total;
+    var o = objetos[id];
+    if (o && o.flujo !== undefined){
+      var fb = bytesDe(o.flujo);
+      mete(id + " 0 obj\n<< /Length " + fb.length + " >>\nstream\n");
+      mete(fb);
+      mete("\nendstream\nendobj\n");
+    } else {
+      mete(id + " 0 obj\n" + o + "\nendobj\n");
+    }
+  }
+  var xrefPos = total;
+  var xref = "xref\n0 " + (maxId + 1) + "\n0000000000 65535 f \n";
+  for (var j = 1; j <= maxId; j++) xref += String(offsets[j]).padStart(10, "0") + " 00000 n \n";
+  mete(xref + "trailer\n<< /Size " + (maxId + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF");
+  var plano = [];
+  partes.forEach(function(p){ for (var k = 0; k < p.length; k++) plano.push(p[k]); });
+  descargar(nombreArchivo(l.titulo, "pdf"), new Blob([new Uint8Array(plano)], { type: "application/pdf" }));
+  registroAnadir("PDF descargado: «" + (l.titulo || "Sin título") + "» (" + paginas.length + " páginas).");
 }
 
 /* ================================================================
@@ -3519,7 +3734,55 @@ function init(){
     catch (e) { aviso($("mensaje-cap"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
     this.disabled = false;
   });
-  $("btn-cap-volver").addEventListener("click", function(){ irPestana("capitulos"); });
+  $("btn-cap-volver").addEventListener("click", function(){
+    var l = libroActual();
+    if (origenCapitulo === "libro" && l) abrirLibro(l.id);
+    else irPestana("capitulos");
+  });
+  cable("btn-libro-volver", "click", function(){ irPestana("biblioteca"); });
+  cable("btn-libro-subir-caratula", "click", function(){ $("f-libro-caratula").click(); });
+  cable("f-libro-caratula", "change", function(){
+    var l = libroActual(); var f = $("f-libro-caratula").files[0];
+    if (!l || !f) return;
+    var lector = new FileReader();
+    lector.onload = function(){
+      l.portada = String(lector.result);
+      guardarEstado();
+      pintarLibro();
+      aviso($("mensaje-libro"), "ok", "<p><b>Carátula puesta.</b> Es la que saldrá en el EPUB y en las carátulas de KDP.</p>");
+    };
+    lector.readAsDataURL(f);
+  });
+  cable("btn-libro-quitar-caratula", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.portada = "";
+    guardarEstado();
+    pintarLibro();
+  });
+  cable("btn-libro-kindle", "click", function(){ var l = libroActual(); if (l) caratulaKindle(l); });
+  cable("btn-libro-papel", "click", function(){ var l = libroActual(); if (l) caratulaPapel(l); });
+  cable("btn-libro-sinopsis-generar", "click", async function(){
+    var l = libroActual(); if (!l) return;
+    var b = $("btn-libro-sinopsis-generar");
+    b.disabled = true; b.textContent = "Escribiendo la sinopsis…";
+    try { await generarSinopsis(l, motorDeTarea("escribir")); }
+    catch (e) { aviso($("mensaje-libro"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
+    b.disabled = false; b.textContent = "✨ Que la haga Iris";
+    pintarLibro();
+  });
+  cable("btn-libro-sinopsis-guardar", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.sinopsis = $("libro-pag-sinopsis").value;
+    guardarEstado();
+    aviso($("mensaje-libro"), "ok", "<p><b>Sinopsis guardada.</b></p>");
+  });
+  cable("btn-libro-epub", "click", function(){
+    var l = libroActual(); if (!l) return;
+    if (!(l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0; })){ mostrarModal("Todavía no hay texto", "<p>Este libro aún no tiene capítulos escritos: no hay nada que descargar.</p>", [{ texto: "Vale", clase: "btn-principal" }]); return; }
+    descargarEPUB(l);
+  });
+  cable("btn-libro-pdf", "click", function(){ var l = libroActual(); if (l) descargarPDF(l); });
+  cable("btn-libro-notas", "click", function(){ var l = libroActual(); if (l) abrirNotasCorreccion(l); });
   $("btn-revisar-todo").addEventListener("click", async function(){
     var l = libroActual(); if (!l) return;
     this.disabled = true;
