@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v23-2026-12-28">
+<meta name="maquina-version" content="limpia-v24-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -91,7 +91,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v23</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v24</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -131,8 +131,23 @@
     <div id="zona-nuevo">
     <h2>Crear un libro nuevo</h2>
     <div class="fila">
-      <button class="btn btn-principal" id="btn-guiado">✨ Créalo guiado: Iris te pregunta paso a paso</button>
+      <button class="btn btn-principal" id="btn-modo-pegar">📋 Pegar todo el libro</button>
+      <button class="btn" id="btn-guiado">✨ Créalo guiado: Iris te pregunta paso a paso</button>
       <button class="btn" id="btn-manual">✍ Lo relleno yo a mano</button>
+    </div>
+    <div id="zona-pegar">
+      <div class="panel">
+        <h3>📋 Pega aquí todo el libro</h3>
+        <p class="ayuda">Pega el bloque entero del libro, con sus apartados (Título, Idea, Premisa, Personajes, Biblia, Investigación, Escaleta, Diálogo, Estilo, Prueba). La Máquina lo reparte solo: cada apartado va a su pestaña. Si el texto viene sin apartados, va todo entero a la Idea y los motores hacen el resto, como siempre.</p>
+        <textarea id="pegar-texto" rows="14" placeholder="Pega aquí todo el texto del libro…"></textarea>
+        <div class="fila">
+          <button class="btn btn-principal" id="btn-pegar-repartir">📋 Repartir</button>
+        </div>
+        <div id="pegar-resultado"></div>
+        <div class="fila">
+          <button class="btn btn-principal oculto" id="btn-pegar-crear">✔ Crear el libro así</button>
+        </div>
+      </div>
     </div>
     <div id="zona-guia"></div>
     <div id="form-manual" class="oculto">
@@ -1376,6 +1391,110 @@ function crearLibroDesde(datos){
   return l;
 }
 
+
+/* ================================================================
+   PEGAR TODO EL LIBRO: repartir el bloque en sus pestañas
+   ================================================================ */
+var CAMPOS_PEGAR = [
+  { clave: "titulo", nombre: "Título", patron: /^t[ií]tulo$/i },
+  { clave: "idea", nombre: "Idea", patron: /^idea$/i },
+  { clave: "premisa", nombre: "Premisa", patron: /^premisa.*$/i },
+  { clave: "personajes", nombre: "Personajes", patron: /^personajes$/i },
+  { clave: "biblia", nombre: "Biblia", patron: /^biblia.*$/i },
+  { clave: "cronologia", nombre: "Cronología", patron: /^cronolog[ií]a$/i },
+  { clave: "investigacion", nombre: "Investigación", patron: /^investigaci[oó]n.*$/i },
+  { clave: "escaleta", nombre: "Escaleta", patron: /^escaleta$/i },
+  { clave: "dialogo", nombre: "Diálogo", patron: /^di[aá]logo$/i },
+  { clave: "estilo", nombre: "Estilo", patron: /^estilo$/i },
+  { clave: "prueba", nombre: "Prueba", patron: /^(prueba.*|p[aá]ginas?\s+de\s+prueba.*)$/i },
+  { clave: "sinopsis", nombre: "Sinopsis", patron: /^sinopsis$/i },
+  { clave: "topicosEvitar", nombre: "Tópicos a evitar", patron: /^t[oó]picos.*$/i }
+];
+var pegadoListo = null;
+function detectarEncabezado(linea){
+  var s = linea.trim().replace(/^[-•]\s*/, "").replace(/^#{1,4}\s*/, "");
+  var m = s.match(/^\*\*(.+?)\*\*\s*:?\s*(.*)$/) || s.match(/^([^:]{3,42})\s*:\s*(.*)$/) || s.match(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ ()]{3,42})$/);
+  if (!m) return null;
+  var cab = m[1].trim().replace(/:$/, "");
+  for (var i = 0; i < CAMPOS_PEGAR.length; i++){
+    if (CAMPOS_PEGAR[i].patron.test(cab)) return { clave: CAMPOS_PEGAR[i].clave, resto: (m[2] || "").trim() };
+  }
+  return null;
+}
+function repartirPegado(texto){
+  var bloques = {};
+  var previo = [];
+  var actual = null;
+  var hubo = false;
+  String(texto || "").split(/\r?\n/).forEach(function(linea){
+    var enc = detectarEncabezado(linea);
+    if (enc){
+      hubo = true;
+      actual = enc.clave;
+      if (!bloques[actual]) bloques[actual] = [];
+      if (enc.resto) bloques[actual].push(enc.resto);
+    } else if (actual){
+      bloques[actual].push(linea);
+    } else {
+      previo.push(linea);
+    }
+  });
+  Object.keys(bloques).forEach(function(k){ bloques[k] = bloques[k].join("\n").trim(); });
+  var previoTxt = previo.join("\n").trim();
+  if (!hubo){
+    return { bloques: { idea: String(texto || "").trim() }, sinApartados: true };
+  }
+  if (previoTxt) bloques.idea = (previoTxt + (bloques.idea ? "\n\n" + bloques.idea : "")).trim();
+  return { bloques: bloques, sinApartados: false };
+}
+function titulosDeEscaleta(escaleta){
+  var titulos = [];
+  String(escaleta || "").split(/\r?\n/).forEach(function(linea){
+    var s = linea.trim();
+    if (/^(D[ií]a|Cap[ií]tulo|Clase)\s+\d+\s*[·.\-:]/i.test(s)){
+      var t = s.split(/\s+—\s+/)[0].trim();
+      titulos.push(t.length > 110 ? t.slice(0, 110) : t);
+    }
+  });
+  return titulos.length >= 3 ? titulos : [];
+}
+function pintarReparto(){
+  var zona = $("pegar-resultado");
+  var b = pegadoListo.bloques;
+  var html = "";
+  if (pegadoListo.sinApartados){
+    html = "<p><b>No he visto apartados</b> en el texto: va todo entero a la <b>Idea</b> (" + fmtNum(palabras(b.idea)) + " palabras) y los motores generan el resto, como siempre.</p>";
+  } else {
+    html = "<p><b>Esto es lo que he encontrado y dónde lo pongo:</b></p>";
+    CAMPOS_PEGAR.forEach(function(c){
+      if (b[c.clave]) html += "<p>✔ <b>" + c.nombre + "</b> → a su pestaña (" + fmtNum(palabras(b[c.clave])) + " palabras)</p>";
+      else if (c.clave !== "titulo") html += "<p>— " + c.nombre + ": no venía (lo hará Iris al crear las fases)</p>";
+    });
+    var tc = titulosDeEscaleta(b.escaleta);
+    if (tc.length) html += "<p>✔ <b>Capítulos</b>: he contado " + tc.length + " en la escaleta y les pongo su título.</p>";
+  }
+  zona.innerHTML = html;
+  $("btn-pegar-crear").classList.remove("oculto");
+}
+function crearDesdePegado(){
+  var b = pegadoListo.bloques;
+  var titulos = titulosDeEscaleta(b.escaleta);
+  var datos = { titulo: (b.titulo || "").split("\n")[0].trim(), idea: b.idea || "" };
+  if (titulos.length) datos.numCapitulos = titulos.length;
+  var l = crearLibroDesde(datos);
+  ["premisa", "personajes", "biblia", "cronologia", "investigacion", "escaleta", "dialogo", "estilo", "prueba", "sinopsis", "topicosEvitar"].forEach(function(k){
+    if (b[k]) l[k] = b[k];
+  });
+  if (titulos.length) titulos.forEach(function(t, i){ if (l.capitulos[i]) l.capitulos[i].titulo = t; });
+  guardarEstado();
+  registroAnadir("Libro creado pegando todo: «" + (l.titulo || "Sin título") + "», con los apartados repartidos en sus pestañas.");
+  pegadoListo = null;
+  $("pegar-texto").value = "";
+  $("pegar-resultado").innerHTML = "";
+  $("btn-pegar-crear").classList.add("oculto");
+  abrirLibro(l.id);
+}
+
 /* ---------- La escala de picante: de cuento a Kama Sutra ---------- */
 var NIVELES_TONO = [
   { valor: "Sin escenas sexuales", etiqueta: "🚫 Nada de sexo", detalle: "rollo cuento: ni una escena, todo limpio" },
@@ -1401,6 +1520,7 @@ var GUIA_PASOS = [
 function empezarGuiado(){
   guia = { i: 0, datos: {} };
   $("form-manual").classList.add("oculto");
+  $("zona-pegar").classList.add("oculto");
   pintarGuia();
 }
 function pintarGuia(){
@@ -3667,7 +3787,20 @@ function init(){
   }
   setInterval(function(){ pintarCartelTrabajo(); pintarPanelTrabajo(); }, 1000);
   $("btn-guiado").addEventListener("click", empezarGuiado);
+  cable("btn-modo-pegar", "click", function(){
+    guia = null; pintarGuia();
+    $("form-manual").classList.add("oculto");
+    $("zona-pegar").classList.remove("oculto");
+  });
+  cable("btn-pegar-repartir", "click", function(){
+    var texto = $("pegar-texto").value;
+    if (!texto.trim()){ aviso($("pegar-resultado"), "mal", "<p>Pega primero el texto del libro en la caja grande.</p>"); return; }
+    pegadoListo = repartirPegado(texto);
+    pintarReparto();
+  });
+  cable("btn-pegar-crear", "click", function(){ if (pegadoListo) crearDesdePegado(); });
   $("btn-manual").addEventListener("click", function(){
+    $("zona-pegar").classList.add("oculto");
     guia = null;
     $("zona-guia").innerHTML = "";
     $("form-manual").classList.remove("oculto");
