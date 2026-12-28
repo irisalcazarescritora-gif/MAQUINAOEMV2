@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v17-2026-12-28">
+<meta name="maquina-version" content="limpia-v19-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -51,8 +51,8 @@
   .tarjeta{ border:3px solid #111; border-radius:10px; padding:16px; margin:12px 0; background:#fff; }
   .tarjeta h3{ margin-top:0; }
   .tarjeta img.portada{ max-width:150px; width:100%; border:2px solid #111; border-radius:6px; display:block; margin:8px 0; }
-  .libreria-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); gap:16px; margin:14px 0 8px; }
-  .vitrina{ border:3px solid #111; border-radius:10px; padding:14px; background:#fff; display:flex; flex-direction:column; gap:8px; }
+  .libreria-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(138px, 1fr)); gap:10px; margin:14px 0 8px; }
+  .vitrina{ border:3px solid #111; border-radius:10px; padding:10px; background:#fff; display:flex; flex-direction:column; gap:8px; }
   .vitrina details.de-que-va{ border-top:2px solid #ddd; padding-top:4px; }
   .vitrina details.de-que-va summary{ font-weight:700; cursor:pointer; padding:10px 2px; font-size:1.05rem; }
   .vitrina details.de-que-va p{ margin:4px 0 2px; }
@@ -65,7 +65,7 @@
   .vitrina p{ margin:2px 0; }
   .vitrina .fila{ margin:6px 0 0; }
   .vitrina .fila .btn{ flex:1 1 100%; min-height:52px; font-size:1rem; padding:8px 12px; }
-  .estante{ font-size:1.3rem; border-bottom:3px solid #111; padding-bottom:4px; margin-top:26px; }
+  .estante{ font-size:1.3rem; border-bottom:3px solid #111; padding-bottom:4px; margin-top:26px; cursor:pointer; user-select:none; }
   .registro-lineas{ font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.92rem; border:3px solid #111; border-radius:8px; padding:12px; max-height:320px; overflow:auto; background:#fff; white-space:pre-wrap; }
   .aviso{ border:3px solid #111; border-radius:10px; padding:14px 16px; margin:12px 0; background:#fff8d6; font-size:1.05rem; }
   .aviso.mal{ background:#ffd9d9; }
@@ -89,7 +89,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v17</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v19</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -1168,13 +1168,22 @@ function pintarBiblioteca(){
   }
   var porGrupo = { "ideas": [], "planificando": [], "escribiendo": [], "por-revisar": [], "terminados": [] };
   estado.libros.forEach(function(l){ porGrupo[etapaLibro(l)].push(l); });
+  if (!estado.estantesPlegados) estado.estantesPlegados = {};
   ESTANTES.forEach(function(g){
     var libros = porGrupo[g.id];
     if (!libros.length) return;
+    var plegado = !!estado.estantesPlegados[g.id];
     var h = document.createElement("h3");
     h.className = "estante";
-    h.textContent = g.titulo + " (" + libros.length + ")";
+    h.textContent = (plegado ? "▶ " : "▼ ") + g.titulo + " (" + libros.length + ")" + (plegado ? " · toca para desplegar" : " · toca para plegar");
+    h.title = plegado ? "Desplegar este estante" : "Plegar este estante";
+    h.addEventListener("click", function(){
+      estado.estantesPlegados[g.id] = !estado.estantesPlegados[g.id];
+      guardarEstado();
+      pintarBiblioteca();
+    });
     zona.appendChild(h);
+    if (plegado) return;
     var rejilla = document.createElement("div");
     rejilla.className = "libreria-grid";
     libros.forEach(function(l){ rejilla.appendChild(tarjetaLibro(l)); });
