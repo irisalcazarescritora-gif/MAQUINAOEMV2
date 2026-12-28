@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v24-2026-12-28">
+<meta name="maquina-version" content="limpia-v26-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -91,7 +91,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v24</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v26</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -376,6 +376,15 @@
     <button class="btn" id="btn-libro-volver">⬅ Volver a la Biblioteca</button>
     <h2 id="libro-pag-titulo">Libro</h2>
     <p id="libro-pag-datos" class="suave"></p>
+    <div class="panel">
+      <h3>✏ Título del libro</h3>
+      <label>Escribe el título y toca Guardar
+        <input type="text" id="libro-pag-titulo-input" placeholder="El título del libro">
+      </label>
+      <div class="fila">
+        <button class="btn btn-principal" id="btn-libro-titulo-guardar">💾 Guardar el título</button>
+      </div>
+    </div>
     <div class="panel">
       <h3>🖼 Carátula</h3>
       <div id="libro-pag-portada"></div>
@@ -1396,7 +1405,7 @@ function crearLibroDesde(datos){
    PEGAR TODO EL LIBRO: repartir el bloque en sus pestañas
    ================================================================ */
 var CAMPOS_PEGAR = [
-  { clave: "titulo", nombre: "Título", patron: /^t[ií]tulo$/i },
+  { clave: "titulo", nombre: "Título", patron: /^t[ií]tulo.*$/i },
   { clave: "idea", nombre: "Idea", patron: /^idea$/i },
   { clave: "premisa", nombre: "Premisa", patron: /^premisa.*$/i },
   { clave: "personajes", nombre: "Personajes", patron: /^personajes$/i },
@@ -1421,12 +1430,27 @@ function detectarEncabezado(linea){
   }
   return null;
 }
+function tituloBonito(t){
+  t = String(t || "").trim();
+  if (t && !/[a-záéíóúüñ]/.test(t)) t = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+  t = t.replace(/\bdeus\b/i, "Deus");
+  return t;
+}
 function repartirPegado(texto){
   var bloques = {};
   var previo = [];
   var actual = null;
   var hubo = false;
   String(texto || "").split(/\r?\n/).forEach(function(linea){
+    var limpia = linea.trim();
+    if (/^[═=─\-_*~]{3,}$/.test(limpia)) return;
+    var mLibro = limpia.match(/^LIBRO\s+\d+\s*[·.\-:]\s*(.+)$/i);
+    if (mLibro){
+      hubo = true;
+      actual = "titulo";
+      bloques.titulo = [tituloBonito(mLibro[1])];
+      return;
+    }
     var enc = detectarEncabezado(linea);
     if (enc){
       hubo = true;
@@ -2534,6 +2558,7 @@ function abrirLibro(id){
 function pintarLibro(){
   var l = libroActual(); if (!l) return;
   $("libro-pag-titulo").textContent = "«" + (l.titulo || "Sin título") + "»";
+  $("libro-pag-titulo-input").value = l.titulo || "";
   $("libro-pag-datos").textContent = detalleLibro(l) + " · " + textoSiguientePaso(l);
   var zp = $("libro-pag-portada");
   if (l.portada){
@@ -3873,6 +3898,13 @@ function init(){
     else irPestana("capitulos");
   });
   cable("btn-libro-volver", "click", function(){ irPestana("biblioteca"); });
+  cable("btn-libro-titulo-guardar", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.titulo = $("libro-pag-titulo-input").value.trim();
+    guardarEstado();
+    pintarLibro();
+    aviso($("mensaje-libro"), "ok", "<p><b>Título guardado:</b> «" + esc(l.titulo || "Sin título") + "». Ya sale así en la Biblioteca y en la carátula.</p>");
+  });
   cable("btn-libro-subir-caratula", "click", function(){ $("f-libro-caratula").click(); });
   cable("f-libro-caratula", "change", function(){
     var l = libroActual(); var f = $("f-libro-caratula").files[0];
