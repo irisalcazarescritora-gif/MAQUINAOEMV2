@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v9-2026-12-28">
+<meta name="maquina-version" content="limpia-v10-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -22,7 +22,7 @@
   nav#subpestanas button.activa{ background:#111; color:#fff; }
   nav#subpestanas button .mini{ display:block; font-size:.75rem; font-weight:400; }
   main{ padding:16px; max-width:1560px; margin:0 auto; }
-  #scr-crear, #scr-paso, #scr-capitulos, #scr-capitulo, #scr-revision, #scr-motores, #scr-buscar{ max-width:1020px; }
+  #scr-crear, #scr-paso, #scr-capitulo, #scr-motores, #scr-buscar, #scr-guardar{ max-width:1020px; }
   section.pantalla{ display:none; }
   section.pantalla.visible{ display:block; }
   h2{ font-size:1.45rem; margin:6px 0 10px; }
@@ -104,9 +104,9 @@
   <button data-pestana="capitulos">✒ Capítulos<span class="mini">a escribir</span></button>
   <button data-pestana="revision">🔍 Revisión<span class="mini">Lector 0</span></button>
   <button data-pestana="biblioteca">📚 Biblioteca<span class="mini">todos tus libros</span></button>
+  <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
-  <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
 </nav>
 
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
@@ -308,87 +308,6 @@
     <div class="registro-lineas" data-registro></div>
   </section>
 
-  <!-- ============ EDITOR DE CAPÍTULO ============ -->
-  <section class="pantalla" id="scr-capitulo">
-    <h2 id="cap-titulo">Capítulo</h2>
-    <p id="cap-datos"></p>
-    <label>Título del capítulo
-      <input type="text" id="cap-titulo-input">
-    </label>
-    <label>Texto
-      <textarea id="cap-texto" style="min-height:420px"></textarea>
-    </label>
-    <div class="fila">
-      <button class="btn btn-principal" id="btn-cap-guardar">💾 Guardar</button>
-      <button class="btn" id="btn-cap-escribir">✨ Escribirlo con el motor</button>
-      <button class="btn" id="btn-cap-revisar">🔍 Revisarlo (Lector 0)</button>
-    </div>
-    <div id="mensaje-cap"></div>
-    <div class="fila">
-      <button class="btn" id="btn-cap-volver">← Volver a los capítulos</button>
-    </div>
-  </section>
-
-  <!-- ============ REVISIÓN ============ -->
-  <section class="pantalla" id="scr-revision">
-    <h2>🔍 Revisión</h2>
-    <p id="rev-resumen"></p>
-    <div class="barra"><div id="rev-barra"></div></div>
-    <div class="fila">
-      <button class="btn" id="btn-revisar-todo">🔍 Revisar todo este libro (Lector 0 + anti IA + Corrector)</button>
-      <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar TODO lo que falta (todos los libros, los dos motores)</button>
-    </div>
-    <div id="mensaje-rev"></div>
-    <div id="rev-lista"></div>
-    <h3>📟 Registro</h3>
-    <div class="registro-lineas" data-registro></div>
-  </section>
-
-  <!-- ============ GUARDAR ============ -->
-  <section class="pantalla" id="scr-guardar">
-    <h2>💾 Guardar</h2>
-    <div class="panel">
-      <h3>Guardar todo ahora</h3>
-      <p class="ayuda">Para apagar el ordenador corriendo sin perder nada: un toque y la Máquina guarda todo — en el navegador, en la copia de emergencia y en tu archivo del disco si está conectado. Si no lo está, te descarga el archivo de la copia para que lo tengas en la mano.</p>
-      <button class="btn btn-principal" id="btn-guardar-todo" style="font-size:1.35rem; padding:20px 26px;">💾 GUARDAR TODO AHORA</button>
-      <div id="mensaje-guardar"></div>
-    </div>
-    <div class="panel">
-      <h3>🕐 Copias de cada hora</h3>
-      <p class="ayuda">La Máquina guarda sola una copia cada hora, si algo ha cambiado (se quedan las últimas 6). Si un día algo sale mal, puedes volver a cualquiera de estas copias.</p>
-      <div id="lista-copias-horarias"></div>
-    </div>
-    <h3>📟 Registro</h3>
-    <div class="registro-lineas" data-registro></div>
-  </section>
-  <!-- ============ BIBLIOTECA ============ -->
-  <section class="pantalla" id="scr-biblioteca">
-    <h2>📚 Tu biblioteca</h2>
-    <div id="cartel-prioridad"></div>
-    <div class="fila">
-      <button class="btn" id="btn-como-va">📋 ¿Cómo va?</button>
-      <button class="btn" id="btn-pausar-todo">⏸ Pausar todo</button>
-    </div>
-    <div id="estantes"></div>
-    <div class="panel">
-      <h3>💾 Seguridad de tu trabajo</h3>
-      <p class="ayuda"><b>El archivo de trabajo en tu disco</b> es la copia que vale: se guarda solo tras cada cambio y sobrevive aunque el navegador borre lo suyo. Conéctalo una vez y olvídate.</p>
-      <p id="estado-disco"><b>Archivo de trabajo:</b> sin conectar todavía.</p>
-      <div class="fila">
-        <button class="btn btn-principal" id="btn-archivo">📁 Conectar el archivo de trabajo en mi disco</button>
-        <button class="btn" id="btn-hibernar">💤 Hibernar (guardar todo en un archivo)</button>
-      </div>
-      <p class="ayuda">La copia de seguridad es un archivo JSON con todos tus libros: sirve también para pasarlos desde la Máquina vieja (exporta allí e importa aquí). Además, la app guarda sola una copia de emergencia dentro del navegador tras cada cambio.</p>
-      <div class="fila">
-        <button class="btn" id="btn-exportar">⬇ Exportar copia (JSON)</button>
-        <button class="btn" id="btn-importar">⬆ Importar copia (JSON)</button>
-      </div>
-      <input type="file" id="f-importar" accept=".json" class="oculto">
-      <div id="mensaje-biblio"></div>
-    </div>
-    <h3>📟 Registro</h3>
-    <div class="registro-lineas" data-registro></div>
-  </section>
   <!-- ============ MOTORES ============ -->
   <section class="pantalla" id="scr-motores">
     <h2>🔧 Motores</h2>
