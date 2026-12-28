@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v1-2026-12-28">
+<meta name="maquina-version" content="limpia-v2-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -18,6 +18,9 @@
   nav#pestanas button{ min-height:58px; padding:10px 16px; font-size:1.05rem; font-weight:700; font-family:inherit; background:#fff; color:#111; border:3px solid #111; border-radius:10px; cursor:pointer; }
   nav#pestanas button.activa{ background:#111; color:#fff; }
   nav#pestanas button .mini{ display:block; font-size:.78rem; font-weight:400; }
+  nav#subpestanas button{ min-height:54px; padding:8px 14px; font-size:1rem; font-weight:700; font-family:inherit; background:#fff; color:#111; border:3px solid #111; border-radius:10px; cursor:pointer; }
+  nav#subpestanas button.activa{ background:#111; color:#fff; }
+  nav#subpestanas button .mini{ display:block; font-size:.75rem; font-weight:400; }
   main{ padding:16px; max-width:1000px; margin:0 auto; }
   section.pantalla{ display:none; }
   section.pantalla.visible{ display:block; }
@@ -67,27 +70,37 @@
   <h1>✒ Máquina de escribir de Iris</h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
+  <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
 </header>
 
-<nav id="pestanas" aria-label="Pasos del libro">
-  <button data-pestana="crear">➕ Crear<span class="mini">libro nuevo</span></button>
-  <button data-pestana="idea">✎ Idea<span class="mini">tu texto</span></button>
-  <button data-pestana="premisa">🎯 Premisa<span class="mini">y el final</span></button>
-  <button data-pestana="personajes">👥 Personajes<span class="mini">las fichas</span></button>
-  <button data-pestana="biblia">📖 Biblia<span class="mini">mundo y canon</span></button>
-  <button data-pestana="investigacion">🔍 Investigación<span class="mini">hechos reales</span></button>
-  <button data-pestana="escaleta">🗂 Escaleta<span class="mini">capítulo a capítulo</span></button>
-  <button data-pestana="dialogo">💬 Diálogo<span class="mini">las voces</span></button>
-  <button data-pestana="estilo">🎨 Estilo<span class="mini">voz y tono</span></button>
-  <button data-pestana="prueba">📝 Prueba<span class="mini">páginas de tono</span></button>
+<nav id="pestanas" aria-label="Zonas de la Máquina">
+  <button data-pestana="crear">➕ Crear<span class="mini">el libro y su mundo</span></button>
   <button data-pestana="capitulos">✒ Capítulos<span class="mini">a escribir</span></button>
   <button data-pestana="revision">🔍 Revisión<span class="mini">Lector 0</span></button>
   <button data-pestana="biblioteca">📚 Biblioteca<span class="mini">todos tus libros</span></button>
+  <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
+  <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
 </nav>
 
 <main>
+  <div id="barra-subpestanas" class="oculto">
+    <nav id="subpestanas" aria-label="Pasos de crear" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+      <button data-subpestana="nuevo">✨ Libro nuevo<span class="mini">guiado o a mano</span></button>
+      <button data-subpestana="idea">✎ Idea<span class="mini">tu texto</span></button>
+      <button data-subpestana="premisa">🎯 Premisa<span class="mini">y el final</span></button>
+      <button data-subpestana="personajes">👥 Personajes<span class="mini">las fichas</span></button>
+      <button data-subpestana="biblia">📖 Biblia<span class="mini">mundo y canon</span></button>
+      <button data-subpestana="investigacion">🔍 Investigación<span class="mini">hechos reales</span></button>
+      <button data-subpestana="escaleta">🗂 Escaleta<span class="mini">capítulo a capítulo</span></button>
+      <button data-subpestana="dialogo">💬 Diálogo<span class="mini">las voces</span></button>
+      <button data-subpestana="estilo">🎨 Estilo<span class="mini">voz y tono</span></button>
+      <button data-subpestana="prueba">📝 Prueba<span class="mini">páginas de tono</span></button>
+    </nav>
+  </div>
   <!-- ============ CREAR ============ -->
   <section class="pantalla" id="scr-crear">
+
+    <div id="zona-nuevo">
     <h2>Crear un libro nuevo</h2>
     <div class="fila">
       <button class="btn btn-principal" id="btn-guiado">✨ Créalo guiado: Iris te pregunta paso a paso</button>
@@ -132,6 +145,7 @@
       <p class="ayuda">Un libro que ya existe (EPUB, PDF o texto): entra directo en la pestaña de Revisión.</p>
       <input type="file" id="f-subir" accept=".epub,.pdf,.txt,.md">
       <div id="mensaje-subir"></div>
+    </div>
     </div>
   </section>
 
@@ -216,6 +230,22 @@
     </div>
     <div id="estantes"></div>
     <div class="panel">
+      <h3>💾 Tus libros: copias y archivo</h3>
+      <p class="ayuda">La copia de seguridad es un archivo JSON con todos tus libros: sirve también para pasarlos desde la Máquina vieja (exporta allí e importa aquí).</p>
+      <div class="fila">
+        <button class="btn" id="btn-exportar">⬇ Exportar copia (JSON)</button>
+        <button class="btn" id="btn-importar">⬆ Importar copia (JSON)</button>
+      </div>
+      <input type="file" id="f-importar" accept=".json" class="oculto">
+      <div id="mensaje-biblio"></div>
+    </div>
+    <h3>📟 Registro</h3>
+    <div class="registro-lineas" data-registro></div>
+  </section>
+  <!-- ============ MOTORES ============ -->
+  <section class="pantalla" id="scr-motores">
+    <h2>🔧 Motores</h2>
+    <div class="panel">
       <h3>🔌 Motores</h3>
       <p class="ayuda">Bionic / LM Studio escribe (el rápido, con la tarjeta gráfica). Ollama revisa (despacio, con la memoria RAM). Las direcciones son las de tu ordenador.</p>
       <label>LM Studio (escribir): dirección
@@ -243,15 +273,24 @@
       </div>
       <div id="mensaje-motores"></div>
     </div>
+  </section>
+
+  <!-- ============ BUSCAR Y MANUAL ============ -->
+  <section class="pantalla" id="scr-buscar">
+    <h2>🔎 Buscar y manual</h2>
+    <p class="ayuda">Escribe lo que no encuentras (por ejemplo: motores, carátula, pausar, importar) y toca el botón que salga: te lleva directo.</p>
+    <label>¿Qué buscas?
+      <input type="text" id="buscador-input" placeholder="Escribe aquí: motores, carátula, pausar…">
+    </label>
+    <div id="buscador-resultados"></div>
     <div class="panel">
-      <h3>💾 Tus libros: copias y archivo</h3>
-      <p class="ayuda">La copia de seguridad es un archivo JSON con todos tus libros: sirve también para pasarlos desde la Máquina vieja (exporta allí e importa aquí).</p>
-      <div class="fila">
-        <button class="btn" id="btn-exportar">⬇ Exportar copia (JSON)</button>
-        <button class="btn" id="btn-importar">⬆ Importar copia (JSON)</button>
-      </div>
-      <input type="file" id="f-importar" accept=".json" class="oculto">
-      <div id="mensaje-biblio"></div>
+      <h3>📖 Manual rápido</h3>
+      <p><b>➕ Crear</b> — el libro nuevo (guiado o a mano) y, dentro, las subpestañas de su mundo: Idea, Premisa, Personajes, Biblia, Investigación, Escaleta, Diálogo, Estilo y Prueba. Lo que dejes vacío lo genera Iris.</p>
+      <p><b>✒ Capítulos</b> — la lista de capítulos del libro abierto: escribir uno, escribir todos, abrir y corregir a mano.</p>
+      <p><b>🔍 Revisión</b> — el Lector 0 y el Corrector: revisar este libro o todos los que falten.</p>
+      <p><b>📚 Biblioteca</b> — todos tus libros por estantes (ideas, en planificación, escribiéndose, por revisar, terminados), pausar todo, las copias de seguridad y el «¿Cómo va?».</p>
+      <p><b>🔧 Motores</b> — las direcciones de LM Studio y Ollama y el modo de los dos motores.</p>
+      <p><b>La banda de arriba</b> te dice siempre si la Máquina está trabajando y en qué, o si está en espera.</p>
     </div>
     <h3>📟 Registro</h3>
     <div class="registro-lineas" data-registro></div>
@@ -834,25 +873,36 @@ function siguientePestanaDeLibro(l){
   return "biblioteca";
 }
 
-/* ---------- Navegación por pestañas ---------- */
+/* ---------- Navegación: pestañas grandes y subpestañas de Crear ---------- */
 var pestanaActual = "biblioteca";
+var subpestanaActual = "nuevo";
 function irPestana(clave){
   var esFase = !!PASOS[clave];
   if (esFase && !libroActual()){
-    mostrarModal("Primero abre un libro", "<p>Esta pestaña es de un libro concreto y ahora no hay ninguno abierto. Ve a la Biblioteca y toca «Abrir» en el libro que quieras, o crea uno nuevo.</p>",
+    mostrarModal("Primero abre un libro", "<p>Este paso es de un libro concreto y ahora no hay ninguno abierto. Ve a la Biblioteca y toca «Abrir» en el libro que quieras, o crea uno nuevo.</p>",
       [{ texto: "Ir a la Biblioteca", clase: "btn-principal", accion: function(){ irPestana("biblioteca"); } },
        { texto: "Crear uno nuevo", accion: function(){ irPestana("crear"); } }]);
     return;
   }
+  var principal = esFase ? "crear" : clave;
   pestanaActual = clave;
   estado.pestana = clave;
+  if (esFase) subpestanaActual = clave;
+  else if (clave === "crear") subpestanaActual = "nuevo";
   document.querySelectorAll("nav#pestanas button").forEach(function(b){
-    b.classList.toggle("activa", b.getAttribute("data-pestana") === clave);
+    b.classList.toggle("activa", b.getAttribute("data-pestana") === principal);
   });
+  document.querySelectorAll("nav#subpestanas button").forEach(function(b){
+    b.classList.toggle("activa", b.getAttribute("data-subpestana") === subpestanaActual);
+  });
+  var barra = $("barra-subpestanas");
+  if (barra) barra.classList.toggle("oculto", principal !== "crear");
   document.querySelectorAll("section.pantalla").forEach(function(s){ s.classList.remove("visible"); });
-  var scr = esFase ? "scr-paso" : "scr-" + clave;
+  var scr = esFase ? "scr-paso" : "scr-" + principal;
   var el = $(scr);
   if (el) el.classList.add("visible");
+  var zn = $("zona-nuevo");
+  if (zn) zn.classList.toggle("oculto", esFase);
   var l = libroActual();
   $("libro-actual-nombre").textContent = l ? ("Libro abierto: «" + (l.titulo || "Sin título") + "»") : "Sin libro abierto";
   if (esFase) abrirPaso(clave);
@@ -861,6 +911,32 @@ function irPestana(clave){
   if (clave === "biblioteca") pintarBiblioteca();
   guardarEstado();
   window.scrollTo(0, 0);
+}
+
+/* ---------- La banda de trabajo (¿está trabajando o no?) ---------- */
+var trabajoActual = null;
+function fmtDuracion(ms){
+  var s = Math.floor(ms / 1000);
+  var m = Math.floor(s / 60);
+  return m > 0 ? (m + " min " + (s % 60) + " s") : (s + " s");
+}
+function pintarCartelTrabajo(){
+  var el = $("cartel-trabajo");
+  if (!el || !estado) return;
+  var txt;
+  if (estado.pausaTotal && estado.prioridad){
+    var l = estado.libros.find(function(x){ return x.id === estado.prioridad.libroId; });
+    txt = "⏩ HACIENDO PRIMERO: «" + (l ? (l.titulo || "Sin título") : "…") + "» (" + (estado.prioridad.tarea === "escribir" ? "escribirlo" : "revisarlo") + "). Todo lo demás está pausado.";
+  } else if (estado.pausaTotal){
+    txt = "⏸ PAUSADO por tu orden: nada se mueve hasta que toques «Reanudar todo» en la Biblioteca.";
+  } else if (trabajoActual){
+    txt = "🟢 TRABAJANDO: " + trabajoActual.texto + " · lleva " + fmtDuracion(Date.now() - trabajoActual.desde) + " en esta pieza.";
+  } else if (corriendoCarril.crear || corriendoCarril.revisar){
+    txt = "🟢 TRABAJANDO: las colas están en marcha.";
+  } else {
+    txt = "⚪ En espera: ahora no hay nada en marcha.";
+  }
+  if (el.textContent !== txt) el.textContent = txt;
 }
 
 /* ---------- Pantalla de paso (genérica) ---------- */
@@ -1284,6 +1360,8 @@ async function chatLM(mensajes, maxTokens, opciones){
   var ctrl = new AbortController();
   var temporizador = setTimeout(function(){ ctrl.abort(); }, 8 * 60 * 1000);
   motorTrabajando[motor] = true;
+  trabajoActual = { texto: pedir + " (con " + (motor === "bionic" ? "LM Studio" : "Ollama") + ")", desde: Date.now() };
+  pintarCartelTrabajo();
   registroAnadir("Pidiendo " + pedir + " a " + (motor === "bionic" ? "LM Studio" : "Ollama") + "…");
   try {
     var modelo = estado.motores[motor].modelo;
@@ -1338,6 +1416,8 @@ async function chatLM(mensajes, maxTokens, opciones){
   } finally {
     clearTimeout(temporizador);
     motorTrabajando[motor] = false;
+    trabajoActual = null;
+    pintarCartelTrabajo();
   }
 }
 function motorDeTarea(tarea, carril){
@@ -1680,6 +1760,7 @@ function pintarSiVisible(){
    PAUSAR TODO Y «HAZ PRIMERO ESTO»
    ================================================================ */
 function pintarCartelPrioridad(){
+  pintarCartelTrabajo();
   var c = $("cartel-prioridad");
   if (!c) return;
   var html = "";
@@ -1704,6 +1785,7 @@ function pausarTodo(){
   guardarEstado();
   registroAnadir("⏸ Todo pausado: los carriles se paran en cuanto termine la pieza en curso. Nada se mueve hasta «Reanudar todo».");
   pintarCartelPrioridad();
+  pintarCartelTrabajo();
 }
 function reanudarTodo(){
   var guardada = (estado.prioridad && estado.prioridad.colaGuardada) || (estado.prioridadTerminada && estado.prioridadTerminada.colaGuardada);
@@ -1721,6 +1803,7 @@ function reanudarTodo(){
   guardarEstado();
   registroAnadir("▶ Todo reanudado: las colas siguen con su orden de siempre.");
   pintarCartelPrioridad();
+  pintarCartelTrabajo();
   lanzarCarriles();
 }
 function hacerPrimero(l, tarea){
@@ -2370,6 +2453,48 @@ async function importarCopia(file){
 }
 
 /* ================================================================
+   BUSCADOR (lo que no encuentras, localizado)
+   ================================================================ */
+var INDICE_BUSQUEDA = [
+  { claves: "motores configurar lm studio ollama bionic direccion modelo rapido lento", titulo: "🔧 Configurar los motores", pestana: "motores" },
+  { claves: "crear guiado nuevo libro inventa preguntas", titulo: "✨ Crear un libro nuevo, guiado", pestana: "crear" },
+  { claves: "idea premisa personajes biblia investigacion escaleta dialogo estilo prueba fases mundo pasos", titulo: "📚 Los pasos del mundo del libro (subpestañas dentro de Crear)", pestana: "crear" },
+  { claves: "subir libro epub ya escrito fuera", titulo: "📥 Subir un libro ya escrito (dentro de Crear)", pestana: "crear" },
+  { claves: "escribir capitulos seguir texto", titulo: "✒ Escribir los capítulos", pestana: "capitulos" },
+  { claves: "revisar lector corrector revision notas olor", titulo: "🔍 Revisar un libro", pestana: "revision" },
+  { claves: "biblioteca libros estantes terminados todos", titulo: "📚 La Biblioteca, con todos tus libros", pestana: "biblioteca" },
+  { claves: "pausar parar todo reanudar prioridad primero espera", titulo: "⏸ Pausar todo o hacer primero un libro (en la Biblioteca)", pestana: "biblioteca" },
+  { claves: "importar exportar copia seguridad json pasar libros vieja guardar", titulo: "💾 Importar o exportar la copia de tus libros (en la Biblioteca)", pestana: "biblioteca" },
+  { claves: "como va estado avance ritmo trabajando", titulo: "📋 ¿Cómo va? (en la Biblioteca)", pestana: "biblioteca" },
+  { claves: "caratula portada kindle tapa blanda isbn contraportada sinopsis", titulo: "🖼 La portada y las carátulas (botón «Qué hay que corregir» en la tarjeta del libro, en la Biblioteca)", pestana: "biblioteca" }
+];
+function pintarBuscador(texto){
+  var zona = $("buscador-resultados");
+  if (!zona) return;
+  var palabrasQ = normNombre(texto || "").split(/\s+/).filter(Boolean);
+  var encontrados = INDICE_BUSQUEDA.filter(function(e){
+    if (!palabrasQ.length) return true;
+    var claves = normNombre(e.claves + " " + e.titulo);
+    return palabrasQ.every(function(p){ return claves.indexOf(p) >= 0; });
+  });
+  zona.innerHTML = "";
+  if (!encontrados.length){
+    zona.innerHTML = '<div class="aviso"><p>No he encontrado eso. Prueba con una palabra corta: motores, carátula, pausar, importar, escribir, revisar…</p></div>';
+    return;
+  }
+  encontrados.forEach(function(e){
+    var b = document.createElement("button");
+    b.className = "btn";
+    b.style.width = "100%";
+    b.style.margin = "6px 0";
+    b.style.textAlign = "left";
+    b.textContent = e.titulo + "  →";
+    b.addEventListener("click", function(){ irPestana(e.pestana); });
+    zona.appendChild(b);
+  });
+}
+
+/* ================================================================
    ARRANQUE Y CABLEADO
    ================================================================ */
 function pintarMotores(){
@@ -2386,6 +2511,18 @@ function init(){
   document.querySelectorAll("nav#pestanas button").forEach(function(b){
     b.addEventListener("click", function(){ irPestana(b.getAttribute("data-pestana")); });
   });
+  document.querySelectorAll("nav#subpestanas button").forEach(function(b){
+    b.addEventListener("click", function(){
+      var sub = b.getAttribute("data-subpestana");
+      irPestana(sub === "nuevo" ? "crear" : sub);
+    });
+  });
+  var buscador = $("buscador-input");
+  if (buscador){
+    buscador.addEventListener("input", function(){ pintarBuscador(buscador.value); });
+    pintarBuscador("");
+  }
+  setInterval(pintarCartelTrabajo, 1000);
   $("btn-guiado").addEventListener("click", empezarGuiado);
   $("btn-manual").addEventListener("click", function(){
     guia = null;
