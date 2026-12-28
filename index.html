@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v19-2026-12-28">
+<meta name="maquina-version" content="limpia-v20-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -21,8 +21,8 @@
   nav#subpestanas button{ min-height:54px; padding:8px 14px; font-size:1rem; font-weight:700; font-family:inherit; background:#fff; color:#111; border:3px solid #111; border-radius:10px; cursor:pointer; }
   nav#subpestanas button.activa{ background:#111; color:#fff; }
   nav#subpestanas button .mini{ display:block; font-size:.75rem; font-weight:400; }
-  main{ padding:16px; max-width:1560px; margin:0 auto; }
-  #scr-crear, #scr-paso, #scr-capitulo, #scr-motores, #scr-buscar, #scr-guardar{ max-width:1020px; }
+  main{ padding:16px 12px; max-width:none; margin:0; }
+  #scr-crear, #scr-paso, #scr-capitulo, #scr-motores, #scr-buscar, #scr-guardar{ max-width:1020px; margin:0 auto; }
   section.pantalla{ display:none; }
   section.pantalla.visible{ display:block; }
   h2{ font-size:1.45rem; margin:6px 0 10px; }
@@ -44,7 +44,7 @@
   .check{ display:flex; align-items:center; gap:12px; font-weight:400; padding:10px 12px; border:2px solid #111; border-radius:8px; margin:6px 0; cursor:pointer; }
   .check input{ width:28px; height:28px; flex:0 0 auto; }
   .panel{ border:3px solid #111; border-radius:10px; padding:16px; margin:16px 0; background:#fafafa; }
-  .chip{ display:inline-block; padding:6px 14px; border:3px solid #111; border-radius:999px; font-weight:700; margin:4px 6px 4px 0; background:#fff; }
+  .chip{ display:inline-block; padding:6px 14px; border:3px solid #111; border-radius:999px; font-weight:700; margin:4px 6px 4px 0; background:#fff; max-width:100%; overflow-wrap:anywhere; }
   .chip.hecho{ background:#111; color:#fff; }
   .barra{ height:28px; border:3px solid #111; border-radius:8px; background:#fff; overflow:hidden; margin:8px 0; }
   .barra > div{ height:100%; background:#111; width:0%; }
@@ -58,8 +58,8 @@
   .vitrina details.de-que-va p{ margin:4px 0 2px; }
   .vitrina .cubierta{ position:relative; aspect-ratio:2/3; border:2px solid #111; border-radius:4px 8px 8px 4px; overflow:hidden; box-shadow:inset 10px 0 18px rgba(0,0,0,.28); display:flex; flex-direction:column; justify-content:space-between; padding:16px 14px 14px 20px; color:#f5efe0; text-align:center; }
   .vitrina .cubierta img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  .vitrina .cubierta .c-titulo{ font-size:1.12rem; font-weight:700; line-height:1.3; }
-  .vitrina .cubierta .c-autor{ font-size:.92rem; letter-spacing:.04em; }
+  .vitrina .cubierta .c-titulo{ font-size:1.02rem; font-weight:700; line-height:1.28; overflow-wrap:anywhere; }
+  .vitrina .cubierta .c-autor{ font-size:.88rem; letter-spacing:.04em; overflow-wrap:anywhere; }
   .vitrina .cubierta .c-formato{ font-size:.78rem; text-transform:uppercase; letter-spacing:.14em; opacity:.85; }
   .vitrina h3{ margin:2px 0 0; font-size:1.12rem; }
   .vitrina p{ margin:2px 0; }
@@ -89,7 +89,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v19</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v20</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
