@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v12-2026-12-28">
+<meta name="maquina-version" content="limpia-v15-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -107,7 +107,7 @@
   <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
-  <span id="version-nav" style="align-self:center; font-weight:800; font-size:1.1rem; border:3px solid #111; border-radius:10px; padding:10px 14px;">v12</span>
+  <span id="version-nav" style="align-self:center; font-weight:800; font-size:1.1rem; border:3px solid #111; border-radius:10px; padding:10px 14px;">v15</span>
 </nav>
 
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
@@ -162,7 +162,7 @@
         <select id="f-formato"></select>
       </label>
       <label>Género
-        <select id="f-genero"></select>
+        <div id="f-generos"></div>
       </label>
       <h3>Subgéneros (los que sean; ninguno = elige Iris)</h3>
       <div id="f-subgeneros"></div>
@@ -195,7 +195,8 @@
 
   <!-- ============ PASO GENÉRICO (idea…prueba) ============ -->
   <section class="pantalla" id="scr-paso">
-    <h2 id="paso-titulo">Paso</h2>
+        <div id="barra-guia"></div>
+<h2 id="paso-titulo">Paso</h2>
     <p><span class="chip" id="paso-estado">○ Falta</span></p>
     <p class="ayuda" id="paso-ayuda"></p>
     <div id="paso-extra"></div>
@@ -1089,6 +1090,7 @@ function abrirPaso(clave){
   }
   aviso($("mensaje-paso"), "", "");
   pintarPasoExtra(clave, l);
+  pintarBarraGuia();
 }
 function pintarPasoExtra(clave, l){
   var zona = $("paso-extra");
@@ -1264,27 +1266,30 @@ function poblarFormulario(){
     o.value = k; o.textContent = FORMATOS[k].nombre;
     selF.appendChild(o);
   });
-  var selG = $("f-genero");
-  selG.innerHTML = "";
+  var zonaG = $("f-generos");
+  zonaG.innerHTML = "";
   GENEROS.forEach(function(g){
-    var o = document.createElement("option");
-    o.value = g; o.textContent = g;
-    selG.appendChild(o);
+    var chk = checkDe("f-gen", g);
+    chk.querySelector("input").addEventListener("change", pintarChecksGenero);
+    zonaG.appendChild(chk);
   });
   pintarChecksGenero();
   var selT = $("f-tono");
   selT.innerHTML = '<option value="">Elige Iris</option>';
-  entradasPorTipo("tono").forEach(function(c){
+  NIVELES_TONO.forEach(function(nv){
     var o = document.createElement("option");
-    o.value = c.nombre; o.textContent = c.nombre;
+    o.value = nv.valor; o.textContent = nv.etiqueta + " — " + nv.detalle;
     selT.appendChild(o);
   });
 }
 function pintarChecksGenero(){
-  var genero = $("f-genero").value || GENEROS[0];
+  var elegidos = valoresChecks("f-gen");
+  var fuente = elegidos.length ? elegidos : GENEROS;
+  var subs = [];
+  fuente.forEach(function(g){ (SUBGENEROS[g] || []).forEach(function(s){ if (subs.indexOf(s) < 0) subs.push(s); }); });
   var zonaS = $("f-subgeneros");
   zonaS.innerHTML = "";
-  (SUBGENEROS[genero] || []).forEach(function(s){
+  subs.forEach(function(s){
     zonaS.appendChild(checkDe("f-sub", s));
   });
   var zonaT = $("f-tematicas");
@@ -1315,13 +1320,25 @@ function crearLibroDesde(datos){
   return l;
 }
 
+/* ---------- La escala de picante: de cuento a Kama Sutra ---------- */
+var NIVELES_TONO = [
+  { valor: "Sin escenas sexuales", etiqueta: "🚫 Nada de sexo", detalle: "rollo cuento: ni una escena, todo limpio" },
+  { valor: "Tensión y elipsis", etiqueta: "💭 Solo tensión", detalle: "se desean y se nota, pero no se ve nada" },
+  { valor: "Sugerente", etiqueta: "🌸 Sugerente", detalle: "se insinúa y la escena se corta a tiempo" },
+  { valor: "Explícito con función narrativa", etiqueta: "🔥 Explícito", detalle: "escenas enteras, y cada una mueve la historia" },
+  { valor: "Explícito con función narrativa (intensidad máxima: escenas largas y con todo el detalle, estilo Kama Sutra)", etiqueta: "🌶️ A tope, rollo Kama Sutra", detalle: "el máximo: escenas largas y con todo el detalle" }
+];
+
 /* ---------- Crear: el guiado de Iris ---------- */
 var guia = null;
 var GUIA_PASOS = [
   { campo: "titulo", pregunta: "¿Ya sabes el título del libro?", tipo: "texto", saltar: "Invéntalo tú, Iris" },
   { campo: "idea", pregunta: "¿Tienes la idea? Escríbela tal cual, sin pulirla.", tipo: "area", saltar: "Invéntala tú, Iris" },
   { campo: "formato", pregunta: "¿Qué formato quieres?", tipo: "formato", saltar: "Elige tú, Iris" },
-  { campo: "genero", pregunta: "¿De qué género es?", tipo: "genero", saltar: "Elige tú, Iris" },
+  { campo: "genero", pregunta: "¿De qué género es? Puedes marcar varios.", tipo: "generos", saltar: "Elige tú, Iris" },
+  { campo: "subgeneros", pregunta: "¿Qué subgéneros lleva? Marca todos los que quieras.", tipo: "subgeneros", saltar: "Elige tú, Iris" },
+  { campo: "tematicas", pregunta: "¿Y las temáticas? Marca todas las que quieras.", tipo: "tematicas", saltar: "Elige tú, Iris" },
+  { campo: "tonoSexual", pregunta: "¿Cuánto de picante?", tipo: "tono", saltar: "Elige tú, Iris" },
   { campo: "numPersonajes", pregunta: "¿Cuántos personajes principales?", tipo: "numero", saltar: "Tú decides, Iris" },
   { campo: "numCapitulos", pregunta: "¿Cuántos capítulos, más o menos?", tipo: "numero", saltar: "Tú decides, Iris" }
 ];
@@ -1345,8 +1362,23 @@ function pintarGuia(){
   if (paso.tipo === "formato"){
     html += '<select id="guia-valor">' + Object.keys(FORMATOS).map(function(k){ return '<option value="' + k + '">' + esc(FORMATOS[k].nombre) + "</option>"; }).join("") + "</select>";
   }
-  if (paso.tipo === "genero"){
-    html += '<select id="guia-valor">' + GENEROS.map(function(g){ return '<option value="' + esc(g) + '">' + esc(g) + "</option>"; }).join("") + "</select>";
+  if (paso.tipo === "generos" || paso.tipo === "subgeneros" || paso.tipo === "tematicas"){
+    var opciones = [];
+    if (paso.tipo === "generos") opciones = GENEROS.slice();
+    if (paso.tipo === "tematicas") opciones = TEMATICAS.slice();
+    if (paso.tipo === "subgeneros"){
+      var elegidos = Array.isArray(guia.datos.genero) ? guia.datos.genero : [];
+      var fuente = elegidos.length ? elegidos : GENEROS;
+      fuente.forEach(function(g){ (SUBGENEROS[g] || []).forEach(function(s){ if (opciones.indexOf(s) < 0) opciones.push(s); }); });
+    }
+    html += '<div id="guia-checks">' + opciones.map(function(o){ return '<label class="check"><input type="checkbox" data-grupo="guia-checks" value="' + esc(o) + '"> ' + esc(o) + "</label>"; }).join("") + "</div>";
+    html += '<p class="ayuda">Marca todas las casillas que quieras: el libro puede ser de varios géneros a la vez.</p>';
+  }
+  if (paso.tipo === "tono"){
+    html += '<div id="guia-tono">' + NIVELES_TONO.map(function(nv){
+      return '<label class="check" style="display:block; margin:8px 0;"><input type="radio" name="guia-tono" value="' + esc(nv.valor) + '"> <b>' + esc(nv.etiqueta) + "</b> — " + esc(nv.detalle) + "</label>";
+    }).join("") + "</div>";
+    html += '<p class="ayuda">Toca un nivel: la escala va de nada (rollo cuento) a todo (rollo Kama Sutra), y el motor escribe con ese nivel en todo el libro.</p>';
   }
   html += '<div class="fila"><button class="btn btn-principal" id="guia-vale">Vale, siguiente →</button>' +
     '<button class="btn" id="guia-saltar">' + esc(paso.saltar) + "</button></div>" +
@@ -1354,8 +1386,14 @@ function pintarGuia(){
   div.innerHTML = html;
   zona.appendChild(div);
   $("guia-vale").addEventListener("click", function(){
-    var v = $("guia-valor") ? $("guia-valor").value : "";
-    guia.datos[paso.campo] = v;
+    if (paso.tipo === "generos" || paso.tipo === "subgeneros" || paso.tipo === "tematicas"){
+      guia.datos[paso.campo] = valoresChecks("guia-checks");
+    } else if (paso.tipo === "tono"){
+      var r = document.querySelector('input[name="guia-tono"]:checked');
+      guia.datos[paso.campo] = r ? r.value : "";
+    } else {
+      guia.datos[paso.campo] = $("guia-valor") ? $("guia-valor").value : "";
+    }
     guia.i++;
     pintarGuia();
   });
@@ -1377,14 +1415,16 @@ async function terminarGuiado(){
     titulo: (d.titulo || "").trim(),
     idea: (d.idea || "").trim(),
     formato: d.formato || "novela",
-    generos: d.genero ? [d.genero] : [],
-    subgeneros: [], tematicas: [], tonoSexual: "",
+    generos: Array.isArray(d.genero) ? d.genero : (d.genero ? [d.genero] : []),
+    subgeneros: Array.isArray(d.subgeneros) ? d.subgeneros : [],
+    tematicas: Array.isArray(d.tematicas) ? d.tematicas : [],
+    tonoSexual: d.tonoSexual || "",
     numPersonajes: parseInt(d.numPersonajes, 10) || 0,
     numCapitulos: parseInt(d.numCapitulos, 10) || 0
   };
   var l = crearLibroDesde(datos);
-  aviso($("mensaje-crear"), "ok", "<p><b>Libro creado" + (l.titulo ? ": «" + esc(l.titulo) + "»" : "") + ".</b></p><p>Ahora viene su mundo: te llevo a la primera pestaña. En cada paso puedes escribir tú o dejarlo vacío: lo vacío lo genera Iris con el motor, y con «Continuar todo» de la Biblioteca la cola lo hace todo sola.</p>");
-  irPestana("idea");
+  aviso($("mensaje-crear"), "ok", "<p><b>Libro creado" + (l.titulo ? ": «" + esc(l.titulo) + "»" : "") + ".</b></p><p>Y ahora, la guía completa: Iris te lleva por TODO su mundo, paso a paso — idea, premisa, personajes, biblia, investigación, escaleta, diálogo, estilo y las páginas de prueba.</p>");
+  empezarTour();
 }
 
 /* ---------- Géneros: los 47 prompts ---------- */
@@ -1402,7 +1442,9 @@ function normNombre(s){
 }
 function promptDeCategoria(nombre){
   var n = normNombre(nombre);
-  return cargarPromptsGenero().find(function(c){ return normNombre(c.nombre) === n; }) || null;
+  var cats = cargarPromptsGenero();
+  return cats.find(function(c){ return normNombre(c.nombre) === n; }) ||
+         cats.find(function(c){ var cn = normNombre(c.nombre); return cn && n.indexOf(cn) === 0; }) || null;
 }
 function entradasPorTipo(tipo){
   return cargarPromptsGenero().filter(function(c){ return c.tipo === tipo; });
@@ -1720,6 +1762,73 @@ async function generarPaso(){
   } catch (e) {
     aviso($("mensaje-paso"), "mal", "<p><b>No se ha podido generar:</b> " + esc(e.message || "error") + "</p><p>Comprueba que tu motor (LM Studio) está abierto con un modelo cargado.</p>");
   } finally { btn.disabled = false; }
+}
+
+/* ================================================================
+   LA GUÍA COMPLETA: Iris te lleva por TODO el mundo del libro
+   ================================================================ */
+var tourGuia = null;
+var FASES_TOUR = ["idea", "premisa", "personajes", "biblia", "investigacion", "escaleta", "dialogo", "estilo", "prueba"];
+function empezarTour(){
+  tourGuia = { i: 0 };
+  registroAnadir("🧭 Empieza la guía completa: Iris te lleva por todo el mundo del libro, paso a paso.");
+  irPestana(FASES_TOUR[0]);
+}
+function pintarBarraGuia(){
+  var z = $("barra-guia");
+  if (!z) return;
+  if (!tourGuia){ z.innerHTML = ""; return; }
+  var clave = estado.pasoActual;
+  var idx = FASES_TOUR.indexOf(clave);
+  if (idx < 0){ z.innerHTML = ""; return; }
+  tourGuia.i = idx;
+  var ultimo = idx === FASES_TOUR.length - 1;
+  z.innerHTML = '<div class="panel" style="border-width:4px;">' +
+    "<p style='font-size:1.25rem; margin:0 0 6px;'><b>🧭 Guía de creación</b> · paso " + (idx + 1) + " de " + FASES_TOUR.length + ": <b>" + esc(PASOS[clave].titulo) + "</b></p>" +
+    '<p class="ayuda" style="margin:0 0 10px;">Estás creando el libro de la mano de Iris. En cada paso: escríbelo tú, o toca «Que lo haga Iris» y lo genera ella; lo que dejes vacío lo crea la Máquina al escribir.</p>' +
+    '<div class="fila">' +
+    '<button class="btn btn-principal" id="btn-tour-iris">✨ Que lo haga Iris</button>' +
+    '<button class="btn" id="btn-tour-siguiente">' + (ultimo ? "✓ Terminar la guía y a escribir" : "✓ Vale, siguiente paso →") + "</button>" +
+    '<button class="btn" id="btn-tour-salir">✖ Dejar la guía aquí</button>' +
+    "</div></div>";
+  $("btn-tour-iris").addEventListener("click", async function(){
+    var l = libroActual(); if (!l) return;
+    this.disabled = true;
+    try {
+      if (clave === "prueba"){
+        await generarPruebaConPortero(l, motorDeTarea("escribir"));
+        guardarEstado();
+        abrirPaso("prueba");
+      } else {
+        await generarPaso();
+      }
+    } finally { var b = $("btn-tour-iris"); if (b) b.disabled = false; pintarBarraGuia(); }
+  });
+  $("btn-tour-siguiente").addEventListener("click", function(){
+    guardarPasoSilencioso();
+    if (ultimo){ terminarTour(); return; }
+    irPestana(FASES_TOUR[idx + 1]);
+  });
+  $("btn-tour-salir").addEventListener("click", function(){
+    guardarPasoSilencioso();
+    tourGuia = null;
+    pintarBarraGuia();
+    registroAnadir("🧭 Guía dejada a medias por tu orden: el libro queda como está, y lo que falte lo crea la Máquina al escribir.");
+  });
+}
+function terminarTour(){
+  var l = libroActual();
+  tourGuia = null;
+  pintarBarraGuia();
+  if (!l){ irPestana("biblioteca"); return; }
+  var faltan = FASES_TOUR.filter(function(f){ return !String(l[f] || "").trim(); });
+  registroAnadir("🧭 Guía completa terminada para «" + (l.titulo || "Sin título") + "»" + (faltan.length ? ": quedan vacíos " + faltan.length + " paso(s), que la Máquina crea sola al escribir." : ": el mundo está entero."));
+  mostrarModal("🧭 El mundo del libro, recorrido entero",
+    "<p>Has pasado por todo: idea, premisa, personajes, biblia, investigación, escaleta, diálogo, estilo y las páginas de prueba.</p>" +
+    (faltan.length ? "<p>Han quedado vacíos " + faltan.length + " paso(s): no pasa nada, la Máquina los crea sola en cuanto empiece a escribir.</p>" : "<p>Todo está hecho y guardado.</p>") +
+    "<p>¿A escribir los capítulos?</p>",
+    [ { texto: "✒ A escribir los capítulos", clase: "btn-principal", accion: function(){ irPestana("capitulos"); } },
+      { texto: "📚 Ir a la Biblioteca", accion: function(){ irPestana("biblioteca"); } } ]);
 }
 
 /* ---------- El portero de las páginas de prueba ---------- */
@@ -3315,13 +3424,13 @@ function init(){
     $("zona-guia").innerHTML = "";
     $("form-manual").classList.remove("oculto");
   });
-  $("f-genero").addEventListener("change", pintarChecksGenero);
+  /* los géneros del formulario son casillas: sus cambios ya repintan los subgéneros */
   $("btn-crear-libro").addEventListener("click", function(){
     var l = crearLibroDesde({
       titulo: $("f-titulo").value.trim(),
       idea: $("f-idea").value,
       formato: $("f-formato").value,
-      generos: [$("f-genero").value],
+      generos: valoresChecks("f-gen"),
       subgeneros: valoresChecks("f-sub"),
       tematicas: valoresChecks("f-tem"),
       tonoSexual: $("f-tono").value,
