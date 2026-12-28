@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v2-2026-12-28">
+<meta name="maquina-version" content="limpia-v3-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -50,6 +50,17 @@
   .tarjeta{ border:3px solid #111; border-radius:10px; padding:16px; margin:12px 0; background:#fff; }
   .tarjeta h3{ margin-top:0; }
   .tarjeta img.portada{ max-width:150px; width:100%; border:2px solid #111; border-radius:6px; display:block; margin:8px 0; }
+  .libreria-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(215px, 1fr)); gap:22px; margin:14px 0 8px; }
+  .vitrina{ border:3px solid #111; border-radius:10px; padding:14px; background:#fff; display:flex; flex-direction:column; gap:8px; }
+  .vitrina .cubierta{ position:relative; aspect-ratio:2/3; border:2px solid #111; border-radius:4px 8px 8px 4px; overflow:hidden; box-shadow:inset 10px 0 18px rgba(0,0,0,.28); display:flex; flex-direction:column; justify-content:space-between; padding:16px 14px 14px 20px; color:#f5efe0; text-align:center; }
+  .vitrina .cubierta img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .vitrina .cubierta .c-titulo{ font-size:1.28rem; font-weight:700; line-height:1.3; }
+  .vitrina .cubierta .c-autor{ font-size:.92rem; letter-spacing:.04em; }
+  .vitrina .cubierta .c-formato{ font-size:.78rem; text-transform:uppercase; letter-spacing:.14em; opacity:.85; }
+  .vitrina h3{ margin:2px 0 0; font-size:1.12rem; }
+  .vitrina p{ margin:2px 0; }
+  .vitrina .fila{ margin:6px 0 0; }
+  .vitrina .fila .btn{ flex:1 1 100%; min-height:52px; font-size:1rem; padding:8px 12px; }
   .estante{ font-size:1.3rem; border-bottom:3px solid #111; padding-bottom:4px; margin-top:26px; }
   .registro-lineas{ font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.92rem; border:3px solid #111; border-radius:8px; padding:12px; max-height:320px; overflow:auto; background:#fff; white-space:pre-wrap; }
   .aviso{ border:3px solid #111; border-radius:10px; padding:14px 16px; margin:12px 0; background:#fff8d6; font-size:1.05rem; }
@@ -1045,18 +1056,34 @@ function pintarBiblioteca(){
     h.className = "estante";
     h.textContent = g.titulo + " (" + libros.length + ")";
     zona.appendChild(h);
-    libros.forEach(function(l){ zona.appendChild(tarjetaLibro(l)); });
+    var rejilla = document.createElement("div");
+    rejilla.className = "libreria-grid";
+    libros.forEach(function(l){ rejilla.appendChild(tarjetaLibro(l)); });
+    zona.appendChild(rejilla);
   });
+}
+var PALETA_CUBIERTAS = ["#5e1224", "#173f35", "#1d3557", "#6b4226", "#3b2f4a", "#7a1f1f", "#20504f", "#8a6d1d"];
+function colorCubierta(l){
+  var t = String(l.titulo || l.id || "?");
+  var h = 0;
+  for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
+  return PALETA_CUBIERTAS[h % PALETA_CUBIERTAS.length];
 }
 function tarjetaLibro(l){
   var div = document.createElement("div");
-  div.className = "tarjeta";
+  div.className = "vitrina";
   var etapa = etapaLibro(l);
-  var html = "<h3>" + esc(l.titulo || "Sin título") + "</h3>";
-  if (l.portada) html += '<img class="portada" alt="Portada" src="' + l.portada + '">';
-  html += "<p>" + esc(detalleLibro(l)) + "</p>";
+  var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var estadoTxt = { "ideas": "💡 Una idea", "planificando": "🧭 Creando su mundo", "escribiendo": "✒ Escribiéndose", "por-revisar": "🔍 A falta de revisar", "terminados": "✅ Terminado" }[etapa];
+  var cubierta = l.portada
+    ? '<div class="cubierta"><img alt="Portada" src="' + l.portada + '"></div>'
+    : '<div class="cubierta" style="background:' + colorCubierta(l) + '"><div class="c-formato">' + esc(f.nombre) + '</div><div class="c-titulo">' + esc(l.titulo || "Sin título") + '</div><div class="c-autor">Iris Alcázar<br>y David Fernández</div></div>';
+  var html = cubierta +
+    '<p><span class="chip' + (etapa === "terminados" ? " hecho" : "") + '">' + estadoTxt + '</span></p>' +
+    "<h3>" + esc(l.titulo || "Sin título") + "</h3>" +
+    "<p>" + esc(detalleLibro(l)) + "</p>";
   var dq = deQueVa(l);
-  html += dq ? "<p><b>De qué va:</b> " + esc(dq) + "</p>" : "<p class='suave'>Sin sinopsis ni idea guardada todavía.</p>";
+  html += dq ? "<p><b>De qué va:</b> " + esc(dq) + "</p>" : "<p class='suave'>Aún sin sinopsis.</p>";
   html += "<p><b>" + esc(textoSiguientePaso(l)) + "</b></p>";
   html += '<div class="fila">' +
     '<button class="btn btn-principal" data-acc="abrir">Abrir el libro</button>' +
