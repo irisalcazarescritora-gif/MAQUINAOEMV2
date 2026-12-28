@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v3-2026-12-28">
+<meta name="maquina-version" content="limpia-v5-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -241,8 +241,14 @@
     </div>
     <div id="estantes"></div>
     <div class="panel">
-      <h3>💾 Tus libros: copias y archivo</h3>
-      <p class="ayuda">La copia de seguridad es un archivo JSON con todos tus libros: sirve también para pasarlos desde la Máquina vieja (exporta allí e importa aquí).</p>
+      <h3>💾 Seguridad de tu trabajo</h3>
+      <p class="ayuda"><b>El archivo de trabajo en tu disco</b> es la copia que vale: se guarda solo tras cada cambio y sobrevive aunque el navegador borre lo suyo. Conéctalo una vez y olvídate.</p>
+      <p id="estado-disco"><b>Archivo de trabajo:</b> sin conectar todavía.</p>
+      <div class="fila">
+        <button class="btn btn-principal" id="btn-archivo">📁 Conectar el archivo de trabajo en mi disco</button>
+        <button class="btn" id="btn-hibernar">💤 Hibernar (guardar todo en un archivo)</button>
+      </div>
+      <p class="ayuda">La copia de seguridad es un archivo JSON con todos tus libros: sirve también para pasarlos desde la Máquina vieja (exporta allí e importa aquí). Además, la app guarda sola una copia de emergencia dentro del navegador tras cada cambio.</p>
       <div class="fila">
         <button class="btn" id="btn-exportar">⬇ Exportar copia (JSON)</button>
         <button class="btn" id="btn-importar">⬆ Importar copia (JSON)</button>
@@ -262,14 +268,14 @@
       <label>LM Studio (escribir): dirección
         <input type="text" id="m-bionic-base">
       </label>
-      <label>LM Studio: modelo
-        <input type="text" id="m-bionic-modelo" placeholder="El que esté cargado en LM Studio">
+      <label>LM Studio: modelo (elige el tuyo de la lista)
+        <select id="m-bionic-modelo"></select>
       </label>
       <label>Ollama (escribir no: revisar): dirección
         <input type="text" id="m-ollama-base">
       </label>
-      <label>Ollama: modelo
-        <input type="text" id="m-ollama-modelo">
+      <label>Ollama: modelo (elige el tuyo de la lista)
+        <select id="m-ollama-modelo"></select>
       </label>
       <label>Los dos motores a la vez
         <select id="m-modo">
@@ -280,8 +286,9 @@
       </label>
       <div class="fila">
         <button class="btn btn-principal" id="btn-motores-guardar">💾 Guardar motores</button>
-        <button class="btn" id="btn-motores-comprobar">🔌 Comprobar motores</button>
+        <button class="btn" id="btn-motores-comprobar">🔄 Ver los modelos de cada motor</button>
       </div>
+      <p class="ayuda">La lista enseña los modelos que cada motor tiene, con «● cargado ahora» en el que está en marcha. La Máquina usa SOLO el que elijas tú y lo guardes; si no eliges ninguno, usa el primero de la lista solo esa vez y te lo dice en el registro.</p>
       <div id="mensaje-motores"></div>
     </div>
   </section>
@@ -781,6 +788,8 @@ function estadoVacio(){
 }
 function guardarEstado(){
   try { localStorage.setItem(CLAVE_ESTADO, JSON.stringify(estado)); } catch (e) {}
+  guardarEmergencia();
+  programarGuardadoDisco();
 }
 function cargarEstado(){
   try {
@@ -1356,25 +1365,87 @@ function bloqueTaller(l){
    ================================================================ */
 var motorTrabajando = { bionic: false, ollama: false };
 function baseMotor(motor){ return (estado.motores[motor].base || "").replace(/\/+$/, ""); }
+function origenMotor(motor){ return baseMotor(motor).replace(/\/v1$/, ""); }
 async function modelosDe(motor){
   var r = await fetch(baseMotor(motor) + "/models");
   if (!r.ok) throw new Error("HTTP " + r.status);
   var j = await r.json();
   return (j.data || []).map(function(m){ return m.id; });
 }
+/* La lista de modelos con, si el motor lo dice, cuál está CARGADO ahora. */
+async function modelosDetallados(motor){
+  try {
+    if (motor === "bionic"){
+      var r1 = await fetch(origenMotor(motor) + "/api/v1/models");
+      if (r1.ok){
+        var j1 = await r1.json();
+        var lista1 = (j1.data || j1.models || []).map(function(m){
+          return { id: m.key || m.id, cargado: m.state === "loaded" || m.loaded === true };
+        }).filter(function(m){ return m.id; });
+        if (lista1.length) return lista1;
+      }
+    } else {
+      var cargados = [];
+      try {
+        var rp = await fetch(origenMotor(motor) + "/api/ps");
+        if (rp.ok){ var jp = await rp.json(); cargados = (jp.models || []).map(function(m){ return m.name || m.model; }); }
+      } catch (e) {}
+      var rt = await fetch(origenMotor(motor) + "/api/tags");
+      if (rt.ok){
+        var jt = await rt.json();
+        var lista2 = (jt.models || []).map(function(m){
+          var id = m.name || m.model;
+          return { id: id, cargado: cargados.indexOf(id) >= 0 };
+        }).filter(function(m){ return m.id; });
+        if (lista2.length) return lista2;
+      }
+    }
+  } catch (e) {}
+  var simples = await modelosDe(motor);
+  return simples.map(function(id){ return { id: id, cargado: false }; });
+}
+function rellenarSelectModelos(motor, lista){
+  var sel = $(motor === "bionic" ? "m-bionic-modelo" : "m-ollama-modelo");
+  if (!sel) return;
+  var elegido = estado.motores[motor].modelo || "";
+  sel.innerHTML = "";
+  var o0 = document.createElement("option");
+  o0.value = "";
+  o0.textContent = "(sin elegir: se usará el primero de la lista)";
+  sel.appendChild(o0);
+  var esta = false;
+  (lista || []).forEach(function(m){
+    var o = document.createElement("option");
+    o.value = m.id;
+    o.textContent = m.id + (m.cargado ? " ● cargado ahora" : "");
+    if (m.id === elegido) esta = true;
+    sel.appendChild(o);
+  });
+  if (elegido && !esta){
+    var ox = document.createElement("option");
+    ox.value = elegido;
+    ox.textContent = elegido + " (tu elección guardada)";
+    sel.appendChild(ox);
+  }
+  sel.value = elegido;
+}
 async function comprobarMotores(){
   var partes = [];
   for (const motor of ["bionic", "ollama"]) {
+    var nombre = motor === "bionic" ? "LM Studio" : "Ollama";
     try {
-      var modelos = await modelosDe(motor);
-      if (!estado.motores[motor].modelo && modelos.length) estado.motores[motor].modelo = modelos[0];
-      partes.push((motor === "bionic" ? "LM Studio" : "Ollama") + ": ✓ (" + (estado.motores[motor].modelo || modelos[0] || "?") + ")");
+      var lista = await modelosDetallados(motor);
+      rellenarSelectModelos(motor, lista);
+      var elegido = estado.motores[motor].modelo;
+      var cargado = lista.find(function(m){ return m.cargado; });
+      partes.push(nombre + ": ✓ " + lista.length + " modelo(s)" +
+        (cargado ? ", cargado: " + cargado.id : "") +
+        (elegido ? ", el tuyo: " + elegido : ", sin elegir el tuyo"));
     } catch (e) {
-      partes.push((motor === "bionic" ? "LM Studio" : "Ollama") + ": ✗ sin respuesta");
+      partes.push(nombre + ": ✗ sin respuesta");
     }
   }
   $("estado-motor").textContent = "Motores: " + partes.join(" · ");
-  guardarEstado();
   return partes;
 }
 /* Una llamada con streaming. motor: 'bionic' | 'ollama'.
@@ -1396,8 +1467,7 @@ async function chatLM(mensajes, maxTokens, opciones){
       var modelos = await modelosDe(motor);
       if (!modelos.length) throw new Error("El motor no tiene ningún modelo cargado.");
       modelo = modelos[0];
-      estado.motores[motor].modelo = modelo;
-      guardarEstado();
+      registroAnadir("Ojo: no has elegido modelo en " + (motor === "bionic" ? "LM Studio" : "Ollama") + ": esta vez uso «" + modelo + "» (el primero de su lista). Elige el tuyo en la pestaña Motores y no lo toco más.");
     }
     var resp = await fetch(baseMotor(motor) + "/chat/completions", {
       method: "POST",
@@ -2480,6 +2550,163 @@ async function importarCopia(file){
 }
 
 /* ================================================================
+   SEGURIDAD: archivo en disco, copia de emergencia, hibernar
+   ================================================================ */
+var manijaTrabajo = null;
+var temporizadorDisco = null;
+var ultimoGuardadoDisco = 0;
+function idbAbrir(){
+  return new Promise(function(res, rej){
+    if (!window.indexedDB){ rej(new Error("sin IndexedDB")); return; }
+    var r = window.indexedDB.open("maquina-limpia-db", 1);
+    r.onupgradeneeded = function(){ r.result.createObjectStore("kv"); };
+    r.onsuccess = function(){ res(r.result); };
+    r.onerror = function(){ rej(r.error); };
+  });
+}
+async function idbPoner(clave, valor){
+  try {
+    var db = await idbAbrir();
+    return new Promise(function(res){
+      var tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(valor, clave);
+      tx.oncomplete = function(){ res(true); };
+      tx.onerror = function(){ res(false); };
+    });
+  } catch (e) { return false; }
+}
+async function idbLeer(clave){
+  try {
+    var db = await idbAbrir();
+    return new Promise(function(res){
+      var rq = db.transaction("kv").objectStore("kv").get(clave);
+      rq.onsuccess = function(){ res(rq.result || null); };
+      rq.onerror = function(){ res(null); };
+    });
+  } catch (e) { return null; }
+}
+function datosParaGuardar(){
+  var copia = {};
+  Object.keys(estado).forEach(function(k){ copia[k] = estado[k]; });
+  copia._guardadoEn = Date.now();
+  return copia;
+}
+function guardarEmergencia(){
+  if (!estado) return;
+  idbPoner("emergencia", JSON.stringify(datosParaGuardar()));
+}
+function programarGuardadoDisco(){
+  if (!manijaTrabajo) return;
+  if (temporizadorDisco) clearTimeout(temporizadorDisco);
+  temporizadorDisco = setTimeout(escribirEnDisco, 1500);
+}
+async function escribirEnDisco(){
+  if (!manijaTrabajo) return;
+  try {
+    var w = await manijaTrabajo.createWritable();
+    await w.write(JSON.stringify(datosParaGuardar(), null, 1));
+    await w.close();
+    ultimoGuardadoDisco = Date.now();
+    pintarEstadoDisco();
+  } catch (e) {
+    pintarEstadoDisco("no se ha podido guardar ahora (" + (e.message || "error") + "); se reintenta con el siguiente cambio.");
+  }
+}
+function pintarEstadoDisco(extra){
+  var el = $("estado-disco");
+  if (!el) return;
+  if (extra){ el.innerHTML = "<b>Archivo de trabajo:</b> " + esc(extra); return; }
+  el.innerHTML = manijaTrabajo
+    ? "<b>Archivo de trabajo:</b> conectado ✓ — tu trabajo se guarda solo en tu disco tras cada cambio" + (ultimoGuardadoDisco ? " (último guardado: " + new Date(ultimoGuardadoDisco).toLocaleTimeString("es-ES") + ")." : ".")
+    : "<b>Archivo de trabajo:</b> sin conectar todavía. Sin él, tu trabajo vive solo dentro de este navegador.";
+}
+function aplicarDatosGuardados(datos){
+  var base = estadoVacio();
+  Object.keys(base).forEach(function(k){ if (typeof datos[k] !== "undefined") base[k] = datos[k]; });
+  estado = base;
+  pintarMotores();
+}
+async function leerDelDiscoSiMasNuevo(){
+  if (!manijaTrabajo) return false;
+  try {
+    var file = await manijaTrabajo.getFile();
+    if (!file || !file.size) return false;
+    var datos = JSON.parse(await file.text());
+    var mio = 0;
+    try { var t = localStorage.getItem(CLAVE_ESTADO); if (t) mio = JSON.parse(t)._guardadoEn || 0; } catch (e) {}
+    if (datos && Array.isArray(datos.libros) && (datos._guardadoEn || 0) > mio){
+      aplicarDatosGuardados(datos);
+      registroAnadir("Trabajo recuperado de tu archivo del disco: era más nuevo que lo que tenía el navegador.");
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+async function conectarArchivo(){
+  if (!window.showSaveFilePicker){
+    mostrarModal("Este navegador no deja guardar en el disco",
+      "<p>El archivo de trabajo en el disco necesita Chrome o Edge. En este navegador tus redes son la copia de emergencia automática y el botón «⬇ Exportar copia (JSON)».</p>",
+      [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  try {
+    if (!manijaTrabajo){
+      var previa = await idbLeer("manija-trabajo");
+      if (previa) manijaTrabajo = previa;
+    }
+    if (!manijaTrabajo){
+      manijaTrabajo = await window.showSaveFilePicker({
+        suggestedName: "maquina-limpia-trabajo.json",
+        types: [{ description: "Archivo de trabajo de la Máquina", accept: { "application/json": [".json"] } }]
+      });
+      await idbPoner("manija-trabajo", manijaTrabajo);
+    } else {
+      var permiso = await manijaTrabajo.requestPermission({ mode: "readwrite" });
+      if (permiso !== "granted") throw new Error("el navegador no ha dado permiso para el archivo");
+    }
+    await leerDelDiscoSiMasNuevo();
+    await escribirEnDisco();
+    registroAnadir("Archivo de trabajo conectado: desde ahora, tu trabajo se guarda solo en tu disco tras cada cambio.");
+    pintarEstadoDisco();
+    aviso($("mensaje-biblio"), "ok", "<p><b>Archivo conectado.</b> Ya no dependes del navegador: todo queda en tu disco.</p>");
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+    aviso($("mensaje-biblio"), "mal", "<p>No se ha podido conectar el archivo: " + esc(e.message || "error") + "</p>");
+  }
+}
+async function recuperarAlAbrir(){
+  if (estado && !estado.libros.length){
+    var em = await idbLeer("emergencia");
+    if (em){
+      try {
+        var d = JSON.parse(em);
+        if (d && Array.isArray(d.libros) && d.libros.length){
+          aplicarDatosGuardados(d);
+          registroAnadir("Trabajo rescatado de la copia de emergencia del navegador.");
+        }
+      } catch (e) {}
+    }
+  }
+  var previa = await idbLeer("manija-trabajo");
+  if (previa){
+    manijaTrabajo = previa;
+    try {
+      var permiso = await manijaTrabajo.queryPermission({ mode: "readwrite" });
+      if (permiso === "granted") await leerDelDiscoSiMasNuevo();
+      else registroAnadir("Tu archivo de trabajo sigue ahí, pero el navegador pide reconectarlo: toca «📁 Conectar el archivo de trabajo» en la Biblioteca.");
+    } catch (e) {}
+  }
+  pintarEstadoDisco();
+  pintarSiVisible();
+}
+function hibernar(){
+  var datos = JSON.stringify({ maquina: "limpia-hibernacion", fecha: new Date().toISOString(), libros: estado.libros, estado: datosParaGuardar() }, null, 1);
+  descargar("maquina-limpia-hibernacion-" + hoy() + ".json", new Blob([datos], { type: "application/json" }));
+  escribirEnDisco();
+  registroAnadir("Hibernación guardada: un archivo con todo tu trabajo, para actualizar la app sin miedo.");
+}
+
+/* ================================================================
    BUSCADOR (lo que no encuentras, localizado)
    ================================================================ */
 var INDICE_BUSQUEDA = [
@@ -2659,6 +2886,11 @@ function init(){
     var partes = await comprobarMotores();
     aviso($("mensaje-motores"), "ok", "<p>" + esc(partes.join(" · ")) + "</p>");
   });
+  $("btn-archivo").addEventListener("click", conectarArchivo);
+  $("btn-hibernar").addEventListener("click", hibernar);
+  window.addEventListener("beforeunload", function(e){
+    if (trabajoActual || corriendoCarril.crear || corriendoCarril.revisar){ e.preventDefault(); e.returnValue = ""; }
+  });
   $("btn-exportar").addEventListener("click", exportarCopia);
   $("btn-importar").addEventListener("click", function(){ $("f-importar").click(); });
   $("f-importar").addEventListener("change", async function(){
@@ -2676,6 +2908,7 @@ function init(){
   var destino = estado.pestana && ORDEN_PESTANAS.indexOf(estado.pestana) >= 0 ? estado.pestana : "biblioteca";
   if (PASOS[destino] && !libroActual()) destino = "biblioteca";
   irPestana(destino);
+  recuperarAlAbrir();
   registroAnadir("Máquina limpia abierta: " + estado.libros.length + " libro(s) en la biblioteca.");
   comprobarMotores().catch(function(){});
   if (estado.pausaTotal){
