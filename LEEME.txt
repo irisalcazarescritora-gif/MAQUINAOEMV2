@@ -1,0 +1,25 @@
+MÁQUINA DE ESCRIBIR DE IRIS — COPIA LIMPIA v1
+================================================
+
+La copia nueva, escrita de cero, con todo lo de siempre
+y sin parches: pestañas grandes en el orden de tu plan
+(Crear -> Idea -> Premisa -> Personajes -> Biblia ->
+Investigación -> Escaleta -> Diálogo -> Estilo -> Prueba
+-> Capítulos -> Revisión -> Biblioteca), letra grande y
+contraste fuerte.
+
+PARA USARLA
+1. Sube esta carpeta entera a tu repo de GitHub Pages
+   (o ábrela en local: funciona igual).
+2. Abre la página: cae en la Biblioteca.
+3. Para traer tus libros de la Máquina vieja: en la vieja,
+   exporta la copia JSON; aquí, en la Biblioteca, toca
+   «Importar copia (JSON)» y elige ese archivo. Cada libro
+   cae en su estante.
+4. Los motores son los de tu ordenador: LM Studio en
+   http://localhost:1234/v1 y Ollama en
+   http://localhost:11434/v1 (se cambian en la Biblioteca,
+   panel «Motores»).
+
+La copia vieja (The 80s) queda guardada y no se toca:
+esta limpia tiene sus propias claves y no se pisan.
