@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v15-2026-12-28">
+<meta name="maquina-version" content="limpia-v16-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -107,7 +107,7 @@
   <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
-  <span id="version-nav" style="align-self:center; font-weight:800; font-size:1.1rem; border:3px solid #111; border-radius:10px; padding:10px 14px;">v15</span>
+  <span id="version-nav" style="align-self:center; font-weight:800; font-size:1.1rem; border:3px solid #111; border-radius:10px; padding:10px 14px;">v16</span>
 </nav>
 
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
@@ -1567,16 +1567,50 @@ async function modelosDetallados(motor){
   var simples = await modelosDe(motor);
   return simples.map(function(id){ return { id: id, cargado: false }; });
 }
+var resolucionAuto = {};
+function parametrosDe(id){
+  var m = /(\d+(?:[.,]\d+)?)\s*b\b/i.exec(String(id || ""));
+  return m ? parseFloat(m[1].replace(",", ".")) : 0;
+}
+function mejorModelo(lista){
+  if (!lista || !lista.length) return "";
+  var cargados = lista.filter(function(m){ return m.cargado; });
+  var grupo = cargados.length ? cargados : lista;
+  var ordenados = grupo.slice().sort(function(a, b){ return parametrosDe(b.id) - parametrosDe(a.id); });
+  if (!cargados.length){
+    var caben = ordenados.filter(function(m){ var p = parametrosDe(m.id); return p > 0 && p <= 14; });
+    if (caben.length) return caben[0].id;
+    var conTamano = ordenados.filter(function(m){ return parametrosDe(m.id) > 0; });
+    if (conTamano.length) return conTamano[conTamano.length - 1].id;
+  }
+  return ordenados[0].id;
+}
+async function resolverModelo(motor){
+  var elegido = estado.motores[motor].modelo;
+  if (elegido && elegido !== "__auto__") return elegido;
+  if (resolucionAuto[motor]) return resolucionAuto[motor];
+  var lista = await modelosDetallados(motor);
+  if (!lista.length) throw new Error("El motor no tiene ningún modelo cargado.");
+  var mejor = mejorModelo(lista);
+  resolucionAuto[motor] = mejor;
+  registroAnadir("🤖 " + (motor === "bionic" ? "LM Studio" : "Ollama") + " en automático: uso «" + mejor + "», el mejor que funciona ahora.");
+  return mejor;
+}
 function rellenarSelectModelos(motor, lista){
   var sel = $(motor === "bionic" ? "m-bionic-modelo" : "m-ollama-modelo");
   if (!sel) return;
   var elegido = estado.motores[motor].modelo || "";
+  var esta = false;
   sel.innerHTML = "";
+  var oA = document.createElement("option");
+  oA.value = "__auto__";
+  oA.textContent = "🤖 Automático: el mejor que funcione";
+  sel.appendChild(oA);
+  if (elegido === "__auto__") esta = true;
   var o0 = document.createElement("option");
   o0.value = "";
-  o0.textContent = "(sin elegir: se usará el primero de la lista)";
+  o0.textContent = "(sin elegir: también vale el automático)";
   sel.appendChild(o0);
-  var esta = false;
   (lista || []).forEach(function(m){
     var o = document.createElement("option");
     o.value = m.id;
@@ -1603,7 +1637,7 @@ async function comprobarMotores(){
       var cargado = lista.find(function(m){ return m.cargado; });
       partes.push(nombre + ": ✓ " + lista.length + " modelo(s)" +
         (cargado ? ", cargado: " + cargado.id : "") +
-        (elegido ? ", el tuyo: " + elegido : ", sin elegir el tuyo"));
+        (elegido === "__auto__" ? ", automático: el mejor que funciona («" + mejorModelo(lista) + "»)" : (elegido ? ", el tuyo: " + elegido : ", sin elegir el tuyo")));
     } catch (e) {
       partes.push(nombre + ": ✗ sin respuesta");
     }
@@ -1628,13 +1662,7 @@ async function chatLM(mensajes, maxTokens, opciones){
   pintarCartelTrabajo();
   registroAnadir("Pidiendo " + pedir + " a " + (motor === "bionic" ? "LM Studio" : "Ollama") + "…");
   try {
-    var modelo = estado.motores[motor].modelo;
-    if (!modelo){
-      var modelos = await modelosDe(motor);
-      if (!modelos.length) throw new Error("El motor no tiene ningún modelo cargado.");
-      modelo = modelos[0];
-      registroAnadir("Ojo: no has elegido modelo en " + (motor === "bionic" ? "LM Studio" : "Ollama") + ": esta vez uso «" + modelo + "» (el primero de su lista). Elige el tuyo en la pestaña Motores y no lo toco más.");
-    }
+    var modelo = await resolverModelo(motor);
     var resp = await fetch(baseMotor(motor) + "/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
