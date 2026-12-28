@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v16-2026-12-28">
+<meta name="maquina-version" content="limpia-v17-2026-12-28">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -81,10 +81,6 @@
   #panel-trabajo{ border:3px solid #111; border-radius:10px; padding:14px 16px; background:#fff; margin:12px 16px; }
   #panel-trabajo p{ margin:4px 0; }
   #panel-trabajo h3{ margin:12px 0 4px; }
-  @media (min-width:1250px){
-    body{ padding-right:372px; }
-    #panel-trabajo{ position:fixed; top:8px; right:8px; width:356px; margin:0; max-height:calc(100vh - 16px); overflow:auto; z-index:60; }
-  }
 </style>
 </head>
 <body>
@@ -93,7 +89,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris</h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v17</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -107,24 +103,10 @@
   <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
-  <span id="version-nav" style="align-self:center; font-weight:800; font-size:1.1rem; border:3px solid #111; border-radius:10px; padding:10px 14px;">v16</span>
+  <button data-pestana="registro">📟 Registro<span class="mini">en vivo y el diario</span></button>
 </nav>
 
-<aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
-  <h2 style="margin-top:0">📊 La Máquina, en vivo</h2>
-  <p id="pt-ahora-a"><b>LM Studio:</b> —</p>
-  <p id="pt-ahora-b"><b>Ollama:</b> —</p>
-  <h3>✒ Escribir</h3>
-  <p id="pt-escribir">—</p>
-  <div class="barra"><div id="pt-barra-escribir"></div></div>
-  <h3>🔍 Revisar</h3>
-  <p id="pt-revisar">—</p>
-  <div class="barra"><div id="pt-barra-revisar"></div></div>
-  <h3>En esta sesión</h3>
-  <p id="pt-sesion">—</p>
-  <p id="pt-tokens">Tokens: 0</p>
-  <p id="pt-tiempo"></p>
-</aside>
+
 
 <main>
   <div id="barra-subpestanas" class="oculto">
@@ -225,8 +207,6 @@
     </div>
     <div id="mensaje-caps"></div>
     <div id="lista-caps"></div>
-    <h3>📟 Registro</h3>
-    <div class="registro-lineas" data-registro></div>
   </section>
 
   <!-- ============ EDITOR DE CAPÍTULO ============ -->
@@ -261,8 +241,6 @@
     </div>
     <div id="mensaje-rev"></div>
     <div id="rev-lista"></div>
-    <h3>📟 Registro</h3>
-    <div class="registro-lineas" data-registro></div>
   </section>
 
   <!-- ============ GUARDAR ============ -->
@@ -306,8 +284,6 @@
       <p class="ayuda">La Máquina guarda sola una copia cada hora, si algo ha cambiado (se quedan las últimas 6). Si un día algo sale mal, puedes volver a cualquiera de estas copias.</p>
       <div id="lista-copias-horarias"></div>
     </div>
-    <h3>📟 Registro</h3>
-    <div class="registro-lineas" data-registro></div>
   </section>
   <!-- ============ BIBLIOTECA ============ -->
   <section class="pantalla" id="scr-biblioteca">
@@ -323,8 +299,6 @@
       <p class="ayuda">El archivo de trabajo, el guardado total y las copias de cada hora viven en la pestaña Guardar.</p>
       <button class="btn" data-ir="guardar">Ir a 💾 Guardar</button>
     </div>
-    <h3>📟 Registro</h3>
-    <div class="registro-lineas" data-registro></div>
   </section>
 
   <!-- ============ MOTORES ============ -->
@@ -378,7 +352,27 @@
       <p><b>🔧 Motores</b> — las direcciones de LM Studio y Ollama y el modo de los dos motores.</p>
       <p><b>La banda de arriba</b> te dice siempre si la Máquina está trabajando y en qué, o si está en espera.</p>
     </div>
-    <h3>📟 Registro</h3>
+  </section>
+
+  <!-- ============ REGISTRO ============ -->
+  <section class="pantalla" id="scr-registro">
+    <h2>📟 Registro: la Máquina, en vivo, y su diario</h2>
+<aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
+  <h2 style="margin-top:0">📊 La Máquina, en vivo</h2>
+  <p id="pt-ahora-a"><b>LM Studio:</b> —</p>
+  <p id="pt-ahora-b"><b>Ollama:</b> —</p>
+  <h3>✒ Escribir</h3>
+  <p id="pt-escribir">—</p>
+  <div class="barra"><div id="pt-barra-escribir"></div></div>
+  <h3>🔍 Revisar</h3>
+  <p id="pt-revisar">—</p>
+  <div class="barra"><div id="pt-barra-revisar"></div></div>
+  <h3>En esta sesión</h3>
+  <p id="pt-sesion">—</p>
+  <p id="pt-tokens">Tokens: 0</p>
+  <p id="pt-tiempo"></p>
+</aside>
+    <h3>📟 El diario de la Máquina</h3>
     <div class="registro-lineas" data-registro></div>
   </section>
 </main>
@@ -3328,8 +3322,8 @@ function numeroVersionActual(){
 }
 function pintarVersion(){
   var n = numeroVersionActual();
-  var nav = $("version-nav");
-  if (nav) nav.textContent = "v" + n;
+  var nav = $("version-titulo");
+  if (nav) nav.textContent = "· v" + n;
   var p = $("version-actual");
   if (p) p.innerHTML = "📌 La versión que tienes ahora es la <b>v" + n + "</b>. Si sale una más nueva, la Máquina te avisa aquí y te deja guardar todo y actualizar de un toque.";
 }
