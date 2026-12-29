@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v31-2026-12-29">
+<meta name="maquina-version" content="limpia-v33-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -110,7 +110,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v31</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v33</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -355,14 +355,7 @@
       <label>Ollama: modelo (elige el tuyo de la lista)
         <select id="m-ollama-modelo"></select>
       </label>
-      <label>Los dos motores a la vez
-        <select id="m-modo">
-          <option value="reparto">Reparto: uno escribe y el otro revisa</option>
-          <option value="unidos">🤝 Unidos: el mismo libro, en cadena (uno escribe y el otro lo revisa detrás)</option>
-          <option value="escribir">Los dos a escribir</option>
-          <option value="revisar">Los dos a revisar</option>
-        </select>
-      </label>
+      <p><b>🤝 Los dos motores, siempre unidos:</b> LM Studio escribe un libro y Ollama lo va revisando justo detrás, en cadena, capítulo a capítulo. Si uno se queda sin su trabajo, ayuda al otro. No hay otros modos: así trabajan siempre.</p>
       <div class="fila">
         <button class="btn btn-principal" id="btn-motores-guardar">💾 Guardar motores</button>
         <button class="btn" id="btn-motores-comprobar">🔄 Ver los modelos de cada motor</button>
@@ -962,7 +955,7 @@ function estadoVacio(){
     motores: {
       bionic: { base: "http://localhost:1234/v1", modelo: "" },
       ollama: { base: "http://localhost:11434/v1", modelo: "qwen2.5:7b" },
-      modo: "reparto"
+      modo: "unidos"
     },
     colaEscribir: { librosIds: [], pausada: false },
     colaRevisar: { librosIds: [], pausada: false },
@@ -2401,12 +2394,15 @@ function reconstruirColas(){
   estado.colaEscribir.librosIds = librosParaEscribir().map(function(l){ return l.id; });
   estado.colaRevisar.librosIds = librosParaRevisar().map(function(l){ return l.id; });
   if ((estado.motores.modo || "reparto") === "unidos"){
-    estado.libros.forEach(function(l){
-      if (crearHecho(l) || revisarHecho(l)) return;
-      if (estado.colaRevisar.librosIds.indexOf(l.id) >= 0) return;
+    var enCadena = [];
+    estado.colaEscribir.librosIds.forEach(function(id){
+      var l = estado.libros.find(function(x){ return x.id === id; });
+      if (!l || crearHecho(l) || revisarHecho(l)) return;
       var tieneParaRevisar = (l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0 && typeof cp.nota !== "number"; });
-      if (tieneParaRevisar) estado.colaRevisar.librosIds.push(l.id);
+      if (tieneParaRevisar) enCadena.push(id);
     });
+    var restoCadena = estado.colaRevisar.librosIds.filter(function(id){ return enCadena.indexOf(id) < 0; });
+    estado.colaRevisar.librosIds = enCadena.concat(restoCadena);
   }
   guardarEstado();
 }
@@ -3907,7 +3903,6 @@ function pintarMotores(){
   $("m-bionic-modelo").value = estado.motores.bionic.modelo;
   $("m-ollama-base").value = estado.motores.ollama.base;
   $("m-ollama-modelo").value = estado.motores.ollama.modelo;
-  $("m-modo").value = estado.motores.modo || "reparto";
 }
 function init(){
   cargarEstado();
@@ -4112,15 +4107,12 @@ function init(){
   });
   $("btn-como-va").addEventListener("click", abrirComoVa);
   $("btn-pausar-todo").addEventListener("click", pausarTodo);
-  $("m-modo").addEventListener("change", function(){
-    aplicarModoMotores($("m-modo").value || "reparto");
-  });
   $("btn-motores-guardar").addEventListener("click", function(){
     estado.motores.bionic.base = $("m-bionic-base").value.trim();
     estado.motores.bionic.modelo = $("m-bionic-modelo").value.trim();
     estado.motores.ollama.base = $("m-ollama-base").value.trim();
     estado.motores.ollama.modelo = $("m-ollama-modelo").value.trim();
-    estado.motores.modo = $("m-modo").value;
+    estado.motores.modo = "unidos";
     guardarEstado();
     aviso($("mensaje-motores"), "ok", "<p><b>Motores guardados.</b></p>");
   });
@@ -4172,6 +4164,7 @@ function init(){
     }
     this.value = "";
   });
+  if (estado.motores) estado.motores.modo = "unidos";
   var destino = estado.pestana && ORDEN_PESTANAS.indexOf(estado.pestana) >= 0 ? estado.pestana : "biblioteca";
   if (PASOS[destino] && !libroActual()) destino = "biblioteca";
   irPestana(destino);
