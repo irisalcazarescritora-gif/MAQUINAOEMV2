@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v26-2026-12-28">
+<meta name="maquina-version" content="limpia-v27-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -91,7 +91,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v26</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v27</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -420,6 +420,14 @@
   </section>
   <section class="pantalla" id="scr-registro">
     <h2>📟 Registro: la Máquina, en vivo, y su diario</h2>
+    <div class="panel">
+      <h3>🎛 Tu mando</h3>
+      <div class="fila">
+        <button class="btn btn-principal" id="btn-pausar-registro">⏸ PAUSAR TODO</button>
+        <button class="btn" id="btn-reanudar-registro">▶ REANUDAR TODO</button>
+      </div>
+      <p class="ayuda">Pausar lo para todo en el acto: los dos motores se cortan y nada se mueve hasta que reanudes. El capítulo que esté a medias se guarda a medias y sigue por ahí al reanudar.</p>
+    </div>
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
   <h2 style="margin-top:0">📊 La Máquina, en vivo</h2>
   <p id="pt-ahora-a"><b>LM Studio:</b> —</p>
@@ -2383,6 +2391,8 @@ var corriendoCarril = { A: false, B: false };
 var pararCarril = { A: false, B: false };
 var MOTOR_CARRIL = { A: "bionic", B: "ollama" };
 var tareaGlobal = null;
+var progresoTarea = 0;
+var bloqueoGuardian = false;
 var reclamados = {};
 function colaDeTarea(tarea){ return tarea === "escribir" ? estado.colaEscribir : estado.colaRevisar; }
 function librosParaEscribir(){ return estado.libros.filter(function(l){ return !crearHecho(l); }); }
@@ -2429,7 +2439,7 @@ async function ejecutarCarril(carril){
       if (pararCarril[carril]) break;
       if (tareaDeCarril(carril) !== tarea){ fueCortado = true; break; }
       var l = estado.libros.find(function(x){ return x.id === cola.librosIds[bi]; });
-      if (!l) continue;
+      if (!l){ reconstruirColas(); continue; }
       var hecho = tarea === "escribir" ? crearHecho(l) : revisarHecho(l);
       if (hecho) continue;
       if (reclamados[l.id]) continue;
@@ -2442,11 +2452,26 @@ async function ejecutarCarril(carril){
             registroAnadir("«" + (l.titulo || "Sin título") + "»: no se ha podido completar su cadena de fases; el carril sigue con el siguiente libro.");
             continue;
           }
+          var metaCaps = Math.max(parseInt(l.capsObjetivo, 10) || 0, l.capitulos.length);
+          if (!metaCaps) metaCaps = (FORMATOS[l.formato] || FORMATOS.novela).sugeridos;
+          if (l.capitulos.length < metaCaps){
+            var titulosEsc = titulosDeEscaleta(l.escaleta);
+            var faltanCaps = metaCaps - l.capitulos.length;
+            for (var nc = 0; nc < faltanCaps; nc++){
+              var nuevoCap = capituloVacio(l.capitulos.length + 1);
+              if (titulosEsc[l.capitulos.length]) nuevoCap.titulo = titulosEsc[l.capitulos.length];
+              l.capitulos.push(nuevoCap);
+            }
+            registroAnadir("«" + (l.titulo || "Sin título") + "» no tenía todos los huecos de capítulo: le creo " + faltanCaps + " para poder escribirlo.");
+            guardarEstado();
+            progresoTarea++;
+          }
           for (var ci = 0; ci < l.capitulos.length; ci++){
             if (pararCarril[carril]) break;
             if (palabras(l.capitulos[ci].texto) === 0 || l.capitulos[ci].parcial){
               haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: escribiendo el capítulo " + (ci + 1) + " de " + l.capitulos.length;
               await escribirCapitulo(l, ci, motor);
+              if (palabras(l.capitulos[ci].texto) > 0) progresoTarea++;
               pintarSiVisible();
             }
           }
@@ -2457,6 +2482,7 @@ async function ejecutarCarril(carril){
             if (palabras(l.capitulos[ri].texto) > 0 && typeof l.capitulos[ri].nota !== "number"){
               haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: revisando el capítulo " + (ri + 1) + " de " + l.capitulos.length;
               await pasadaRevision(l, ri, motor);
+              if (typeof l.capitulos[ri].nota === "number") progresoTarea++;
               pintarSiVisible();
             }
           }
@@ -2483,6 +2509,10 @@ async function ejecutarCarril(carril){
     if (tareaGlobal && !corriendoCarril.A && !corriendoCarril.B){
       var quedan = tareaGlobal === "escribir" ? librosParaEscribir().length : librosParaRevisar().length;
       registroAnadir(quedan ? ("La tarea grande ha parado con " + quedan + " libro(s) aún por " + (tareaGlobal === "escribir" ? "escribir" : "revisar") + ".") : "✅ Tarea grande terminada: ya no queda ningún libro por " + (tareaGlobal === "escribir" ? "escribir" : "revisar") + ".");
+      if (quedan > 0 && progresoTarea === 0){
+        bloqueoGuardian = true;
+        registroAnadir("⚠ La tarea no ha avanzado nada en esta pasada (ningún capítulo escrito ni revisado): el guardián NO la relanzará más, para que no dé vueltas en balde. Cuando quieras seguir, toca otra vez el botón grande de escribir o revisar.");
+      }
       tareaGlobal = null;
       tareaCont = null;
     }
@@ -2493,6 +2523,8 @@ async function ejecutarCarril(carril){
   }
 }
 function quitarPausaParaTareaGrande(){
+  bloqueoGuardian = false;
+  progresoTarea = 0;
   var habiaPausa = estado.pausaTotal || estado.prioridad || estado.prioridadTerminada || estado.colaEscribir.pausada || estado.colaRevisar.pausada;
   estado.pausaTotal = false;
   estado.prioridad = null;
@@ -2649,6 +2681,7 @@ function reanudarTodo(){
   } else {
     reconstruirColas();
   }
+  bloqueoGuardian = false;
   guardarEstado();
   registroAnadir("▶ Todo reanudado: los carriles siguen con su orden de siempre.");
   pintarCartelPrioridad();
@@ -3602,7 +3635,7 @@ function guardianTick(){
   reconstruirColas();
   var hayTrabajo = (estado.colaEscribir.librosIds.length && !estado.colaEscribir.pausada) ||
                     (estado.colaRevisar.librosIds.length && !estado.colaRevisar.pausada) || tareaGlobal;
-  if (hayTrabajo && !estado.pausaTotal && !corriendoCarril.A && !corriendoCarril.B && !trabajoActual && !estado.prioridad){
+  if (hayTrabajo && !bloqueoGuardian && !estado.pausaTotal && !corriendoCarril.A && !corriendoCarril.B && !trabajoActual && !estado.prioridad){
     registroAnadir("🌙 El guardián ha visto trabajo esperando sin ningún motor en marcha: lo relanzo.");
     lanzarCarriles();
   }
@@ -3898,6 +3931,8 @@ function init(){
     else irPestana("capitulos");
   });
   cable("btn-libro-volver", "click", function(){ irPestana("biblioteca"); });
+  cable("btn-pausar-registro", "click", pausarTodo);
+  cable("btn-reanudar-registro", "click", reanudarTodo);
   cable("btn-libro-titulo-guardar", "click", function(){
     var l = libroActual(); if (!l) return;
     l.titulo = $("libro-pag-titulo-input").value.trim();
