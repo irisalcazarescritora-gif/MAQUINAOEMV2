@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v29-2026-12-29">
+<meta name="maquina-version" content="limpia-v31-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -95,6 +95,13 @@
   .mc-mitad{ background:#f2c14e; color:#111111; }
   .mc-escrito{ background:#2e7d32; color:#ffffff; }
   .mc-revisado{ background:#123c69; color:#ffffff; }
+  .vitrina-tapa{ cursor:pointer; text-align:center; }
+  .vitrina-tapa:hover .cubierta, .vitrina-tapa:focus .cubierta{ outline:4px solid #111; }
+  .tarjeta-titulo{ font-weight:700; font-size:1rem; margin:8px 0 0; overflow-wrap:anywhere; }
+  button{ -webkit-tap-highlight-color:transparent; }
+  .btn:active, .mapa-cap:active, .vitrina-tapa:active, nav#pestanas button:active, nav#subpestanas button:active{ box-shadow:0 0 0 3px #111, 0 0 0 8px #ffd23e, 0 0 26px 8px rgba(255,210,62,.9); }
+  .recien-tocado{ box-shadow:0 0 0 3px #111, 0 0 0 8px #ffd23e, 0 0 26px 8px rgba(255,210,62,.9) !important; }
+  nav#pestanas button.activa, nav#subpestanas button.activa{ box-shadow:inset 0 -7px 0 #ffd23e; }
 </style>
 </head>
 <body>
@@ -103,7 +110,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v29</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v31</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -398,6 +405,17 @@
     <div class="panel">
       <h3>📋 La ficha del libro</h3>
       <div id="libro-pag-ficha"></div>
+    </div>
+    <div class="panel">
+      <h3>▶ Seguir con este libro</h3>
+      <div class="fila">
+        <button class="btn btn-principal" id="btn-libro-continuar">▶ Continuar donde iba</button>
+        <button class="btn" id="btn-libro-prio-escribir">⏩ Escribirlo primero</button>
+        <button class="btn" id="btn-libro-prio-revisar">⏩ Revisarlo primero</button>
+      </div>
+      <div class="fila">
+        <button class="btn" id="btn-libro-borrar">🗑 Borrar este libro</button>
+      </div>
     </div>
     <div class="panel">
       <h3>✏ Título del libro</h3>
@@ -1304,67 +1322,14 @@ function colorCubierta(l){
 }
 function tarjetaLibro(l){
   var div = document.createElement("div");
-  div.className = "vitrina";
-  var etapa = etapaLibro(l);
+  div.className = "vitrina vitrina-tapa";
   var f = FORMATOS[l.formato] || FORMATOS.novela;
-  var estadoTxt = { "ideas": "💡 Una idea", "planificando": "🧭 Creando su mundo", "escribiendo": "✒ Escribiéndose", "por-revisar": "🔍 A falta de revisar", "terminados": "✅ Terminado" }[etapa];
   var cubierta = l.portada
     ? '<div class="cubierta"><img alt="Portada" src="' + l.portada + '"></div>'
     : '<div class="cubierta" style="background:' + colorCubierta(l) + '"><div class="c-formato">' + esc(f.nombre) + '</div><div class="c-titulo">' + esc(l.titulo || "Sin título") + '</div><div class="c-autor">Iris Alcázar<br>y David Fernández</div></div>';
-  var html = cubierta +
-    '<p><span class="chip' + (etapa === "terminados" ? " hecho" : "") + '">' + estadoTxt + '</span></p>' +
-    "<h3>" + esc(l.titulo || "Sin título") + "</h3>" +
-    "<p>" + esc(detalleLibro(l)) + "</p>";
-  var dq = deQueVa(l);
-  html += dq ? '<details class="de-que-va"><summary>📖 De qué va (toca para ver)</summary><p>' + esc(dq) + "</p></details>" : "<p class='suave'>Aún sin sinopsis.</p>";
-  var tieneTexto = (l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0; });
-  if (!l.sinopsis && tieneTexto) html += '<p><button class="btn" data-acc="sinopsis">📖 Hacer la sinopsis (el resumen del libro)</button></p>';
-  html += "<p><b>" + esc(textoSiguientePaso(l)) + "</b></p>";
-  html += '<div class="fila">' +
-    '<button class="btn" data-acc="ver-caps">📖 Ver capítulos</button>' +
-    '<button class="btn" data-acc="desc-epub">⬇ EPUB</button>' +
-    '<button class="btn" data-acc="desc-pdf">📄 PDF</button>' +
-    "</div>";
-  html += '<div class="fila">' +
-    '<button class="btn btn-principal" data-acc="abrir">Abrir el libro</button>' +
-    '<button class="btn" data-acc="continuar">▶ Continuar donde iba</button>' +
-    (etapa !== "terminados" ? '<button class="btn" data-acc="prio-escribir">⏩ Escribirlo primero</button>' : "") +
-    (etapa !== "terminados" && etapa !== "ideas" && etapa !== "planificando" ? '<button class="btn" data-acc="prio-revisar">⏩ Revisarlo primero</button>' : "") +
-    '<button class="btn" data-acc="borrar">🗑 Borrar</button>' +
-    "</div>";
-  if (etapa === "terminados"){
-    html += '<div class="fila">' +
-      '<button class="btn" data-acc="caratula-kindle">🖼 Carátula Kindle (JPG)</button>' +
-      '<button class="btn" data-acc="caratula-papel">📕 Carátula tapa blanda (PDF)</button>' +
-      '<button class="btn" data-acc="notas">✏ Qué hay que corregir</button>' +
-      "</div>";
-  }
-  div.innerHTML = html;
-  div.querySelectorAll("button").forEach(function(b){
-    b.addEventListener("click", function(){
-      var acc = b.getAttribute("data-acc");
-      if (acc === "abrir"){ abrirLibro(l.id); }
-      if (acc === "continuar"){
-        estado.libroAbiertoId = l.id; guardarEstado();
-        var conCaps = (l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0; });
-        irPestana(conCaps ? "capitulos" : (siguientePestanaDeLibro(l) === "biblioteca" ? "idea" : siguientePestanaDeLibro(l)));
-      }
-      if (acc === "ver-caps"){ estado.libroAbiertoId = l.id; guardarEstado(); irPestana("capitulos"); }
-      if (acc === "desc-epub"){
-        if (!(l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0; })){ mostrarModal("Todavía no hay texto", "<p>Este libro aún no tiene capítulos escritos: no hay nada que descargar.</p>", [{ texto: "Vale", clase: "btn-principal" }]); }
-        else descargarEPUB(l);
-      }
-      if (acc === "desc-pdf") descargarPDF(l);
-      if (acc === "borrar") confirmarBorrarLibro(l);
-      if (acc === "prio-escribir") hacerPrimero(l, "escribir");
-      if (acc === "prio-revisar") hacerPrimero(l, "revisar");
-      if (acc === "epub") descargarEPUB(l);
-      if (acc === "caratula-kindle") caratulaKindle(l);
-      if (acc === "caratula-papel") caratulaPapel(l);
-      if (acc === "notas") abrirNotasCorreccion(l);
-      if (acc === "sinopsis"){ b.disabled = true; b.textContent = "Escribiendo la sinopsis…"; generarSinopsis(l, motorDeTarea("escribir")).then(function(){ pintarBiblioteca(); }); }
-    });
-  });
+  div.innerHTML = cubierta + '<p class="tarjeta-titulo">' + esc(l.titulo || "Sin título") + "</p>";
+  div.title = "Toca para abrir el libro";
+  div.addEventListener("click", function(){ abrirLibro(l.id); });
   return div;
 }
 function confirmarBorrarLibro(l){
@@ -4052,9 +4017,25 @@ function init(){
   cable("btn-libro-volver", "click", function(){ irPestana("biblioteca"); });
   cable("btn-pausar-registro", "click", pausarTodo);
   cable("btn-reanudar-registro", "click", reanudarTodo);
+  cable("btn-libro-continuar", "click", function(){
+    var l = libroActual(); if (!l) return;
+    var conCaps = (l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0; });
+    irPestana(conCaps ? "capitulos" : (siguientePestanaDeLibro(l) === "biblioteca" ? "idea" : siguientePestanaDeLibro(l)));
+  });
+  cable("btn-libro-prio-escribir", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "escribir"); });
+  cable("btn-libro-prio-revisar", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "revisar"); });
+  cable("btn-libro-borrar", "click", function(){ var l = libroActual(); if (l) confirmarBorrarLibro(l); });
   cable("btn-mando-pausar", "click", pausarTodo);
   cable("btn-mando-seguir", "click", seguirConTodo);
   cable("btn-mando-biblioteca", "click", function(){ irPestana("biblioteca"); });
+  document.addEventListener("click", function(e){
+    var b = e.target && e.target.closest ? e.target.closest("button, .vitrina-tapa") : null;
+    if (!b) return;
+    b.classList.remove("recien-tocado");
+    void b.offsetWidth;
+    b.classList.add("recien-tocado");
+    setTimeout(function(){ b.classList.remove("recien-tocado"); }, 1300);
+  }, true);
   cable("btn-diario-ver", "click", function(){
     var d = $("diario-registro");
     var abierto = !d.classList.contains("oculto");
