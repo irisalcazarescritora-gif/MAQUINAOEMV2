@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v53-2026-12-29">
+<meta name="maquina-version" content="limpia-v54-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v53</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v54</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -2563,6 +2563,12 @@ var PROMPTS_TALLER = [
   { clave: "__medidas", nombre: "📏 Las medidas de la voz (la voz narrativa de la casa)", variable: true }
 ];
 
+function textoEstadoOrden(l){
+  if (!l.transformarPendiente) return "";
+  var t = "⏳ Tu orden está en marcha o en cola: «" + (l.transformarOrden || "") + "». Se aplica capítulo a capítulo en cuanto un motor se ponga con este libro; lo ves en el Registro.";
+  if (estado.pausaTotal) t += " ⚠ AHORA MISMO ESTÁ TODO PAUSADO: toca «▶ Seguir con todo» en la barra de abajo para que arranque.";
+  return t;
+}
 async function pasadaTransformarCapitulo(l, indice, motor){
   var cap = l.capitulos[indice];
   if (!cap || !palabras(cap.texto) || !l.transformarOrden) return;
@@ -3538,7 +3544,7 @@ function pintarLibro(){
   $("libro-pag-prompt").value = l.promptCaratula || generarPromptCaratula(l);
   var ordTa = $("libro-orden"); if (ordTa) ordTa.value = l.transformarOrden || "";
   var ordEst = $("libro-orden-estado");
-  if (ordEst) ordEst.textContent = l.transformarPendiente ? ("⏳ Tu orden está en marcha o en cola: «" + (l.transformarOrden || "") + "». Se aplica capítulo a capítulo en cuanto un motor se ponga con este libro; lo ves en el Registro.") : "";
+  if (ordEst) ordEst.textContent = textoEstadoOrden(l);
   var zc = $("libro-pag-caps");
   zc.innerHTML = "";
   if (!(l.capitulos || []).length){
@@ -4962,6 +4968,7 @@ function init(){
     guardarEstado();
     reconstruirColas();
     registroAnadir("«" + (l.titulo || "Sin título") + "»: orden de David recibida («" + orden + "»): se reescribirán sus " + n + " capítulos con esa orden.");
+    if (estado.pausaTotal) registroAnadir("⚠ La orden queda en cola, pero está TODO PAUSADO: toca «▶ Seguir con todo» en la barra de abajo para que arranque.");
     pintarLibro();
     lanzarCarriles();
   });
