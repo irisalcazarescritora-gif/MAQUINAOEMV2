@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v36-2026-12-29">
+<meta name="maquina-version" content="limpia-v37-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v36</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v37</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -149,6 +149,7 @@
       <button data-subpestana="dialogo">💬 Diálogo<span class="mini">las voces</span></button>
       <button data-subpestana="estilo">🎨 Estilo<span class="mini">voz y tono</span></button>
       <button data-subpestana="prueba">📝 Prueba<span class="mini">páginas de tono</span></button>
+      <button data-subpestana="caratula">🎨 Carátula<span class="mini">la portada</span></button>
     </nav>
   </div>
   <!-- ============ CREAR ============ -->
@@ -256,6 +257,7 @@
   <section class="pantalla" id="scr-capitulo">
     <h2 id="cap-titulo">Capítulo</h2>
     <p id="cap-datos"></p>
+    <p class="ayuda" id="cap-posicion"></p>
     <label>Título del capítulo
       <input type="text" id="cap-titulo-input">
     </label>
@@ -1087,9 +1089,10 @@ var PASOS = {
   escaleta:      { titulo: "🗂 Escaleta", pestana: "escaleta", ayuda: "Una línea por capítulo: qué pasa, qué cambia y el gancho del final." },
   dialogo:       { titulo: "💬 Diálogo", pestana: "dialogo", ayuda: "Cómo habla cada personaje: que se le reconozca sin acotación, con su subtexto." },
   estilo:        { titulo: "🎨 Estilo", pestana: "estilo", ayuda: "Voz, punto de vista, tiempo verbal y tono del libro." },
-  prueba:        { titulo: "📝 Páginas de prueba de tono", pestana: "prueba", ayuda: "Dos o tres páginas del arranque, medidas por el Lector 0 (portero): solo quedan como referencia de tono si llegan a 4/5." }
+  prueba:        { titulo: "📝 Páginas de prueba de tono", pestana: "prueba", ayuda: "Dos o tres páginas del arranque, medidas por el Lector 0 (portero): solo quedan como referencia de tono si llegan a 4/5." },
+  caratula:      { titulo: "🎨 Carátula", pestana: "caratula", ayuda: "La portada del libro, dentro del flujo de crear: aquí tienes el prompt listo para tu IA de imágenes y la subida de la imagen. El texto de abajo es el prompt (editable); la imagen se sube con los botones de aquí abajo." }
 };
-var ORDEN_PESTANAS = ["crear", "idea", "premisa", "personajes", "biblia", "investigacion", "escaleta", "dialogo", "estilo", "prueba", "capitulos", "revision", "biblioteca", "chat"];
+var ORDEN_PESTANAS = ["crear", "idea", "premisa", "personajes", "biblia", "investigacion", "escaleta", "dialogo", "estilo", "prueba", "caratula", "capitulos", "revision", "biblioteca", "chat"];
 function faseQueFalta(l){
   if (!l) return "premisa";
   for (var i = 0; i < CADENA_FASES.length; i++){
@@ -1251,10 +1254,10 @@ function abrirPaso(clave){
   var p = PASOS[clave];
   $("paso-titulo").textContent = p.titulo + " — «" + (l.titulo || "Sin título") + "»";
   $("paso-ayuda").textContent = p.ayuda;
-  $("paso-texto").value = l[clave] || "";
-  var hecho = !!String(l[clave] || "").trim();
+  $("paso-texto").value = clave === "caratula" ? (l.promptCaratula || generarPromptCaratula(l)) : (l[clave] || "");
+  var hecho = clave === "caratula" ? !!l.portada : !!String(l[clave] || "").trim();
   var chip = $("paso-estado");
-  chip.textContent = hecho ? "✓ Hecho" : "○ Falta (vacío = lo genera Iris)";
+  chip.textContent = clave === "caratula" ? (hecho ? "✓ Con imagen" : "○ Sin imagen todavía") : (hecho ? "✓ Hecho" : "○ Falta (vacío = lo genera Iris)");
   chip.classList.toggle("hecho", hecho);
   if (clave === "prueba" && typeof l.pruebaNota === "number"){
     chip.textContent = "✓ Hecho · nota del portero: " + fmtNota(l.pruebaNota) + "/5";
@@ -1277,6 +1280,62 @@ function pintarPasoExtra(clave, l){
     ta.addEventListener("change", function(){ l.cronologia = ta.value; guardarEstado(); registroAnadir("Cronología guardada a mano."); });
     zona.appendChild(ta);
   }
+  if (clave === "caratula"){
+    var zc = zona;
+    if (l.portada){
+      var imgc = document.createElement("img");
+      imgc.src = l.portada;
+      imgc.alt = "Carátula del libro";
+      imgc.style.cssText = "max-width:180px;width:100%;border:1px solid #d8d8d0;border-radius:6px";
+      zc.appendChild(imgc);
+    } else {
+      var pc = document.createElement("p");
+      pc.className = "ayuda";
+      pc.textContent = "Todavía sin imagen: hazla con el prompt de abajo en tu IA de imágenes y súbela aquí.";
+      zc.appendChild(pc);
+    }
+    var filac = document.createElement("div");
+    filac.className = "fila";
+    var bSubir = document.createElement("button");
+    bSubir.className = "btn btn-principal";
+    bSubir.textContent = "🖼 Subir la imagen de portada";
+    var inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.className = "oculto";
+    inp.addEventListener("change", function(){
+      var f = inp.files[0]; if (!f) return;
+      var lector = new FileReader();
+      lector.onload = function(){
+        l.portada = String(lector.result);
+        guardarEstado();
+        abrirPaso("caratula");
+        pintarSiVisible();
+      };
+      lector.readAsDataURL(f);
+    });
+    bSubir.addEventListener("click", function(){ inp.click(); });
+    filac.appendChild(bSubir);
+    filac.appendChild(inp);
+    if (l.portada){
+      var bQuitar = document.createElement("button");
+      bQuitar.className = "btn";
+      bQuitar.textContent = "Quitar la imagen";
+      bQuitar.addEventListener("click", function(){ l.portada = ""; guardarEstado(); abrirPaso("caratula"); pintarSiVisible(); });
+      filac.appendChild(bQuitar);
+      var bK = document.createElement("button");
+      bK.className = "btn";
+      bK.textContent = "🖼 Carátula Kindle (JPG)";
+      bK.addEventListener("click", function(){ caratulaKindle(l); });
+      filac.appendChild(bK);
+      var bP = document.createElement("button");
+      bP.className = "btn";
+      bP.textContent = "📕 Tapa blanda (PDF)";
+      bP.addEventListener("click", function(){ caratulaPapel(l); });
+      filac.appendChild(bP);
+    }
+    zc.appendChild(filac);
+  }
   if (clave === "personajes"){
     var nota = document.createElement("p");
     nota.className = "ayuda";
@@ -1292,13 +1351,13 @@ function pintarPasoExtra(clave, l){
 }
 function guardarPaso(){
   var l = libroActual(); if (!l) return;
-  l[estado.pasoActual] = $("paso-texto").value;
+  l[estado.pasoActual === "caratula" ? "promptCaratula" : estado.pasoActual] = $("paso-texto").value;
   guardarEstado();
   aviso($("mensaje-paso"), "ok", "<p><b>Guardado.</b> Lo que has dejado aquí es lo que manda.</p>");
   abrirPaso(estado.pasoActual);
 }
 function pasoVecino(delta){
-  var orden = ["idea"].concat(CADENA_FASES);
+  var orden = ["idea"].concat(CADENA_FASES).concat(["caratula"]);
   var i = orden.indexOf(estado.pasoActual);
   var j = i + delta;
   if (j < 0) { irPestana("crear"); return; }
@@ -2027,9 +2086,28 @@ function encargoCapitulo(l, indice){
 }
 
 /* ---------- Generar el paso abierto en pantalla ---------- */
+function generarPromptCaratula(l){
+  var generos = ((l.generos || []).concat(l.subgeneros || [])).join(", ") || "novela";
+  var deQue = String(l.sinopsis || l.premisa || l.idea || "").replace(/\s+/g, " ").slice(0, 300);
+  var lineas = [
+    "Portada de novela para Amazon KDP, vertical, 1600 × 2560 píxeles, una sola imagen, sin marcas de agua.",
+    "Título, grande y perfectamente legible: «" + (l.titulo || "Sin título") + "»",
+    "Autores, bajo el título, exactamente así: Iris Alcázar y David Fernández",
+    "Género: " + generos + ". Tono del libro: " + (l.tonoSexual || "sin escenas sexuales") + ".",
+    deQue ? ("De qué va: " + deQue) : "",
+    "Mezcla visual de la casa: que se note la risa de la comedia y un punto de inquietud, como una foto que sonríe con un diente torcido; si el libro es picante, tensión visible entre los personajes; nunca triste ni de miedo a solas.",
+    "El texto de la portada, palabra por palabra como está escrito aquí, sin cambiar ni una letra."
+  ];
+  return lineas.filter(function(x){ return x; }).join("\n");
+}
 async function generarPaso(){
   var l = libroActual(); if (!l) return;
   var clave = estado.pasoActual;
+  if (clave === "caratula"){
+    $("paso-texto").value = generarPromptCaratula(l);
+    aviso($("mensaje-paso"), "ok", "<p><b>Prompt de carátula hecho aquí mismo</b>, sin gastar motor. Cópialo y pégalo en tu IA de imágenes; cuando tengas la imagen, súbela con los botones de arriba.</p>");
+    return;
+  }
   var btn = $("btn-paso-generar");
   btn.disabled = true;
   try {
@@ -2843,7 +2921,8 @@ function pintarLibro(){
   var escritosR = capsR.filter(function(cp){ return palabras(cp.texto) > 0; }).length;
   var revisadosR = capsR.filter(function(cp){ return typeof cp.nota === "number"; }).length;
   var palabrasR = capsR.reduce(function(s, cp){ return s + palabras(cp.texto); }, 0);
-  $("libro-pag-resumen").textContent = "Capítulos: " + escritosR + " de " + capsR.length + " escritos · " + fmtNum(palabrasR) + " palabras · " + revisadosR + " revisados. " + textoSiguientePaso(l);
+  var histL = (l.historialLectura || [])[0];
+  $("libro-pag-resumen").textContent = "Capítulos: " + escritosR + " de " + capsR.length + " escritos · " + fmtNum(palabrasR) + " palabras · " + revisadosR + " revisados. " + textoSiguientePaso(l) + (histL ? " · 📖 Última vez: capítulo " + (histL.cap + 1) + ", " + new Date(histL.cuando).toLocaleString("es-ES") + "." : "");
   var zm = $("libro-pag-mapa");
   zm.innerHTML = "";
   var fR = FORMATOS[l.formato] || FORMATOS.novela;
@@ -3071,8 +3150,24 @@ function pintarCapitulos(){
     zona.appendChild(fila);
   });
 }
+var capCargado = null;
+var ultimoGuardadoPos = 0;
+function guardarPosicionLectura(forzar){
+  if (!capCargado) return;
+  var l = (estado.libros || []).find(function(x){ return x.id === capCargado.id; });
+  var ta = $("cap-texto");
+  if (!l || !ta) return;
+  l.posLectura = l.posLectura || {};
+  l.posLectura[capCargado.i] = { sel: ta.selectionStart || 0, top: ta.scrollTop || 0 };
+  var ahora = Date.now();
+  if (forzar || ahora - ultimoGuardadoPos > 4000){
+    ultimoGuardadoPos = ahora;
+    guardarEstado();
+  }
+}
 function abrirCapitulo(i){
   var l = libroActual(); if (!l) return;
+  guardarPosicionLectura(true);
   capituloAbierto = i;
   var c = l.capitulos[i];
   document.querySelectorAll("section.pantalla").forEach(function(s){ s.classList.remove("visible"); });
@@ -3085,6 +3180,21 @@ function abrirCapitulo(i){
     (c.senales ? " · señales: " + c.senales : "");
   $("cap-titulo-input").value = c.titulo || "";
   $("cap-texto").value = c.texto || "";
+  capCargado = { id: l.id, i: i };
+  var posL = (l.posLectura || {})[i];
+  var lineaPos = $("cap-posicion");
+  if (posL && (posL.top > 0 || posL.sel > 0)){
+    var taL = $("cap-texto");
+    taL.scrollTop = posL.top;
+    try { taL.setSelectionRange(posL.sel, posL.sel); } catch (ePos) {}
+    if (lineaPos) lineaPos.textContent = "📖 La última vez te quedaste por aquí: la posición estaba guardada y te la he recuperado.";
+  } else if (lineaPos) lineaPos.textContent = "";
+  l.historialLectura = l.historialLectura || [];
+  if (!l.historialLectura.length || l.historialLectura[0].cap !== i){
+    l.historialLectura.unshift({ cap: i, cuando: Date.now() });
+    l.historialLectura = l.historialLectura.slice(0, 12);
+  }
+  guardarEstado();
   aviso($("mensaje-cap"), "", "");
   window.scrollTo(0, 0);
 }
@@ -4223,6 +4333,7 @@ function init(){
   cable("btn-libro-prio-escribir", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "escribir"); });
   cable("btn-libro-prio-revisar", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "revisar"); });
   cable("btn-libro-borrar", "click", function(){ var l = libroActual(); if (l) confirmarBorrarLibro(l); });
+  ["scroll", "keyup", "click"].forEach(function(ev){ var taP = $("cap-texto"); if (taP) taP.addEventListener(ev, function(){ guardarPosicionLectura(false); }); });
   cable("btn-chat-enviar", "click", enviarChat);
   cable("btn-chat-ir-biblioteca", "click", function(){ irPestana("biblioteca"); });
   cable("btn-chat-borrar", "click", function(){
@@ -4405,7 +4516,7 @@ function init(){
 }
 function guardarPasoSilencioso(){
   var l = libroActual(); if (!l) return;
-  if (PASOS[estado.pasoActual]){ l[estado.pasoActual] = $("paso-texto").value; guardarEstado(); }
+  if (PASOS[estado.pasoActual]){ l[estado.pasoActual === "caratula" ? "promptCaratula" : estado.pasoActual] = $("paso-texto").value; guardarEstado(); }
 }
 document.addEventListener("DOMContentLoaded", init);
 
