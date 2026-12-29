@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v38-2026-12-29">
+<meta name="maquina-version" content="limpia-v41-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v38</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v41</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -286,6 +286,10 @@
       <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar TODO lo que falta (todos los libros, los dos motores)</button>
     </div>
     <div id="mensaje-rev"></div>
+    <div class="fila">
+      <button class="btn" id="btn-informe">📊 Informe del libro (sin gastar motor)</button>
+    </div>
+    <div id="rev-informe"></div>
     <div id="rev-lista"></div>
   </section>
 
@@ -442,6 +446,14 @@
         <button class="btn" id="btn-libro-quitar-caratula">✖ Quitar carátula</button>
         <button class="btn" id="btn-libro-kindle">🖼 Carátula Kindle (JPG)</button>
         <button class="btn" id="btn-libro-papel">📕 Carátula tapa blanda (PDF)</button>
+      </div>
+      <label>El prompt que crea la carátula (para tu IA de imágenes)
+        <textarea id="libro-pag-prompt" rows="7"></textarea>
+      </label>
+      <div class="fila">
+        <button class="btn btn-principal" id="btn-libro-copiar-prompt">📋 Copiar el prompt</button>
+        <button class="btn" id="btn-libro-guardar-prompt">💾 Guardar el prompt</button>
+        <button class="btn" id="btn-libro-rehacer-prompt">↩ Rehacerlo con los datos del libro</button>
       </div>
     </div>
     <div class="panel">
@@ -2787,6 +2799,82 @@ function seguirConTodo(){
 
 
 
+
+/* ================================================================
+   EL INFORME DEL LIBRO: números de la casa, sin gastar motor
+   (lo bueno de Fictionary y ProWritingAid: ver el borrador entero)
+   ================================================================ */
+function silabasPalabra(w){
+  var m = String(w).toLowerCase().match(/[aeiouáéíóúü]+/g);
+  return m ? m.length : 0;
+}
+function legibilidadFH(texto){
+  var arr = String(texto || "").split(/\s+/).filter(function(x){ return /[a-záéíóúñü]/i.test(x); });
+  var W = arr.length;
+  if (W < 30) return null;
+  var sil = 0;
+  arr.forEach(function(w){ sil += silabasPalabra(w); });
+  var frases = String(texto).split(/[.!?…]+/).filter(function(x){ return x.trim().length > 2; }).length || 1;
+  var fh = 206.84 - 0.60 * (sil / W * 100) - 1.02 * (frases / W * 100);
+  return Math.max(0, Math.min(100, Math.round(fh)));
+}
+function etiquetaFH(fh){
+  if (fh === null || typeof fh !== "number") return "—";
+  if (fh >= 80) return fh + " · muy fácil";
+  if (fh >= 70) return fh + " · fácil";
+  if (fh >= 60) return fh + " · normal";
+  if (fh >= 50) return fh + " · algo difícil";
+  return fh + " · difícil";
+}
+function porcentajeDialogo(texto){
+  var t = String(texto || "");
+  if (!t.trim()) return 0;
+  var dlg = 0;
+  var m = t.match(/«[^»]*»/g);
+  if (m) m.forEach(function(x){ dlg += x.length; });
+  var re = /(?:^|\n|[.!?…]\s+)—/g, mm;
+  while ((mm = re.exec(t)) !== null){
+    var ini = mm.index + mm[0].length;
+    var fin = t.indexOf("—", ini);
+    var salto = t.indexOf("\n", ini);
+    if (fin < 0 || (salto >= 0 && salto < fin)) fin = salto >= 0 ? salto : t.length;
+    if (fin > ini) dlg += fin - ini;
+  }
+  return Math.min(100, Math.round(dlg / t.length * 100));
+}
+function pintarInforme(){
+  var l = libroActual();
+  var z = $("rev-informe");
+  if (!l || !z) return;
+  var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var filas = "";
+  var totP = 0, totFH = 0, nFH = 0, totNota = 0, nNota = 0;
+  (l.capitulos || []).forEach(function(cp, i){
+    var p = palabras(cp.texto);
+    totP += p;
+    var fh = legibilidadFH(cp.texto);
+    if (fh !== null){ totFH += fh; nFH++; }
+    if (typeof cp.nota === "number"){ totNota += cp.nota; nNota++; }
+    var dlg = porcentajeDialogo(cp.texto);
+    var avisos = [];
+    if (p > 0 && p < f.minimo) avisos.push("corto");
+    if (p > 300 && dlg === 0) avisos.push("sin diálogo");
+    if (typeof cp.nota === "number" && cp.nota < 4) avisos.push("nota baja");
+    if (typeof cp.olor === "number" && cp.olor > 40) avisos.push("olor a IA alto");
+    filas += '<div class="cap-fila"><span class="crece"><b>' + (i + 1) + ". " + esc(cp.titulo || "Sin título") + "</b><br>" +
+      fmtNum(p) + " palabras · diálogo aprox. " + dlg + "% · legibilidad " + etiquetaFH(fh) +
+      (typeof cp.nota === "number" ? " · Lector 0: " + fmtNota(cp.nota) + "/5" : "") +
+      (typeof cp.notaC === "number" ? " · Corrector: " + fmtNota(cp.notaC) + "/5" : "") +
+      (avisos.length ? "<br>⚠ " + avisos.join(" · ") : "") + "</span></div>";
+  });
+  z.innerHTML = '<div class="panel"><h3>📊 Informe de «' + esc(l.titulo || "Sin título") + '»</h3>' +
+    "<p>Total: " + fmtNum(totP) + " palabras en " + (l.capitulos || []).length + " capítulos" +
+    (nNota ? " · nota media del Lector 0: " + fmtNota(totNota / nNota) + "/5" : "") +
+    (nFH ? " · legibilidad media: " + etiquetaFH(Math.round(totFH / nFH)) + " (escala de Fernández-Huerta: cuanto más alta, más fácil de leer)" : "") +
+    ".</p>" + (filas || '<p class="suave">Sin capítulos todavía.</p>') +
+    '<p class="ayuda">Hecho aquí mismo, sin gastar motor: las palabras, el diálogo aproximado y la legibilidad se calculan en tu equipo.</p></div>';
+}
+
 /* ================================================================
    LA PESTAÑA DE PROMPTS: todos a la vista y modificables
    ================================================================ */
@@ -3068,6 +3156,7 @@ function pintarLibro(){
       '<p class="suave">Esta es la cubierta automática. Si subes tu carátula, se usa la tuya.</p>';
   }
   $("libro-pag-sinopsis").value = l.sinopsis || "";
+  $("libro-pag-prompt").value = l.promptCaratula || generarPromptCaratula(l);
   var zc = $("libro-pag-caps");
   zc.innerHTML = "";
   if (!(l.capitulos || []).length){
@@ -3081,10 +3170,23 @@ function pintarLibro(){
       (typeof cp.nota === "number" ? " · Lector 0: " + fmtNota(cp.nota) + "/5" : "") +
       (cp.parcial ? " · ⚠ corto" : "") + "</span>" +
       '<button class="btn" data-acc="abrir">Abrir</button>' +
-      (palabras(cp.texto) > 0 && typeof cp.nota !== "number" ? '<button class="btn" data-acc="revisar">🔍 Revisar</button>' : "");
+      (palabras(cp.texto) > 0 && typeof cp.nota !== "number" ? '<button class="btn" data-acc="revisar">🔍 Revisar</button>' : "") +
+      (i > 0 ? '<button class="btn" data-acc="subir" title="Subir un puesto">↑</button>' : "") +
+      (i < (l.capitulos || []).length - 1 ? '<button class="btn" data-acc="bajar" title="Bajar un puesto">↓</button>' : "");
     fila.querySelectorAll("button").forEach(function(b){
       b.addEventListener("click", async function(){
         var acc = b.getAttribute("data-acc");
+        if (acc === "subir" || acc === "bajar"){
+          var j = acc === "subir" ? i - 1 : i + 1;
+          var tmpC = l.capitulos[j];
+          l.capitulos[j] = l.capitulos[i];
+          l.capitulos[i] = tmpC;
+          l.posLectura = {};
+          guardarEstado();
+          registroAnadir("Capítulos reordenados en «" + (l.titulo || "Sin título") + "»: «" + (tmpC.titulo || "Sin título") + "» queda en el puesto " + (i + 1) + ".");
+          pintarLibro();
+          return;
+        }
         if (acc === "abrir"){ origenCapitulo = "libro"; abrirCapitulo(i); }
         if (acc === "revisar"){
           b.disabled = true;
@@ -4438,6 +4540,32 @@ function init(){
   cable("btn-libro-prio-revisar", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "revisar"); });
   cable("btn-libro-borrar", "click", function(){ var l = libroActual(); if (l) confirmarBorrarLibro(l); });
   ["scroll", "keyup", "click"].forEach(function(ev){ var taP = $("cap-texto"); if (taP) taP.addEventListener(ev, function(){ guardarPosicionLectura(false); }); });
+  cable("btn-libro-guardar-prompt", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.promptCaratula = $("libro-pag-prompt").value;
+    guardarEstado();
+    aviso($("mensaje-libro"), "ok", "<p><b>Prompt guardado.</b> Es el que saldrá aquí y en el paso Carátula de Crear.</p>");
+  });
+  cable("btn-libro-rehacer-prompt", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.promptCaratula = generarPromptCaratula(l);
+    $("libro-pag-prompt").value = l.promptCaratula;
+    guardarEstado();
+    aviso($("mensaje-libro"), "ok", "<p><b>Prompt rehecho</b> con los datos de ahora del libro y guardado.</p>");
+  });
+  cable("btn-libro-copiar-prompt", "click", async function(){
+    var ta = $("libro-pag-prompt");
+    if (!ta) return;
+    var hecho = false;
+    try { await navigator.clipboard.writeText(ta.value); hecho = true; } catch (eCopia) {}
+    if (!hecho){
+      ta.focus(); ta.select();
+      try { hecho = document.execCommand("copy"); } catch (eCopia2) {}
+    }
+    if (hecho) aviso($("mensaje-libro"), "ok", "<p><b>Prompt copiado.</b> Pégalo en tu IA de imágenes.</p>");
+    else aviso($("mensaje-libro"), "mal", "<p>No se ha podido copiar solo: el texto queda seleccionado, pulsa <b>Ctrl+C</b> y luego pégalo donde quieras.</p>");
+  });
+  cable("btn-informe", "click", pintarInforme);
   cable("prompts-buscar", "input", pintarPrompts);
   cable("prompts-grupo", "change", pintarPrompts);
   cable("btn-chat-enviar", "click", enviarChat);
