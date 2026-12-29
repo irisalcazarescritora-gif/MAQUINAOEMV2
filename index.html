@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v27-2026-12-29">
+<meta name="maquina-version" content="limpia-v28-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -83,6 +83,18 @@
   #panel-trabajo{ border:3px solid #111; border-radius:10px; padding:14px 16px; background:#fff; margin:12px 16px; }
   #panel-trabajo p{ margin:4px 0; }
   #panel-trabajo h3{ margin:12px 0 4px; }
+  #barra-mando{ position:fixed; left:0; right:0; bottom:0; z-index:60; background:#ffffff; border-top:3px solid #111; padding:8px 10px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -4px 18px rgba(0,0,0,.20); }
+  #mando-estado{ font-size:1.12rem; font-weight:700; text-align:center; margin:2px 0 8px; overflow-wrap:anywhere; }
+  .mando-botones{ display:flex; gap:10px; }
+  .mando-botones .btn{ flex:1 1 0; font-size:1.18rem; padding:16px 8px; }
+  body{ padding-bottom:128px; }
+  .resumen-grande{ font-size:1.32rem; font-weight:700; line-height:1.45; }
+  .mapa-libro{ display:flex; flex-wrap:wrap; gap:8px; }
+  .mapa-cap{ min-width:56px; min-height:56px; font-size:1.05rem; font-weight:700; border:3px solid #111; border-radius:8px; cursor:pointer; padding:6px; }
+  .mc-vacio{ background:#eeeeee; color:#555555; }
+  .mc-mitad{ background:#f2c14e; color:#111111; }
+  .mc-escrito{ background:#2e7d32; color:#ffffff; }
+  .mc-revisado{ background:#123c69; color:#ffffff; }
 </style>
 </head>
 <body>
@@ -91,7 +103,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v27</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v28</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -376,6 +388,16 @@
     <button class="btn" id="btn-libro-volver">⬅ Volver a la Biblioteca</button>
     <h2 id="libro-pag-titulo">Libro</h2>
     <p id="libro-pag-datos" class="suave"></p>
+    <p id="libro-pag-resumen" class="resumen-grande"></p>
+    <div class="panel">
+      <h3>🗺 El mapa del libro</h3>
+      <div id="libro-pag-mapa" class="mapa-libro"></div>
+      <p class="suave">Cada cuadrado es un capítulo y tocarlo lo abre. <b>Gris</b>: sin escribir. <b>Amarillo</b>: a medias. <b>Verde</b>: escrito. <b>Azul con número</b>: revisado, y el número es su nota.</p>
+    </div>
+    <div class="panel">
+      <h3>📋 La ficha del libro</h3>
+      <div id="libro-pag-ficha"></div>
+    </div>
     <div class="panel">
       <h3>✏ Título del libro</h3>
       <label>Escribe el título y toca Guardar
@@ -444,9 +466,19 @@
   <p id="pt-tiempo"></p>
 </aside>
     <h3>📟 El diario de la Máquina</h3>
-    <div class="registro-lineas" data-registro></div>
+    <div class="fila"><button class="btn" id="btn-diario-ver">📟 Ver el diario entero</button></div>
+    <div class="registro-lineas oculto" id="diario-registro" data-registro></div>
   </section>
 </main>
+
+<div id="barra-mando">
+  <div id="mando-estado">En espera</div>
+  <div class="mando-botones">
+    <button class="btn" id="btn-mando-pausar">⏸ Pausar todo</button>
+    <button class="btn btn-principal" id="btn-mando-seguir">▶ Seguir con todo</button>
+    <button class="btn" id="btn-mando-biblioteca">📚 Biblioteca</button>
+  </div>
+</div>
 
 <div class="modal-fondo" id="modal-fondo">
   <div class="modal">
@@ -868,6 +900,7 @@ function registroAnadir(texto){
     z.textContent = registroLineas.slice(-120).join("\n");
     z.scrollTop = z.scrollHeight;
   });
+  pintarMando();
   try {
     var clave = "maquina-limpia-registro-" + hoy();
     var prev = localStorage.getItem(clave) || "";
@@ -2575,6 +2608,30 @@ function pintarSiVisible(){
 }
 
 
+
+/* ================================================================
+   LA BARRA DE MANDO FIJA: el freno y el arranque, siempre abajo
+   ================================================================ */
+function pintarMando(){
+  var el = $("mando-estado");
+  if (!el || !estado) return;
+  var txt;
+  if (estado.pausaTotal) txt = "⏸ Pausado por ti. Nada se mueve.";
+  else if (bloqueoGuardian) txt = "⚠ La tarea se paró sin avanzar. Toca «Seguir con todo» para intentarlo otra vez.";
+  else if (haciendoAhora.A) txt = "Ahora: " + haciendoAhora.A;
+  else if (haciendoAhora.B) txt = "Ahora: " + haciendoAhora.B;
+  else if (corriendoCarril.A || corriendoCarril.B) txt = "Trabajando…";
+  else txt = "En espera. Todo tranquilo.";
+  if (el.textContent !== txt) el.textContent = txt;
+}
+function seguirConTodo(){
+  if (estado.pausaTotal || bloqueoGuardian){ reanudarTodo(); return; }
+  reconstruirColas();
+  registroAnadir("▶ Siguiendo con todo: los carriles retoman su orden.");
+  lanzarCarriles();
+  pintarMando();
+}
+
 /* ================================================================
    LA PÁGINA DEL LIBRO: todo en el mismo sitio
    ================================================================ */
@@ -2592,6 +2649,42 @@ function pintarLibro(){
   $("libro-pag-titulo").textContent = "«" + (l.titulo || "Sin título") + "»";
   $("libro-pag-titulo-input").value = l.titulo || "";
   $("libro-pag-datos").textContent = detalleLibro(l) + " · " + textoSiguientePaso(l);
+  var capsR = l.capitulos || [];
+  var escritosR = capsR.filter(function(cp){ return palabras(cp.texto) > 0; }).length;
+  var revisadosR = capsR.filter(function(cp){ return typeof cp.nota === "number"; }).length;
+  var palabrasR = capsR.reduce(function(s, cp){ return s + palabras(cp.texto); }, 0);
+  $("libro-pag-resumen").textContent = "Capítulos: " + escritosR + " de " + capsR.length + " escritos · " + fmtNum(palabrasR) + " palabras · " + revisadosR + " revisados. " + textoSiguientePaso(l);
+  var zm = $("libro-pag-mapa");
+  zm.innerHTML = "";
+  var fR = FORMATOS[l.formato] || FORMATOS.novela;
+  capsR.forEach(function(cp, i){
+    var b = document.createElement("button");
+    var clase = "mapa-cap ";
+    var etiqueta = String(i + 1);
+    if (typeof cp.nota === "number"){ clase += "mc-revisado"; etiqueta += " · " + fmtNota(cp.nota); }
+    else if (cp.parcial || (palabras(cp.texto) > 0 && palabras(cp.texto) < fR.minimo)) clase += "mc-mitad";
+    else if (palabras(cp.texto) > 0) clase += "mc-escrito";
+    else clase += "mc-vacio";
+    b.className = clase;
+    b.textContent = etiqueta;
+    b.title = cp.titulo || "";
+    b.addEventListener("click", function(){ origenCapitulo = "libro"; abrirCapitulo(i); });
+    zm.appendChild(b);
+  });
+  var zf = $("libro-pag-ficha");
+  zf.innerHTML = "";
+  var faltaF = faseQueFalta(l);
+  CADENA_FASES.forEach(function(clave){
+    var hecho = !!String(l[clave] || "").trim();
+    var fila = document.createElement("div");
+    fila.className = "cap-fila";
+    fila.innerHTML = '<span class="crece"><b>' + (hecho ? "✔ " : (clave === faltaF ? "→ " : "· ")) + esc(PASOS[clave].titulo) + "</b><br>" +
+      (hecho ? "Hecha" + (clave === "prueba" && typeof l.pruebaNota === "number" ? " · nota del portero: " + fmtNota(l.pruebaNota) + "/5" : "")
+             : (clave === faltaF ? "Falta: es lo siguiente que toca" : "Falta")) + "</span>" +
+      '<button class="btn">Abrir</button>';
+    fila.querySelector("button").addEventListener("click", function(){ abrirPaso(clave); });
+    zf.appendChild(fila);
+  });
   var zp = $("libro-pag-portada");
   if (l.portada){
     zp.innerHTML = '<img alt="Carátula del libro" src="' + l.portada + '" style="max-width:230px;width:100%;border:2px solid #111;border-radius:6px">';
@@ -3933,6 +4026,15 @@ function init(){
   cable("btn-libro-volver", "click", function(){ irPestana("biblioteca"); });
   cable("btn-pausar-registro", "click", pausarTodo);
   cable("btn-reanudar-registro", "click", reanudarTodo);
+  cable("btn-mando-pausar", "click", pausarTodo);
+  cable("btn-mando-seguir", "click", seguirConTodo);
+  cable("btn-mando-biblioteca", "click", function(){ irPestana("biblioteca"); });
+  cable("btn-diario-ver", "click", function(){
+    var d = $("diario-registro");
+    var abierto = !d.classList.contains("oculto");
+    d.classList.toggle("oculto", abierto);
+    $("btn-diario-ver").textContent = abierto ? "📟 Ver el diario entero" : "📟 Esconder el diario";
+  });
   cable("btn-libro-titulo-guardar", "click", function(){
     var l = libroActual(); if (!l) return;
     l.titulo = $("libro-pag-titulo-input").value.trim();
@@ -4066,9 +4168,12 @@ function init(){
   var destino = estado.pestana && ORDEN_PESTANAS.indexOf(estado.pestana) >= 0 ? estado.pestana : "biblioteca";
   if (PASOS[destino] && !libroActual()) destino = "biblioteca";
   irPestana(destino);
+  if (destino === "biblioteca" && libroActual()) abrirLibro(libroActual().id);
   recuperarAlAbrir();
   cargarCopiasHorarias().then(function(){ hacerCopiaHoraria(false); });
   setInterval(function(){ hacerCopiaHoraria(false); }, 5 * 60 * 1000);
+  setInterval(pintarMando, 4000);
+  pintarMando();
   setTimeout(comprobarActualizacion, 60000);
   setInterval(comprobarActualizacion, 30 * 60 * 1000);
   try {
