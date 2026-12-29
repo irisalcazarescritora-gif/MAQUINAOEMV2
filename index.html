@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v51-2026-12-29">
+<meta name="maquina-version" content="limpia-v53-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v51</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v53</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -454,6 +454,18 @@
         <button class="btn btn-principal" id="btn-libro-copiar-prompt">📋 Copiar el prompt</button>
         <button class="btn" id="btn-libro-guardar-prompt">💾 Guardar el prompt</button>
         <button class="btn" id="btn-libro-rehacer-prompt">↩ Rehacerlo con los datos del libro</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>🗣 Dale una orden al libro entero</h3>
+      <p>Para un libro ya terminado y revisado: escribe con tus palabras el cambio que quieres —«tira más para el humor», «más tensión», «más oscuro», «más ternura»— y la Máquina reescribirá todos los capítulos con esa orden. La historia no se toca: mismos hechos, mismos personajes, mismas escenas; lo que cambia es el aire. Después, cada capítulo se vuelve a medir y a corregir como siempre.</p>
+      <label>Tu orden para este libro
+        <textarea id="libro-orden" rows="3" placeholder="Ej.: tira más para el humor, que se note en cada página"></textarea>
+      </label>
+      <p id="libro-orden-estado"></p>
+      <div class="fila">
+        <button class="btn btn-principal" id="btn-libro-orden">▶ Aplicar la orden a todo el libro</button>
+        <button class="btn" id="btn-libro-orden-quitar">✖ Quitar la orden pendiente</button>
       </div>
     </div>
     <div class="panel">
@@ -2551,6 +2563,40 @@ var PROMPTS_TALLER = [
   { clave: "__medidas", nombre: "📏 Las medidas de la voz (la voz narrativa de la casa)", variable: true }
 ];
 
+async function pasadaTransformarCapitulo(l, indice, motor){
+  var cap = l.capitulos[indice];
+  if (!cap || !palabras(cap.texto) || !l.transformarOrden) return;
+  var resp = "";
+  try {
+    resp = await chatLM([
+      { role: "system", content: SISTEMA_ESCRITORA },
+      { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\nLA ORDEN DE DAVID PARA ESTE LIBRO:\n«" + l.transformarOrden + "»\n\nTAREA: reescribe el capítulo " + (indice + 1) + " entero aplicando esa orden a fondo: que se NOTE en cada página, no un retoque tímido. Mantén intactos los hechos, los personajes, los nombres y lo que pasa en cada escena: lo que cambia es el tono, la entonación y la manera de contarlo, no la historia. Conserva un tamaño parecido al del capítulo (no lo acortes). Devuelve SOLO el capítulo reescrito, entre estas dos líneas exactas:\n=== CAPÍTULO REESCRIBIDO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
+    ], 8192, { motor: motor, pedir: "la transformación del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  } catch (eT) {
+    registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la transformación ha fallado (" + (eT && eT.message ? eT.message : "error") + "); lo dejo como estaba y lo reintento en la siguiente pasada.");
+    cap.intentosTransformar = (cap.intentosTransformar || 0) + 1;
+    if (cap.intentosTransformar >= 2) cap.porTransformar = false;
+    guardarEstado();
+    return;
+  }
+  var m = /=== CAPÍTULO REESCRIBIDO ===([\s\S]*?)=== FIN ===/.exec(resp || "");
+  var nuevoTexto = m ? m[1].trim() : "";
+  if (palabras(nuevoTexto) > 200){
+    cap.texto = nuevoTexto;
+    cap.nota = null; cap.olor = null; cap.notaC = null; cap.fallosC = null; cap.senales = "";
+    cap.porTransformar = false;
+    registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: transformado con tu orden («" + l.transformarOrden + "»). Se volverá a medir y corregir.");
+  } else {
+    cap.intentosTransformar = (cap.intentosTransformar || 0) + 1;
+    if (cap.intentosTransformar >= 2){
+      cap.porTransformar = false;
+      registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: el motor no devuelve la transformación legible; dejo el capítulo como estaba y sigo con los demás.");
+    } else {
+      registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la transformación no ha salido legible; lo reintento en la siguiente pasada.");
+    }
+  }
+  guardarEstado();
+}
 async function pasadaRevision(l, indice, motor){
   var cap = l.capitulos[indice];
   if (!palabras(cap.texto)) return;
@@ -2736,7 +2782,7 @@ var bloqueoGuardian = false;
 var reclamados = {};
 function colaDeTarea(tarea){ return tarea === "escribir" ? estado.colaEscribir : estado.colaRevisar; }
 function librosParaEscribir(){ return estado.libros.filter(function(l){ return !crearHecho(l); }); }
-function librosParaRevisar(){ return estado.libros.filter(function(l){ return crearHecho(l) && !revisarHecho(l); }); }
+function librosParaRevisar(){ return estado.libros.filter(function(l){ return crearHecho(l) && (!revisarHecho(l) || !!l.transformarPendiente); }); }
 function reconstruirColas(){
   if (estado.prioridad) return;
   estado.colaEscribir.librosIds = librosParaEscribir().map(function(l){ return l.id; });
@@ -2767,6 +2813,12 @@ function tareaDeCarril(carril){
   var modo = estado.motores.modo || "reparto";
   if (modo === "escribir") return "escribir";
   if (modo === "revisar") return "revisar";
+  /* Cuando ya no queda nada por escribir y aún hay revisión pendiente, el carril A
+     (LM Studio, el que escribe mejor) se suma a REVISAR: la revisión con sus
+     reescrituras es la parte pesada y entre los dos motores se acaba mucho antes.
+     Si entra un libro nuevo por escribir, A vuelve a escribir al terminar el libro
+     que esté revisando: la tarea se vuelve a mirar en cada libro de la cola. */
+  if (carril === "A" && !librosParaEscribir().length && librosParaRevisar().length) return "revisar";
   return carril === "A" ? "escribir" : "revisar";
 }
 function lanzarCarriles(){
@@ -2797,7 +2849,7 @@ async function ejecutarCarril(carril, tareaForzada){
       var l = estado.libros.find(function(x){ return x.id === cola.librosIds[bi]; });
       if (!l){ reconstruirColas(); continue; }
       var hecho = tarea === "escribir" ? crearHecho(l) : revisarHecho(l);
-      if (hecho) continue;
+      if (hecho && !(tarea === "revisar" && l.transformarPendiente)) continue;
       if (reclamados[l.id + ":" + tarea]) continue;
       reclamados[l.id + ":" + tarea] = carril;
       try {
@@ -2833,6 +2885,21 @@ async function ejecutarCarril(carril, tareaForzada){
           }
           if (tareaCont && tareaCont.tarea === "escribir" && crearHecho(l)) tareaCont.librosHechos[l.id] = true;
         } else {
+          if (l.transformarPendiente){
+            for (var ti = 0; ti < l.capitulos.length; ti++){
+              if (pararCarril[carril]) break;
+              if (l.capitulos[ti].porTransformar && palabras(l.capitulos[ti].texto) > 0){
+                haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: aplicando tu orden al capítulo " + (ti + 1) + " de " + l.capitulos.length;
+                await pasadaTransformarCapitulo(l, ti, motor);
+                pintarSiVisible();
+              }
+            }
+            if (!pararCarril[carril] && !l.capitulos.some(function(c){ return c.porTransformar; })){
+              l.transformarPendiente = false;
+              registroAnadir("«" + (l.titulo || "Sin título") + "»: tu orden ya está aplicada a todo el libro; ahora se mide y se corrige como siempre.");
+              guardarEstado();
+            }
+          }
           for (var ri = 0; ri < l.capitulos.length; ri++){
             if (pararCarril[carril]) break;
             if (palabras(l.capitulos[ri].texto) > 0 && typeof l.capitulos[ri].nota !== "number"){
@@ -3469,6 +3536,9 @@ function pintarLibro(){
   }
   $("libro-pag-sinopsis").value = l.sinopsis || "";
   $("libro-pag-prompt").value = l.promptCaratula || generarPromptCaratula(l);
+  var ordTa = $("libro-orden"); if (ordTa) ordTa.value = l.transformarOrden || "";
+  var ordEst = $("libro-orden-estado");
+  if (ordEst) ordEst.textContent = l.transformarPendiente ? ("⏳ Tu orden está en marcha o en cola: «" + (l.transformarOrden || "") + "». Se aplica capítulo a capítulo en cuanto un motor se ponga con este libro; lo ves en el Registro.") : "";
   var zc = $("libro-pag-caps");
   zc.innerHTML = "";
   if (!(l.capitulos || []).length){
@@ -4879,6 +4949,29 @@ function init(){
     }
     if (hecho) aviso($("mensaje-libro"), "ok", "<p><b>Prompt copiado.</b> Pégalo en tu IA de imágenes.</p>");
     else aviso($("mensaje-libro"), "mal", "<p>No se ha podido copiar solo: el texto queda seleccionado, pulsa <b>Ctrl+C</b> y luego pégalo donde quieras.</p>");
+  });
+  cable("btn-libro-orden", "click", function(){
+    var l = libroActual(); if (!l) return;
+    var orden = ($("libro-orden").value || "").trim();
+    var est = $("libro-orden-estado");
+    if (!orden){ if (est) est.textContent = "Escribe primero la orden, con tus palabras: por ejemplo «tira más para el humor»."; return; }
+    l.transformarOrden = orden;
+    l.transformarPendiente = true;
+    var n = 0;
+    (l.capitulos || []).forEach(function(c){ if (palabras(c.texto) > 0){ c.porTransformar = true; c.intentosTransformar = 0; n++; } });
+    guardarEstado();
+    reconstruirColas();
+    registroAnadir("«" + (l.titulo || "Sin título") + "»: orden de David recibida («" + orden + "»): se reescribirán sus " + n + " capítulos con esa orden.");
+    pintarLibro();
+    lanzarCarriles();
+  });
+  cable("btn-libro-orden-quitar", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.transformarPendiente = false;
+    (l.capitulos || []).forEach(function(c){ c.porTransformar = false; });
+    guardarEstado();
+    reconstruirColas();
+    pintarLibro();
   });
   cable("btn-informe", "click", pintarInforme);
   cable("prompts-buscar", "input", pintarPrompts);
