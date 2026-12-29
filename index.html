@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v56-2026-12-29">
+<meta name="maquina-version" content="limpia-v57-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v56</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v57</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -3561,7 +3561,7 @@ function pintarLibro(){
   }
   $("libro-pag-sinopsis").value = l.sinopsis || "";
   $("libro-pag-prompt").value = l.promptCaratula || generarPromptCaratula(l);
-  var ordTa = $("libro-orden"); if (ordTa) ordTa.value = l.transformarOrden || "";
+  var ordTa = $("libro-orden"); if (ordTa && document.activeElement !== ordTa) ordTa.value = l.transformarOrden || "";
   var ordEst = $("libro-orden-estado");
   if (ordEst) ordEst.textContent = textoEstadoOrden(l);
   var zc = $("libro-pag-caps");
@@ -4987,7 +4987,8 @@ function init(){
   });
   cable("btn-libro-orden", "click", function(){
     var l = libroActual(); if (!l) return;
-    var orden = ($("libro-orden").value || "").trim();
+    var orden = ($("libro-orden").value || "").trim() || (l.transformarOrden || "");
+    if (orden && $("libro-orden")) $("libro-orden").value = orden;
     var est = $("libro-orden-estado");
     if (!orden){ if (est) est.textContent = "Escribe primero la orden, con tus palabras: por ejemplo «tira más para el humor»."; return; }
     l.transformarOrden = orden;
@@ -5003,7 +5004,8 @@ function init(){
   });
   cable("btn-libro-orden-solo", "click", function(){
     var l = libroActual(); if (!l) return;
-    var orden = ($("libro-orden").value || "").trim();
+    var orden = ($("libro-orden").value || "").trim() || (l.transformarOrden || "");
+    if (orden && $("libro-orden")) $("libro-orden").value = orden;
     var est = $("libro-orden-estado");
     if (!orden){ if (est) est.textContent = "Escribe primero la orden, con tus palabras: por ejemplo «tira más para el humor»."; return; }
     l.transformarOrden = orden;
