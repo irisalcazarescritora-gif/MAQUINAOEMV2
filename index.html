@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v54-2026-12-29">
+<meta name="maquina-version" content="limpia-v55-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v54</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v55</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -467,6 +467,10 @@
         <button class="btn btn-principal" id="btn-libro-orden">▶ Aplicar la orden a todo el libro</button>
         <button class="btn" id="btn-libro-orden-quitar">✖ Quitar la orden pendiente</button>
       </div>
+      <div class="fila">
+        <button class="btn" id="btn-libro-orden-solo">⏩ Solo este libro: pausa todo lo demás y ponte con este</button>
+      </div>
+      <p>El botón de arriba del todo aplica la orden y el libro espera su turno en la cola. El de «Solo este libro» es el que manda: lo para todo, y la Máquina se pone solo con este hasta terminarlo.</p>
     </div>
     <div class="panel">
       <h3>📖 Sinopsis (el resumen de contraportada)</h3>
@@ -3645,7 +3649,7 @@ function reanudarTodo(){
 }
 function hacerPrimero(l, tarea){
   if (!l) return;
-  var hecho = tarea === "escribir" ? crearHecho(l) : revisarHecho(l);
+  var hecho = tarea === "escribir" ? crearHecho(l) : (revisarHecho(l) && !l.transformarPendiente);
   if (hecho){
     mostrarModal("Ese libro ya está " + (tarea === "escribir" ? "escrito" : "revisado") + " entero",
       "<p>«" + esc(l.titulo || "Sin título") + "» no necesita esa prioridad.</p>",
@@ -3679,7 +3683,7 @@ function finalizarPrioridadSiHecha(){
   if (!pr) return;
   var l = estado.libros.find(function(x){ return x.id === pr.libroId; });
   if (!l){ estado.prioridad = null; guardarEstado(); pintarCartelPrioridad(); return; }
-  var hecho = pr.tarea === "escribir" ? crearHecho(l) : revisarHecho(l);
+  var hecho = pr.tarea === "escribir" ? crearHecho(l) : (revisarHecho(l) && !l.transformarPendiente);
   if (!hecho) return;
   estado.prioridad = null;
   estado.prioridadTerminada = { titulo: l.titulo || "Sin título", tarea: pr.tarea, colaGuardada: pr.colaGuardada };
@@ -4971,6 +4975,18 @@ function init(){
     if (estado.pausaTotal) registroAnadir("⚠ La orden queda en cola, pero está TODO PAUSADO: toca «▶ Seguir con todo» en la barra de abajo para que arranque.");
     pintarLibro();
     lanzarCarriles();
+  });
+  cable("btn-libro-orden-solo", "click", function(){
+    var l = libroActual(); if (!l) return;
+    var orden = ($("libro-orden").value || "").trim();
+    var est = $("libro-orden-estado");
+    if (!orden){ if (est) est.textContent = "Escribe primero la orden, con tus palabras: por ejemplo «tira más para el humor»."; return; }
+    l.transformarOrden = orden;
+    l.transformarPendiente = true;
+    (l.capitulos || []).forEach(function(c){ if (palabras(c.texto) > 0){ c.porTransformar = true; c.intentosTransformar = 0; } });
+    guardarEstado();
+    registroAnadir("«" + (l.titulo || "Sin título") + "»: orden de David recibida («" + orden + "») y prioridad para este libro solo.");
+    hacerPrimero(l, "revisar");
   });
   cable("btn-libro-orden-quitar", "click", function(){
     var l = libroActual(); if (!l) return;
