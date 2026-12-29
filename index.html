@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v35-2026-12-29">
+<meta name="maquina-version" content="limpia-v36-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -104,6 +104,10 @@
   .vitrina-tapa{ cursor:pointer; text-align:center; }
   .vitrina-tapa:hover .cubierta, .vitrina-tapa:focus .cubierta{ outline:2px solid #6d4fc2; }
   .tarjeta-titulo{ font-weight:600; font-size:.92rem; margin:6px 0 0; overflow-wrap:anywhere; }
+  .chat-msg{ border:1px solid #e0e0d9; border-radius:12px; padding:10px 14px; margin:8px 0; background:#ffffff; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .chat-msg.david{ background:#ece5f8; border-color:#d6c8f2; }
+  .chat-msg .quien{ font-weight:700; font-size:.85rem; margin-bottom:4px; }
+  .chat-edicion{ border:1px solid #d6c8f2; background:#f7f3ff; border-radius:10px; padding:10px 12px; margin-top:8px; white-space:normal; }
 </style>
 </head>
 <body>
@@ -112,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v35</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v36</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -123,6 +127,7 @@
   <button data-pestana="capitulos">✒ Capítulos<span class="mini">a escribir</span></button>
   <button data-pestana="revision">🔍 Revisión<span class="mini">Lector 0</span></button>
   <button data-pestana="biblioteca">📚 Biblioteca<span class="mini">todos tus libros</span></button>
+  <button data-pestana="chat">💬 Chat<span class="mini">habla con tu libro</span></button>
   <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
@@ -458,6 +463,27 @@
       <div id="mensaje-libro"></div>
     </div>
   </section>
+  <section class="pantalla" id="scr-chat">
+    <h2>💬 Chat del libro</h2>
+    <p id="chat-libro-nombre" class="resumen-grande"></p>
+    <div id="chat-sin-libro" class="panel oculto">
+      <p>Ahora no hay ningún libro abierto. Abre uno en la Biblioteca y el chat hablará de ese libro: lo conoce entero, su ficha, sus personajes y sus capítulos.</p>
+      <div class="fila"><button class="btn btn-principal" id="btn-chat-ir-biblioteca">📚 Ir a la Biblioteca</button></div>
+    </div>
+    <div id="chat-zona">
+      <label class="check"><input type="checkbox" id="chat-permiso"> Permitir que el chat edite el libro — cada cambio te lo enseña antes, y solo entra si tocas «Aplicar»</label>
+      <div id="chat-lineas"></div>
+      <label>Tu mensaje
+        <textarea id="chat-entrada" class="corta" placeholder="Pregunta por tu libro, pide una idea, un cambio, una escena…"></textarea>
+      </label>
+      <div class="fila">
+        <button class="btn btn-principal" id="btn-chat-enviar">➤ Enviar</button>
+        <button class="btn" id="btn-chat-borrar">🧹 Borrar la conversación</button>
+      </div>
+      <div id="mensaje-chat"></div>
+    </div>
+  </section>
+
   <section class="pantalla" id="scr-registro">
     <h2>📟 Registro: la Máquina, en vivo, y su diario</h2>
     <div class="panel">
@@ -1063,7 +1089,7 @@ var PASOS = {
   estilo:        { titulo: "🎨 Estilo", pestana: "estilo", ayuda: "Voz, punto de vista, tiempo verbal y tono del libro." },
   prueba:        { titulo: "📝 Páginas de prueba de tono", pestana: "prueba", ayuda: "Dos o tres páginas del arranque, medidas por el Lector 0 (portero): solo quedan como referencia de tono si llegan a 4/5." }
 };
-var ORDEN_PESTANAS = ["crear", "idea", "premisa", "personajes", "biblia", "investigacion", "escaleta", "dialogo", "estilo", "prueba", "capitulos", "revision", "biblioteca"];
+var ORDEN_PESTANAS = ["crear", "idea", "premisa", "personajes", "biblia", "investigacion", "escaleta", "dialogo", "estilo", "prueba", "capitulos", "revision", "biblioteca", "chat"];
 function faseQueFalta(l){
   if (!l) return "premisa";
   for (var i = 0; i < CADENA_FASES.length; i++){
@@ -1116,6 +1142,7 @@ function irPestana(clave){
   if (clave === "capitulos") pintarCapitulos();
   if (clave === "revision") pintarRevision();
   if (clave === "biblioteca") pintarBiblioteca();
+  if (clave === "chat") pintarChat();
   guardarEstado();
   window.scrollTo(0, 0);
 }
@@ -2654,6 +2681,147 @@ function seguirConTodo(){
   pintarMando();
 }
 
+
+/* ================================================================
+   EL CHAT DEL LIBRO: conoce la ficha entera y, con permiso,
+   propone ediciones que David aplica o descarta
+   ================================================================ */
+function sistemaChat(l){
+  var s = SISTEMA_ESCRITORA + "\n\nEstás en el CHAT DEL LIBRO con el autor. Conoces el libro entero por la ficha que va en el siguiente mensaje. Responde en español, claro y al grano, como una compañera de taller: opina, sugiere, resuelve dudas y escribe trozos cuando te los pidan. No des sermones ni listas eternas.";
+  if (estado.chatPermiso){
+    s += "\n\nEl autor te ha dado permiso para proponer ediciones. Si te pide un cambio concreto en el libro, además de tu respuesta puedes proponer UNA edición con este formato exacto, al final de tu mensaje:\n=== EDITAR ===\nDESTINO: capítulo N (o: sinopsis, idea, premisa, personajes, biblia, cronología, investigación, escaleta, diálogo, estilo)\nTEXTO:\n(el texto COMPLETO y nuevo de ese destino, entero, no un resumen)\n=== FIN EDITAR ===\nEl autor verá la propuesta y decidirá si la aplica: no des el cambio por hecho.";
+  } else {
+    s += "\n\nNo tienes permiso para editar el libro: solo conversación y propuestas en palabras. Nunca uses el formato de edición.";
+  }
+  return s;
+}
+function contextoLibroChat(l){
+  var partes = [fichaLibro(l)];
+  if (l.sinopsis) partes.push("SINOPSIS:\n" + l.sinopsis);
+  partes.push("CAPÍTULOS: " + (l.capitulos || []).map(function(cp, i){ return (i + 1) + ". " + (cp.titulo || "Sin título") + " (" + palabras(cp.texto) + " palabras" + (typeof cp.nota === "number" ? ", nota " + fmtNota(cp.nota) : "") + ")"; }).join(" · "));
+  var ca = (l.capitulos || [])[capituloAbierto];
+  if (ca && palabras(ca.texto) > 0){
+    var trozos = String(ca.texto).split(/\s+/).slice(0, 2500).join(" ");
+    partes.push("EL CAPÍTULO QUE EL AUTOR TIENE ABIERTO (capítulo " + (capituloAbierto + 1) + ", primeras palabras):\n" + trozos);
+  }
+  return partes.join("\n\n");
+}
+function extraerEdicion(texto){
+  var m = /=== EDITAR ===\s*DESTINO:\s*(.+)\s*TEXTO:\s*([\s\S]*?)=== FIN EDITAR ===/.exec(String(texto || ""));
+  if (!m) return null;
+  return { destino: m[1].trim(), texto: m[2].trim(), limpio: String(texto).replace(m[0], "").trim() };
+}
+function destinoEdicion(l, d){
+  d = String(d || "").toLowerCase().trim();
+  var mc = /cap[ií]tulo\s*(\d+)/.exec(d);
+  if (mc){
+    var i = parseInt(mc[1], 10) - 1;
+    if (l.capitulos && l.capitulos[i]) return { tipo: "capitulo", i: i, etiqueta: "el capítulo " + (i + 1) };
+    return null;
+  }
+  var mapa = [["sinopsis", "sinopsis", "la sinopsis"], ["idea", "idea", "la idea"], ["premisa", "premisa", "la premisa"], ["personajes", "personajes", "los personajes"], ["biblia", "biblia", "la biblia"], ["cronolog", "cronologia", "la cronología"], ["investig", "investigacion", "la investigación"], ["escaleta", "escaleta", "la escaleta"], ["diálogo", "dialogo", "el diálogo"], ["dialogo", "dialogo", "el diálogo"], ["estilo", "estilo", "el estilo"]];
+  for (var k = 0; k < mapa.length; k++){
+    if (d.indexOf(mapa[k][0]) === 0) return { tipo: "campo", campo: mapa[k][1], etiqueta: mapa[k][2] };
+  }
+  return null;
+}
+function pintarChat(){
+  var l = libroActual();
+  var nombre = $("chat-libro-nombre");
+  if (nombre) nombre.textContent = l ? ("Libro abierto: «" + (l.titulo || "Sin título") + "» — el chat habla de este libro.") : "";
+  var sin = $("chat-sin-libro"), zona = $("chat-zona");
+  if (sin) sin.classList.toggle("oculto", !!l);
+  if (zona) zona.classList.toggle("oculto", !l);
+  var chk = $("chat-permiso");
+  if (chk) chk.checked = !!estado.chatPermiso;
+  var z = $("chat-lineas");
+  if (!z || !l) return;
+  z.innerHTML = "";
+  (l.chat || []).forEach(function(m, idx){
+    var div = document.createElement("div");
+    div.className = "chat-msg" + (m.rol === "david" ? " david" : "");
+    var html = '<div class="quien">' + (m.rol === "david" ? "Tú" : "Iris") + "</div>" + esc(m.texto);
+    if (m.edicion){
+      var dest = destinoEdicion(l, m.edicion.destino);
+      html += '<div class="chat-edicion"><b>✏️ Propone cambiar ' + esc(dest ? dest.etiqueta : m.edicion.destino) + '</b> (' + fmtNum(palabras(m.edicion.texto)) + ' palabras).<br>';
+      if (!dest) html += "No sé dónde va este cambio, así que no se puede aplicar.";
+      else if (!estado.chatPermiso) html += "El permiso de edición está apagado: enciéndelo arriba para poder aplicar.";
+      else html += '<div class="fila"><button class="btn btn-principal" data-chat-aplicar="' + idx + '">✔ Aplicar el cambio</button><button class="btn" data-chat-descartar="' + idx + '">✖ Descartar</button></div>';
+      html += "</div>";
+    }
+    if (m.aplicada) html += '<div class="chat-edicion">✔ <b>Cambio aplicado</b> en ' + esc(m.aplicada) + ".</div>";
+    div.innerHTML = html;
+    z.appendChild(div);
+  });
+  z.querySelectorAll("[data-chat-aplicar]").forEach(function(b){
+    b.addEventListener("click", function(){ aplicarEdicionChat(parseInt(b.getAttribute("data-chat-aplicar"), 10)); });
+  });
+  z.querySelectorAll("[data-chat-descartar]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var l2 = libroActual(); if (!l2 || !l2.chat) return;
+      var mm = l2.chat[parseInt(b.getAttribute("data-chat-descartar"), 10)];
+      if (mm){ mm.edicion = null; guardarEstado(); pintarChat(); }
+    });
+  });
+}
+async function enviarChat(){
+  var l = libroActual();
+  if (!l) return;
+  var entrada = $("chat-entrada");
+  var texto = (entrada.value || "").trim();
+  if (!texto) return;
+  entrada.value = "";
+  l.chat = l.chat || [];
+  l.chat.push({ rol: "david", texto: texto });
+  if (l.chat.length > 40) l.chat = l.chat.slice(-40);
+  guardarEstado();
+  pintarChat();
+  var btn = $("btn-chat-enviar");
+  if (btn){ btn.disabled = true; btn.textContent = "⏳ Pensando…"; }
+  try {
+    var mensajes = [{ role: "system", content: sistemaChat(l) }, { role: "user", content: contextoLibroChat(l) }];
+    l.chat.slice(-10).forEach(function(m){ mensajes.push({ role: m.rol === "david" ? "user" : "assistant", content: m.texto }); });
+    var r = await chatLM(mensajes, 6000, { motor: "bionic", pedir: "el chat de «" + (l.titulo || "Sin título") + "»" });
+    var ed = extraerEdicion(r);
+    var msg = { rol: "iris", texto: ed ? (ed.limpio || "Te propongo este cambio:") : String(r || "").trim() };
+    if (ed) msg.edicion = ed;
+    l.chat.push(msg);
+  } catch (e) {
+    l.chat.push({ rol: "iris", texto: "⚠ No he podido responder: " + (e && e.message ? e.message : "el motor no contesta") + ". Comprueba que LM Studio esté abierto." });
+  }
+  if (btn){ btn.disabled = false; btn.textContent = "➤ Enviar"; }
+  guardarEstado();
+  pintarChat();
+}
+function aplicarEdicionChat(idx){
+  var l = libroActual();
+  if (!l || !l.chat || !l.chat[idx] || !l.chat[idx].edicion) return;
+  if (!estado.chatPermiso){
+    mostrarModal("El permiso está apagado", "<p>Enciende arriba «Permitir que el chat edite el libro» y vuelve a tocar Aplicar.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  var m = l.chat[idx];
+  var dest = destinoEdicion(l, m.edicion.destino);
+  if (!dest){
+    mostrarModal("No sé dónde va", "<p>El destino «" + esc(m.edicion.destino) + "» no lo reconozco; no he tocado nada.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  if (dest.tipo === "capitulo"){
+    var cp = l.capitulos[dest.i];
+    cp.texto = m.edicion.texto;
+    cp.parcial = false;
+    cp.nota = null; cp.olor = null; cp.notaC = null; cp.fallosC = null; cp.senales = "";
+  } else {
+    l[dest.campo] = m.edicion.texto;
+  }
+  m.aplicada = dest.etiqueta;
+  m.edicion = null;
+  guardarEstado();
+  registroAnadir("💬 Chat: cambio aplicado en " + dest.etiqueta + " de «" + (l.titulo || "Sin título") + "».");
+  pintarChat();
+  pintarSiVisible();
+}
+
 /* ================================================================
    LA PÁGINA DEL LIBRO: todo en el mismo sitio
    ================================================================ */
@@ -4055,6 +4223,15 @@ function init(){
   cable("btn-libro-prio-escribir", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "escribir"); });
   cable("btn-libro-prio-revisar", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "revisar"); });
   cable("btn-libro-borrar", "click", function(){ var l = libroActual(); if (l) confirmarBorrarLibro(l); });
+  cable("btn-chat-enviar", "click", enviarChat);
+  cable("btn-chat-ir-biblioteca", "click", function(){ irPestana("biblioteca"); });
+  cable("btn-chat-borrar", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.chat = [];
+    guardarEstado();
+    pintarChat();
+  });
+  cable("chat-permiso", "change", function(){ estado.chatPermiso = this.checked; guardarEstado(); pintarChat(); });
   cable("btn-pausar-ollama", "click", alternarPausaOllama);
   cable("btn-pausar-ollama-registro", "click", alternarPausaOllama);
   cable("btn-mando-pausar", "click", pausarTodo);
