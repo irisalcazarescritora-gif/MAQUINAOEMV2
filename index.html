@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v28-2026-12-29">
+<meta name="maquina-version" content="limpia-v29-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -103,7 +103,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v28</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v29</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -351,6 +351,7 @@
       <label>Los dos motores a la vez
         <select id="m-modo">
           <option value="reparto">Reparto: uno escribe y el otro revisa</option>
+          <option value="unidos">🤝 Unidos: el mismo libro, en cadena (uno escribe y el otro lo revisa detrás)</option>
           <option value="escribir">Los dos a escribir</option>
           <option value="revisar">Los dos a revisar</option>
         </select>
@@ -2434,6 +2435,14 @@ function reconstruirColas(){
   if (estado.prioridad) return;
   estado.colaEscribir.librosIds = librosParaEscribir().map(function(l){ return l.id; });
   estado.colaRevisar.librosIds = librosParaRevisar().map(function(l){ return l.id; });
+  if ((estado.motores.modo || "reparto") === "unidos"){
+    estado.libros.forEach(function(l){
+      if (crearHecho(l) || revisarHecho(l)) return;
+      if (estado.colaRevisar.librosIds.indexOf(l.id) >= 0) return;
+      var tieneParaRevisar = (l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0 && typeof cp.nota !== "number"; });
+      if (tieneParaRevisar) estado.colaRevisar.librosIds.push(l.id);
+    });
+  }
   guardarEstado();
 }
 function tareaDeCarril(carril){
@@ -2441,7 +2450,11 @@ function tareaDeCarril(carril){
     if (estado.prioridad.tarea === "escribir") return carril === "A" ? "escribir" : null;
     return carril === "B" ? "revisar" : null;
   }
-  if (tareaGlobal) return tareaGlobal;
+  if (tareaGlobal){
+    if (tareaGlobal === "revisar") return "revisar";
+    if ((estado.motores.modo || "reparto") !== "unidos") return tareaGlobal;
+    /* En Unidos, la tarea grande de escribir mantiene la cadena: A escribe y B revisa detrás. */
+  }
   var modo = estado.motores.modo || "reparto";
   if (modo === "escribir") return "escribir";
   if (modo === "revisar") return "revisar";
@@ -2455,9 +2468,9 @@ function lanzarCarriles(){
   ejecutarCarril("A");
   ejecutarCarril("B");
 }
-async function ejecutarCarril(carril){
+async function ejecutarCarril(carril, tareaForzada){
   if (corriendoCarril[carril]) return;
-  var tarea = tareaDeCarril(carril);
+  var tarea = tareaForzada || tareaDeCarril(carril);
   if (!tarea) return;
   var cola = colaDeTarea(tarea);
   if (!cola || !cola.librosIds.length || cola.pausada) return;
@@ -2470,13 +2483,13 @@ async function ejecutarCarril(carril){
   try {
     for (var bi = 0; bi < cola.librosIds.length; bi++){
       if (pararCarril[carril]) break;
-      if (tareaDeCarril(carril) !== tarea){ fueCortado = true; break; }
+      if (!tareaForzada && tareaDeCarril(carril) !== tarea){ fueCortado = true; break; }
       var l = estado.libros.find(function(x){ return x.id === cola.librosIds[bi]; });
       if (!l){ reconstruirColas(); continue; }
       var hecho = tarea === "escribir" ? crearHecho(l) : revisarHecho(l);
       if (hecho) continue;
-      if (reclamados[l.id]) continue;
-      reclamados[l.id] = carril;
+      if (reclamados[l.id + ":" + tarea]) continue;
+      reclamados[l.id + ":" + tarea] = carril;
       try {
         if (tarea === "escribir"){
           haciendoAhora[carril] = "Creando el mundo de «" + (l.titulo || "Sin título") + "» (premisa, personajes, biblia, escaleta…)";
@@ -2532,7 +2545,7 @@ async function ejecutarCarril(carril){
         registroAnadir("«" + (l.titulo || "Sin título") + "»: " + (eL && eL.message ? eL.message : "error") + " — el carril sigue con el siguiente libro.");
         if (eL && eL.timeoutAgotado) break;
       } finally {
-        if (reclamados[l.id] === carril) delete reclamados[l.id];
+        if (reclamados[l.id + ":" + tarea] === carril) delete reclamados[l.id + ":" + tarea];
       }
     }
   } finally {
@@ -2553,6 +2566,19 @@ async function ejecutarCarril(carril){
     pintarCartelTrabajo();
     pintarSiVisible();
     if (fueCortado) setTimeout(lanzarCarriles, 400);
+  }
+  if (!tareaForzada && !fueCortado && (estado.motores.modo || "reparto") === "unidos" && !estado.pausaTotal && !pararCarril[carril] && !estado.prioridad){
+    var otra = tarea === "escribir" ? "revisar" : "escribir";
+    var colaOtra = colaDeTarea(otra);
+    var hayAyuda = !!(colaOtra && !colaOtra.pausada && colaOtra.librosIds.some(function(id){
+      var lx = estado.libros.find(function(x){ return x.id === id; });
+      if (!lx || reclamados[id + ":" + otra]) return false;
+      return otra === "escribir" ? !crearHecho(lx) : !revisarHecho(lx);
+    }));
+    if (hayAyuda){
+      registroAnadir("🤝 El carril " + carril + " se ha quedado sin su trabajo y se pone a ayudar: ahora " + (otra === "escribir" ? "ESCRIBE" : "REVISA") + ".");
+      await ejecutarCarril(carril, otra);
+    }
   }
 }
 function quitarPausaParaTareaGrande(){
@@ -3891,7 +3917,7 @@ function pintarBuscador(texto){
    ARRANQUE Y CABLEADO
    ================================================================ */
 function aplicarModoMotores(nuevoModo){
-  var textos = { reparto: "uno a escribir (LM Studio, el potente) y el otro a revisar (Ollama)", escribir: "los dos a escribir", revisar: "los dos a revisar" };
+  var textos = { reparto: "uno a escribir (LM Studio, el potente) y el otro a revisar (Ollama)", unidos: "🤝 unidos: LM Studio escribe un libro y Ollama lo va revisando justo detrás, capítulo a capítulo; y si uno se queda sin trabajo, ayuda al otro", escribir: "los dos a escribir", revisar: "los dos a revisar" };
   estado.motores.modo = nuevoModo;
   guardarEstado();
   tareaGlobal = null;
