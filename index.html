@@ -3,105 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v33-2026-12-29">
+<meta name="maquina-version" content="limpia-v35-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
   *{ box-sizing:border-box; }
-  html{ font-size:20px; }
-  body{ margin:0; font-family:Georgia, 'Times New Roman', serif; background:#ffffff; color:#111111; line-height:1.55; }
-  header{ padding:14px 16px 6px; border-bottom:3px solid #111; }
-  header h1{ font-size:1.5rem; margin:0 0 2px; }
-  #libro-actual-nombre{ font-size:1.25rem; font-weight:700; margin:2px 0; }
-  #estado-motor{ font-size:1rem; margin:2px 0 8px; }
-  nav#pestanas{ position:sticky; top:0; z-index:50; background:#fff; border-bottom:3px solid #111; padding:8px; display:flex; flex-wrap:wrap; gap:8px; }
-  nav#pestanas button{ min-height:58px; padding:10px 16px; font-size:1.05rem; font-weight:700; font-family:inherit; background:#fff; color:#111; border:3px solid #111; border-radius:10px; cursor:pointer; }
-  nav#pestanas button.activa{ background:#111; color:#fff; }
-  nav#pestanas button .mini{ display:block; font-size:.78rem; font-weight:400; }
-  nav#subpestanas button{ min-height:54px; padding:8px 14px; font-size:1rem; font-weight:700; font-family:inherit; background:#fff; color:#111; border:3px solid #111; border-radius:10px; cursor:pointer; }
-  nav#subpestanas button.activa{ background:#111; color:#fff; }
-  nav#subpestanas button .mini{ display:block; font-size:.75rem; font-weight:400; }
+  html{ font-size:16px; }
+  body{ margin:0; font-family:-apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background:#f7f7f4; color:#23231f; line-height:1.5; padding-bottom:96px; }
+  header{ padding:12px 16px 8px; background:#ffffff; border-bottom:1px solid #e5e5df; }
+  header h1{ font-size:1.2rem; font-weight:700; margin:0 0 2px; letter-spacing:-.01em; }
+  #libro-actual-nombre{ font-size:1rem; font-weight:600; margin:2px 0; }
+  #estado-motor{ font-size:.88rem; color:#6f6f68; margin:2px 0 6px; }
+  nav#pestanas{ position:sticky; top:0; z-index:50; background:#ffffff; border-bottom:1px solid #e5e5df; padding:6px 8px; display:flex; flex-wrap:wrap; gap:4px; }
+  nav#pestanas button{ min-height:36px; padding:6px 12px; font-size:.92rem; font-weight:600; font-family:inherit; background:transparent; color:#23231f; border:1px solid transparent; border-radius:8px; cursor:pointer; }
+  nav#pestanas button:hover{ background:#f1f1ec; }
+  nav#pestanas button.activa{ background:#ece5f8; color:#4c1d95; }
+  nav#pestanas button .mini{ display:block; font-size:.72rem; font-weight:400; color:#6f6f68; }
+  nav#pestanas button.activa .mini{ color:#4c1d95; }
+  nav#subpestanas{ display:flex; flex-wrap:wrap; gap:4px; margin:10px 0; }
+  nav#subpestanas button{ min-height:34px; padding:6px 12px; font-size:.9rem; font-weight:600; font-family:inherit; background:#ffffff; color:#23231f; border:1px solid #e0e0d9; border-radius:8px; cursor:pointer; }
+  nav#subpestanas button:hover{ background:#f1f1ec; }
+  nav#subpestanas button.activa{ background:#ece5f8; color:#4c1d95; border-color:#d6c8f2; }
+  nav#subpestanas button .mini{ display:block; font-size:.7rem; font-weight:400; color:#6f6f68; }
   main{ padding:16px 12px; max-width:none; margin:0; }
-  #scr-crear, #scr-paso, #scr-capitulo, #scr-motores, #scr-buscar, #scr-guardar{ max-width:1020px; margin:0 auto; }
+  #scr-crear, #scr-paso, #scr-motores, #scr-buscar, #scr-guardar{ max-width:920px; margin:0 auto; }
+  #scr-capitulo{ max-width:780px; margin:0 auto; }
   section.pantalla{ display:none; }
   section.pantalla.visible{ display:block; }
-  h2{ font-size:1.45rem; margin:6px 0 10px; }
-  h3{ font-size:1.2rem; margin:18px 0 8px; }
-  p.ayuda{ font-size:1rem; }
-  .suave{ color:#333; }
-  button{ font-family:inherit; cursor:pointer; }
-  .btn{ min-height:60px; padding:12px 20px; font-size:1.1rem; font-weight:700; background:#fff; color:#111; border:3px solid #111; border-radius:10px; }
-  .btn-principal{ background:#111; color:#fff; }
+  h2{ font-size:1.3rem; font-weight:700; margin:6px 0 10px; letter-spacing:-.01em; }
+  h3{ font-size:1.05rem; font-weight:600; margin:18px 0 8px; }
+  p.ayuda{ font-size:.95rem; color:#55554e; }
+  .suave{ color:#6f6f68; }
+  button{ font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .btn{ min-height:38px; padding:8px 16px; font-size:.95rem; font-weight:600; background:#ffffff; color:#23231f; border:1px solid #d9d9d2; border-radius:8px; }
+  .btn:hover{ background:#fafaf7; border-color:#c4c4ba; }
+  .btn-principal{ background:#6d4fc2; border-color:#6d4fc2; color:#ffffff; }
+  .btn-principal:hover{ background:#5d41ab; border-color:#5d41ab; }
   .btn:disabled{ opacity:.45; cursor:default; }
-  .fila{ display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; }
-  .fila .btn{ flex:1 1 220px; }
+  .fila{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .fila .btn{ flex:1 1 200px; }
   textarea, input[type="text"], input[type="number"], input[type="date"], select{
-    width:100%; font-family:inherit; font-size:1.05rem; padding:12px; border:3px solid #111; border-radius:8px; background:#fff; color:#111; margin:6px 0 12px;
+    width:100%; font-family:inherit; font-size:.95rem; padding:9px 12px; border:1px solid #d9d9d2; border-radius:8px; background:#fff; color:#23231f; margin:6px 0 12px;
   }
-  textarea{ min-height:280px; line-height:1.6; }
+  textarea:focus, input:focus, select:focus{ outline:2px solid #c9b8f5; outline-offset:0; border-color:#6d4fc2; }
+  textarea{ min-height:260px; line-height:1.6; }
   textarea.corta{ min-height:110px; }
-  label{ font-weight:700; display:block; margin-top:10px; }
-  .check{ display:flex; align-items:center; gap:12px; font-weight:400; padding:10px 12px; border:2px solid #111; border-radius:8px; margin:6px 0; cursor:pointer; }
-  .check input{ width:28px; height:28px; flex:0 0 auto; }
-  .panel{ border:3px solid #111; border-radius:10px; padding:16px; margin:16px 0; background:#fafafa; }
-  .chip{ display:inline-block; padding:6px 14px; border:3px solid #111; border-radius:999px; font-weight:700; margin:4px 6px 4px 0; background:#fff; max-width:100%; overflow-wrap:anywhere; }
-  .chip.hecho{ background:#111; color:#fff; }
-  .barra{ height:28px; border:3px solid #111; border-radius:8px; background:#fff; overflow:hidden; margin:8px 0; }
-  .barra > div{ height:100%; background:#111; width:0%; }
-  .tarjeta{ border:3px solid #111; border-radius:10px; padding:16px; margin:12px 0; background:#fff; }
+  #cap-texto{ font-family:Georgia, "Times New Roman", serif; font-size:1.08rem; line-height:1.75; padding:20px 22px; }
+  label{ font-weight:600; display:block; margin-top:10px; font-size:.95rem; }
+  .check{ display:flex; align-items:center; gap:10px; font-weight:400; padding:8px 12px; border:1px solid #e0e0d9; border-radius:8px; margin:6px 0; cursor:pointer; background:#fff; }
+  .check input{ width:18px; height:18px; flex:0 0 auto; }
+  .panel{ border:1px solid #e5e5df; border-radius:12px; padding:16px; margin:14px 0; background:#ffffff; box-shadow:0 1px 3px rgba(30,30,20,.05); }
+  .chip{ display:inline-block; padding:3px 10px; border:1px solid #e0e0d9; border-radius:999px; font-weight:600; font-size:.85rem; margin:4px 6px 4px 0; background:#fff; max-width:100%; overflow-wrap:anywhere; }
+  .chip.hecho{ background:#ece5f8; color:#4c1d95; border-color:#d6c8f2; }
+  .barra{ height:8px; border:none; border-radius:999px; background:#e9e9e3; overflow:hidden; margin:8px 0; }
+  .barra > div{ height:100%; background:#6d4fc2; width:0%; }
+  .tarjeta{ border:1px solid #e5e5df; border-radius:12px; padding:16px; margin:12px 0; background:#fff; box-shadow:0 1px 3px rgba(30,30,20,.05); }
   .tarjeta h3{ margin-top:0; }
-  .tarjeta img.portada{ max-width:150px; width:100%; border:2px solid #111; border-radius:6px; display:block; margin:8px 0; }
-  .libreria-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(138px, 1fr)); gap:10px; margin:14px 0 8px; }
-  .vitrina{ border:3px solid #111; border-radius:10px; padding:10px; background:#fff; display:flex; flex-direction:column; gap:8px; }
-  .vitrina details.de-que-va{ border-top:2px solid #ddd; padding-top:4px; }
-  .vitrina details.de-que-va summary{ font-weight:700; cursor:pointer; padding:10px 2px; font-size:1.05rem; }
+  .tarjeta img.portada{ max-width:150px; width:100%; border:1px solid #e0e0d9; border-radius:6px; display:block; margin:8px 0; }
+  .libreria-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:12px; margin:14px 0 8px; }
+  .vitrina{ border:1px solid #e5e5df; border-radius:12px; padding:8px; background:#fff; display:flex; flex-direction:column; gap:8px; box-shadow:0 1px 3px rgba(30,30,20,.05); overflow:hidden; }
+  .vitrina details.de-que-va{ border-top:1px solid #eee; padding-top:4px; }
+  .vitrina details.de-que-va summary{ font-weight:600; cursor:pointer; padding:8px 2px; font-size:.95rem; }
   .vitrina details.de-que-va p{ margin:4px 0 2px; }
-  .vitrina .cubierta{ position:relative; aspect-ratio:2/3; border:2px solid #111; border-radius:4px 8px 8px 4px; overflow:hidden; box-shadow:inset 10px 0 18px rgba(0,0,0,.28); display:flex; flex-direction:column; justify-content:space-between; padding:16px 14px 14px 20px; color:#f5efe0; text-align:center; }
+  .vitrina .cubierta{ position:relative; aspect-ratio:2/3; border:1px solid rgba(0,0,0,.08); border-radius:4px 8px 8px 4px; overflow:hidden; box-shadow:inset 10px 0 18px rgba(0,0,0,.28); display:flex; flex-direction:column; justify-content:space-between; padding:16px 14px 14px 20px; color:#f5efe0; text-align:center; }
   .vitrina .cubierta img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  .vitrina .cubierta .c-titulo{ font-size:1.02rem; font-weight:700; line-height:1.28; overflow-wrap:anywhere; }
-  .vitrina .cubierta .c-autor{ font-size:.88rem; letter-spacing:.04em; overflow-wrap:anywhere; }
-  .vitrina .cubierta .c-formato{ font-size:.78rem; text-transform:uppercase; letter-spacing:.14em; opacity:.85; }
-  .vitrina h3{ margin:2px 0 0; font-size:1.12rem; }
-  .vitrina p{ margin:2px 0; }
+  .vitrina .cubierta .c-titulo{ font-size:1rem; font-weight:700; line-height:1.28; overflow-wrap:anywhere; }
+  .vitrina .cubierta .c-autor{ font-size:.85rem; letter-spacing:.04em; overflow-wrap:anywhere; }
+  .vitrina .cubierta .c-formato{ font-size:.75rem; text-transform:uppercase; letter-spacing:.14em; opacity:.85; }
+  .vitrina h3{ margin:2px 0 0; font-size:1.05rem; }
+  .vitrina p{ margin:2px 0; overflow-wrap:anywhere; }
   .vitrina .fila{ margin:6px 0 0; }
-  .vitrina .fila .btn{ flex:1 1 40%; min-height:52px; font-size:1rem; padding:8px 12px; }
-  .vitrina{ overflow:hidden; }
-  .vitrina p{ overflow-wrap:anywhere; }
-  .estante{ font-size:1.3rem; border-bottom:3px solid #111; padding-bottom:4px; margin-top:26px; cursor:pointer; user-select:none; }
-  .registro-lineas{ font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.92rem; border:3px solid #111; border-radius:8px; padding:12px; max-height:320px; overflow:auto; background:#fff; white-space:pre-wrap; }
-  .aviso{ border:3px solid #111; border-radius:10px; padding:14px 16px; margin:12px 0; background:#fff8d6; font-size:1.05rem; }
-  .aviso.mal{ background:#ffd9d9; }
-  .aviso.ok{ background:#d9f2d9; }
+  .vitrina .fila .btn{ flex:1 1 40%; min-height:36px; font-size:.9rem; padding:6px 10px; }
+  .estante{ font-size:1.08rem; font-weight:600; border-bottom:1px solid #e0e0d9; padding-bottom:4px; margin-top:24px; cursor:pointer; user-select:none; }
+  .registro-lineas{ font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.82rem; border:1px solid #e0e0d9; border-radius:8px; padding:12px; max-height:320px; overflow:auto; background:#fbfbf9; white-space:pre-wrap; }
+  .aviso{ border:1px solid #e5d9a8; border-radius:10px; padding:12px 14px; margin:12px 0; background:#fff8d6; font-size:.95rem; }
+  .aviso.mal{ background:#fde8e8; border-color:#f2c1c1; }
+  .aviso.ok{ background:#e6f4ea; border-color:#bfe0c8; }
   .oculto{ display:none !important; }
-  .cap-fila{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; border:2px solid #111; border-radius:8px; padding:10px 12px; margin:8px 0; }
+  .cap-fila{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; border:1px solid #e0e0d9; border-radius:8px; padding:8px 12px; margin:6px 0; background:#fff; }
   .cap-fila .crece{ flex:1 1 260px; }
-  .modal-fondo{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:100; padding:16px; }
+  .modal-fondo{ position:fixed; inset:0; background:rgba(30,30,25,.45); display:none; align-items:center; justify-content:center; z-index:100; padding:16px; }
   .modal-fondo.visible{ display:flex; }
-  .modal{ background:#fff; border:3px solid #111; border-radius:12px; max-width:640px; width:100%; padding:20px; max-height:88vh; overflow:auto; }
-  .modal h3{ margin-top:0; font-size:1.3rem; }
-  :focus-visible{ outline:4px solid #005fcc; outline-offset:2px; }
-  #panel-trabajo{ border:3px solid #111; border-radius:10px; padding:14px 16px; background:#fff; margin:12px 16px; }
+  .modal{ background:#fff; border:1px solid #e0e0d9; border-radius:14px; max-width:620px; width:100%; padding:20px; max-height:88vh; overflow:auto; box-shadow:0 12px 40px rgba(0,0,0,.18); }
+  .modal h3{ margin-top:0; font-size:1.15rem; }
+  :focus-visible{ outline:2px solid #6d4fc2; outline-offset:2px; }
+  #panel-trabajo{ border:1px solid #e5e5df; border-radius:12px; padding:14px 16px; background:#fff; margin:12px 16px; box-shadow:0 1px 3px rgba(30,30,20,.05); }
   #panel-trabajo p{ margin:4px 0; }
   #panel-trabajo h3{ margin:12px 0 4px; }
-  #barra-mando{ position:fixed; left:0; right:0; bottom:0; z-index:60; background:#ffffff; border-top:3px solid #111; padding:8px 10px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -4px 18px rgba(0,0,0,.20); }
-  #mando-estado{ font-size:1.12rem; font-weight:700; text-align:center; margin:2px 0 8px; overflow-wrap:anywhere; }
-  .mando-botones{ display:flex; gap:10px; }
-  .mando-botones .btn{ flex:1 1 0; font-size:1.18rem; padding:16px 8px; }
-  body{ padding-bottom:128px; }
-  .resumen-grande{ font-size:1.32rem; font-weight:700; line-height:1.45; }
-  .mapa-libro{ display:flex; flex-wrap:wrap; gap:8px; }
-  .mapa-cap{ min-width:56px; min-height:56px; font-size:1.05rem; font-weight:700; border:3px solid #111; border-radius:8px; cursor:pointer; padding:6px; }
-  .mc-vacio{ background:#eeeeee; color:#555555; }
-  .mc-mitad{ background:#f2c14e; color:#111111; }
-  .mc-escrito{ background:#2e7d32; color:#ffffff; }
-  .mc-revisado{ background:#123c69; color:#ffffff; }
+  #barra-mando{ position:fixed; left:0; right:0; bottom:0; z-index:60; background:#ffffff; border-top:1px solid #e5e5df; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); box-shadow:0 -2px 12px rgba(30,30,20,.06); }
+  #mando-estado{ font-size:.95rem; font-weight:600; text-align:center; margin:2px 0 8px; overflow-wrap:anywhere; }
+  .mando-botones{ display:flex; gap:8px; }
+  .mando-botones .btn{ flex:1 1 0; font-size:.95rem; padding:10px 8px; }
+  .resumen-grande{ font-size:1.08rem; font-weight:600; line-height:1.45; }
+  .mapa-libro{ display:flex; flex-wrap:wrap; gap:6px; }
+  .mapa-cap{ min-width:44px; min-height:44px; font-size:.88rem; font-weight:600; border:1px solid #d9d9d2; border-radius:8px; cursor:pointer; padding:6px; background:#fff; }
+  .mc-vacio{ background:#f1f1ec; color:#77776e; }
+  .mc-mitad{ background:#f7dd8f; color:#5c4a12; border-color:#ecd27e; }
+  .mc-escrito{ background:#dcefe0; color:#2f6b3a; border-color:#bfe0c8; }
+  .mc-revisado{ background:#dfe9f5; color:#2c4a73; border-color:#c3d4ea; }
   .vitrina-tapa{ cursor:pointer; text-align:center; }
-  .vitrina-tapa:hover .cubierta, .vitrina-tapa:focus .cubierta{ outline:4px solid #111; }
-  .tarjeta-titulo{ font-weight:700; font-size:1rem; margin:8px 0 0; overflow-wrap:anywhere; }
-  button{ -webkit-tap-highlight-color:transparent; }
-  .btn:active, .mapa-cap:active, .vitrina-tapa:active, nav#pestanas button:active, nav#subpestanas button:active{ box-shadow:0 0 0 3px #111, 0 0 0 8px #ffd23e, 0 0 26px 8px rgba(255,210,62,.9); }
-  .recien-tocado{ box-shadow:0 0 0 3px #111, 0 0 0 8px #ffd23e, 0 0 26px 8px rgba(255,210,62,.9) !important; }
-  nav#pestanas button.activa, nav#subpestanas button.activa{ box-shadow:inset 0 -7px 0 #ffd23e; }
+  .vitrina-tapa:hover .cubierta, .vitrina-tapa:focus .cubierta{ outline:2px solid #6d4fc2; }
+  .tarjeta-titulo{ font-weight:600; font-size:.92rem; margin:6px 0 0; overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
@@ -110,7 +112,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v33</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v35</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -357,6 +359,10 @@
       </label>
       <p><b>🤝 Los dos motores, siempre unidos:</b> LM Studio escribe un libro y Ollama lo va revisando justo detrás, en cadena, capítulo a capítulo. Si uno se queda sin su trabajo, ayuda al otro. No hay otros modos: así trabajan siempre.</p>
       <div class="fila">
+        <button class="btn" id="btn-pausar-ollama">⏸ Pausar Ollama (el que tira de la RAM)</button>
+      </div>
+      <p class="ayuda">Con Ollama pausado, la RAM queda libre: LM Studio sigue escribiendo y las revisiones esperan en su lista hasta que lo reanudes.</p>
+      <div class="fila">
         <button class="btn btn-principal" id="btn-motores-guardar">💾 Guardar motores</button>
         <button class="btn" id="btn-motores-comprobar">🔄 Ver los modelos de cada motor</button>
       </div>
@@ -459,6 +465,9 @@
       <div class="fila">
         <button class="btn btn-principal" id="btn-pausar-registro">⏸ PAUSAR TODO</button>
         <button class="btn" id="btn-reanudar-registro">▶ REANUDAR TODO</button>
+      </div>
+      <div class="fila">
+        <button class="btn" id="btn-pausar-ollama-registro">⏸ Pausar Ollama (el que tira de la RAM)</button>
       </div>
       <p class="ayuda">Pausar lo para todo en el acto: los dos motores se cortan y nada se mueve hasta que reanudes. El capítulo que esté a medias se guarda a medias y sigue por ahí al reanudar.</p>
     </div>
@@ -1178,9 +1187,34 @@ function pintarCartelTrabajo(){
   }
   var lm = trabajoPorMotor.bionic, ol = trabajoPorMotor.ollama;
   var lineaA = estado.pausaTotal ? "LM Studio: ⏸ pausado" : (lm ? "LM Studio: 🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "LM Studio: ⚪ en espera");
-  var lineaB = estado.pausaTotal ? "Ollama: ⏸ pausado" : (ol ? "Ollama: 🟢 " + esc(ol.texto) + " · lleva " + fmtDuracion(Date.now() - ol.desde) + " en esta pieza" : "Ollama: ⚪ en espera");
+  var lineaB = estado.pausaTotal ? "Ollama: ⏸ pausado" : (estado.motores.ollamaPausado ? "Ollama: ⏸ pausado por ti (el de la RAM descansa)" : (ol ? "Ollama: 🟢 " + esc(ol.texto) + " · lleva " + fmtDuracion(Date.now() - ol.desde) + " en esta pieza" : "Ollama: ⚪ en espera"));
   var html = (txt ? esc(txt) + "<br>" : "") + lineaA + "<br>" + lineaB;
   if (el.innerHTML !== html) el.innerHTML = html;
+  pintarBotonesPausaOllama();
+}
+function pintarBotonesPausaOllama(){
+  if (!estado) return;
+  var txt = estado.motores.ollamaPausado ? "▶ Reanudar Ollama" : "⏸ Pausar Ollama (el que tira de la RAM)";
+  ["btn-pausar-ollama", "btn-pausar-ollama-registro"].forEach(function(id){
+    var b = $(id);
+    if (b && b.textContent !== txt) b.textContent = txt;
+  });
+}
+function alternarPausaOllama(){
+  estado.motores.ollamaPausado = !estado.motores.ollamaPausado;
+  if (estado.motores.ollamaPausado){
+    pararCarril.B = true;
+    abortarMotor("ollama");
+    registroAnadir("⏸ Ollama pausado por ti: el motor que tira de la RAM descansa. LM Studio sigue escribiendo; las revisiones esperan a que lo reanudes.");
+  } else {
+    registroAnadir("▶ Ollama reanudado: vuelve a la cadena, a revisar detrás de LM Studio.");
+    reconstruirColas();
+    lanzarCarriles();
+  }
+  guardarEstado();
+  pintarBotonesPausaOllama();
+  pintarCartelTrabajo();
+  pintarMando();
 }
 
 /* ---------- Pantalla de paso (genérica) ---------- */
@@ -2431,6 +2465,7 @@ function lanzarCarriles(){
 }
 async function ejecutarCarril(carril, tareaForzada){
   if (corriendoCarril[carril]) return;
+  if (MOTOR_CARRIL[carril] === "ollama" && estado.motores.ollamaPausado) return;
   var tarea = tareaForzada || tareaDeCarril(carril);
   if (!tarea) return;
   var cola = colaDeTarea(tarea);
@@ -4020,17 +4055,11 @@ function init(){
   cable("btn-libro-prio-escribir", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "escribir"); });
   cable("btn-libro-prio-revisar", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "revisar"); });
   cable("btn-libro-borrar", "click", function(){ var l = libroActual(); if (l) confirmarBorrarLibro(l); });
+  cable("btn-pausar-ollama", "click", alternarPausaOllama);
+  cable("btn-pausar-ollama-registro", "click", alternarPausaOllama);
   cable("btn-mando-pausar", "click", pausarTodo);
   cable("btn-mando-seguir", "click", seguirConTodo);
   cable("btn-mando-biblioteca", "click", function(){ irPestana("biblioteca"); });
-  document.addEventListener("click", function(e){
-    var b = e.target && e.target.closest ? e.target.closest("button, .vitrina-tapa") : null;
-    if (!b) return;
-    b.classList.remove("recien-tocado");
-    void b.offsetWidth;
-    b.classList.add("recien-tocado");
-    setTimeout(function(){ b.classList.remove("recien-tocado"); }, 1300);
-  }, true);
   cable("btn-diario-ver", "click", function(){
     var d = $("diario-registro");
     var abierto = !d.classList.contains("oculto");
