@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v42-2026-12-29">
+<meta name="maquina-version" content="limpia-v43-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v42</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v43</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -501,7 +501,7 @@
 
   <section class="pantalla" id="scr-prompts">
     <h2>✍️ Prompts de la casa</h2>
-    <p class="ayuda">Aquí están todos los prompts que la Máquina usa: los de cada género, subgénero, temática y tono, el prompt base de la escritora y los de las revisiones y la escritura: el Lector 0, el anti IA, el Corrector, el portero de la prueba, las tareas de escribir y de reescribir capítulos y los consejos del profesor. Lo que cambies aquí manda desde el siguiente encargo y se guarda con tus datos. Cada uno tiene su botón para volver al original. De los prompts de revisión se edita la tarea; las líneas de formato de las notas (NOTA:, === … ===) las añade la Máquina siempre igual al final, para que las notas se sigan entendiendo. En las tareas puedes usar {singular}, {numero} y {titulo}: la Máquina pone el dato de cada libro y cada capítulo.</p>
+    <p class="ayuda">Aquí están todos los prompts que la Máquina usa: los de cada género, subgénero, temática y tono, el prompt base de la escritora y los de las revisiones y la escritura: el Lector 0, el anti IA, el Corrector, el portero de la prueba, las tareas de escribir y de reescribir capítulos y los consejos del profesor. Lo que cambies aquí manda desde el siguiente encargo y se guarda con tus datos. Cada uno tiene su botón para volver al original, y cada vez que guardas un prompt, esa versión queda guardada en su lista de versiones: puedes verlas todas y volver a la que quieras cuando quieras. De los prompts de revisión se edita la tarea; las líneas de formato de las notas (NOTA:, === … ===) las añade la Máquina siempre igual al final, para que las notas se sigan entendiendo. En las tareas puedes usar {singular}, {numero} y {titulo}: la Máquina pone el dato de cada libro y cada capítulo.</p>
     <div class="fila">
       <input type="text" id="prompts-buscar" placeholder="Buscar por nombre…" style="flex:2 1 220px">
       <select id="prompts-grupo" style="flex:1 1 180px">
@@ -2987,6 +2987,7 @@ function itemPrompt(cfg){
   bG.textContent = "💾 Guardar este prompt";
   bG.addEventListener("click", function(){
     estado.promptsEditados = estado.promptsEditados || {};
+    if (ta.value !== cfg.texto) registrarVersionPrompt(cfg.clave, ta.value);
     estado.promptsEditados[cfg.clave] = ta.value;
     if (cfg.modo === "variable") aplicarPromptVariable(cfg.clave, ta.value);
     if (cfg.modo === "categoria") promptsGeneroCache = null;
@@ -3008,7 +3009,43 @@ function itemPrompt(cfg){
     fila.appendChild(bR);
   }
   div.appendChild(fila);
+  var versiones = (estado.promptsVersiones && estado.promptsVersiones[cfg.clave]) || [];
+  if (versiones.length){
+    var zv = document.createElement("div");
+    var cabV = document.createElement("p");
+    cabV.innerHTML = "<b>Versiones guardadas de este prompt (" + versiones.length + ")</b> — la que lleva ✔ es la que manda ahora.";
+    zv.appendChild(cabV);
+    versiones.slice().reverse().forEach(function(v){
+      var activa = v.texto === cfg.texto;
+      var filaV = document.createElement("div");
+      filaV.className = "cap-fila";
+      filaV.innerHTML = '<span class="crece">' + esc(new Date(v.cuando).toLocaleString("es-ES")) + (activa ? " · ✔ activa ahora" : "") + '<br><span class="suave">' + esc(String(v.texto).slice(0, 90)) + "…</span></span>";
+      if (!activa){
+        var bU = document.createElement("button");
+        bU.className = "btn";
+        bU.textContent = "Usar esta";
+        bU.addEventListener("click", function(){ activarVersionPrompt(cfg, v.texto); });
+        filaV.appendChild(bU);
+      }
+      zv.appendChild(filaV);
+    });
+    div.appendChild(zv);
+  }
   return div;
+}
+function registrarVersionPrompt(clave, texto){
+  estado.promptsVersiones = estado.promptsVersiones || {};
+  var lista = estado.promptsVersiones[clave] || (estado.promptsVersiones[clave] = []);
+  if (!lista.length || lista[lista.length - 1].texto !== texto) lista.push({ texto: texto, cuando: Date.now() });
+  if (lista.length > 20) estado.promptsVersiones[clave] = lista.slice(-20);
+}
+function activarVersionPrompt(cfg, texto){
+  estado.promptsEditados = estado.promptsEditados || {};
+  estado.promptsEditados[cfg.clave] = texto;
+  if (cfg.modo === "variable") aplicarPromptVariable(cfg.clave, texto);
+  if (cfg.modo === "categoria") promptsGeneroCache = null;
+  guardarEstado();
+  pintarPrompts();
 }
 
 /* ================================================================
