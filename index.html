@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v59-2026-12-29">
+<meta name="maquina-version" content="limpia-v60-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v59</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v60</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -2949,6 +2949,7 @@ async function ejecutarCarril(carril, tareaForzada){
   if (!cola || !cola.librosIds.length || cola.pausada) return;
   corriendoCarril[carril] = true;
   pararCarril[carril] = false;
+  var timeoutsCarril = 0;
   var fueCortado = false;
   var motor = MOTOR_CARRIL[carril];
   registroAnadir("Carril " + carril + " (" + (motor === "bionic" ? "LM Studio" : "Ollama") + ") se pone a " + (tarea === "escribir" ? "ESCRIBIR" : "REVISAR") + ": " + cola.librosIds.length + " libro(s) en su lista.");
@@ -3047,7 +3048,14 @@ async function ejecutarCarril(carril, tareaForzada){
       } catch (eL) {
         if (eL && eL.abortado){ registroAnadir("Carril " + carril + ": pieza cortada por tu orden; me pongo con la nueva orden."); fueCortado = true; break; }
         registroAnadir("«" + (l.titulo || "Sin título") + "»: " + (eL && eL.message ? eL.message : "error") + " — el carril sigue con el siguiente libro.");
-        if (eL && eL.timeoutAgotado) break;
+        /* v60: un solo timeout (qwen3 pensando demasiado, p. ej.) ya no mata el
+           carril entero: se salta ese libro y se sigue; solo a la tercera
+           respuesta que no llega se para el carril, por si el motor ha caído. */
+        if (eL && eL.timeoutAgotado){
+          timeoutsCarril++;
+          if (timeoutsCarril >= 3){ registroAnadir("Carril " + carril + ": tres respuestas seguidas sin llegar; paro el carril por si el motor ha caído."); break; }
+          registroAnadir("Carril " + carril + ": esa respuesta no ha llegado a tiempo; sigo con el siguiente libro sin pararme.");
+        }
       } finally {
         if (reclamados[l.id + ":" + tarea] === carril) delete reclamados[l.id + ":" + tarea];
       }
@@ -4723,6 +4731,8 @@ function hibernar(){
 var wakeLockObj = null;
 var ultimoTickGuardian = Date.now();
 var ultimoRelancePrioridad = 0;
+var ultimoRelanceA = 0;
+var ultimoRelanceB = 0;
 async function pedirWakeLock(){
   if (!("wakeLock" in navigator)) { pintarVigilia(); return false; }
   try {
@@ -4765,9 +4775,21 @@ function guardianTick(){
   reconstruirColas();
   var hayTrabajo = (estado.colaEscribir.librosIds.length && !estado.colaEscribir.pausada) ||
                     (estado.colaRevisar.librosIds.length && !estado.colaRevisar.pausada) || tareaGlobal;
-  if (hayTrabajo && !bloqueoGuardian && !estado.pausaTotal && !corriendoCarril.A && !corriendoCarril.B && !trabajoActual && !estado.prioridad){
-    registroAnadir("🌙 El guardián ha visto trabajo esperando sin ningún motor en marcha: lo relanzo.");
-    lanzarCarriles();
+  if (hayTrabajo && !bloqueoGuardian && !estado.pausaTotal && !trabajoActual && !estado.prioridad){
+    /* Cada carril se vigila por separado (v60): antes solo se relanzaba cuando
+       los DOS motores estaban parados, y un carril muerto con el otro en marcha
+       se quedaba muerto para siempre (Ollama «en espera» con 849 capítulos
+       esperando, visto en la captura de David del 2026-12-29). */
+    if (!corriendoCarril.A && ahora - ultimoRelanceA > 60000){
+      ultimoRelanceA = ahora;
+      registroAnadir("🌙 El guardián ha visto a LM Studio parado con trabajo esperando: lo relanzo.");
+      ejecutarCarril("A");
+    }
+    if (!corriendoCarril.B && !estado.motores.ollamaPausado && ahora - ultimoRelanceB > 60000){
+      ultimoRelanceB = ahora;
+      registroAnadir("🌙 El guardián ha visto a Ollama parado con trabajo esperando: lo relanzo.");
+      ejecutarCarril("B");
+    }
   }
   pintarVigilia();
 }
