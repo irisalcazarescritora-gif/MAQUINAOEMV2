@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v37-2026-12-29">
+<meta name="maquina-version" content="limpia-v38-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v37</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v38</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -128,6 +128,7 @@
   <button data-pestana="revision">🔍 Revisión<span class="mini">Lector 0</span></button>
   <button data-pestana="biblioteca">📚 Biblioteca<span class="mini">todos tus libros</span></button>
   <button data-pestana="chat">💬 Chat<span class="mini">habla con tu libro</span></button>
+  <button data-pestana="prompts">✍️ Prompts<span class="mini">todos, y se pueden tocar</span></button>
   <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
   <button data-pestana="buscar">🔎 Buscar y manual<span class="mini">encuentra todo</span></button>
@@ -484,6 +485,23 @@
       </div>
       <div id="mensaje-chat"></div>
     </div>
+  </section>
+
+  <section class="pantalla" id="scr-prompts">
+    <h2>✍️ Prompts de la casa</h2>
+    <p class="ayuda">Aquí están todos los prompts que la Máquina usa: los de cada género, subgénero, temática y tono, y el prompt base de la escritora. Lo que cambies aquí manda desde el siguiente encargo y se guarda con tus datos. Cada uno tiene su botón para volver al original. Los formatos de las notas (Lector 0 y Corrector) no están aquí a propósito: si se toca una palabra de esos formatos, la Máquina deja de entender las notas.</p>
+    <div class="fila">
+      <input type="text" id="prompts-buscar" placeholder="Buscar por nombre…" style="flex:2 1 220px">
+      <select id="prompts-grupo" style="flex:1 1 180px">
+        <option value="todos">Todos</option>
+        <option value="subgenero">Géneros y subgéneros</option>
+        <option value="tematica">Temáticas</option>
+        <option value="tono">Tonos</option>
+        <option value="sistema">El prompt base de la escritora</option>
+      </select>
+    </div>
+    <p id="prompts-cuenta" class="ayuda"></p>
+    <div id="prompts-lista"></div>
   </section>
 
   <section class="pantalla" id="scr-registro">
@@ -1092,7 +1110,8 @@ var PASOS = {
   prueba:        { titulo: "📝 Páginas de prueba de tono", pestana: "prueba", ayuda: "Dos o tres páginas del arranque, medidas por el Lector 0 (portero): solo quedan como referencia de tono si llegan a 4/5." },
   caratula:      { titulo: "🎨 Carátula", pestana: "caratula", ayuda: "La portada del libro, dentro del flujo de crear: aquí tienes el prompt listo para tu IA de imágenes y la subida de la imagen. El texto de abajo es el prompt (editable); la imagen se sube con los botones de aquí abajo." }
 };
-var ORDEN_PESTANAS = ["crear", "idea", "premisa", "personajes", "biblia", "investigacion", "escaleta", "dialogo", "estilo", "prueba", "caratula", "capitulos", "revision", "biblioteca", "chat"];
+var SISTEMA_ORIGINAL = SISTEMA_ESCRITORA;
+var ORDEN_PESTANAS = ["crear", "idea", "premisa", "personajes", "biblia", "investigacion", "escaleta", "dialogo", "estilo", "prueba", "caratula", "capitulos", "revision", "biblioteca", "chat", "prompts"];
 function faseQueFalta(l){
   if (!l) return "premisa";
   for (var i = 0; i < CADENA_FASES.length; i++){
@@ -1146,6 +1165,7 @@ function irPestana(clave){
   if (clave === "revision") pintarRevision();
   if (clave === "biblioteca") pintarBiblioteca();
   if (clave === "chat") pintarChat();
+  if (clave === "prompts") pintarPrompts();
   guardarEstado();
   window.scrollTo(0, 0);
 }
@@ -1753,7 +1773,13 @@ function cargarPromptsGenero(){
   if (promptsGeneroCache) return promptsGeneroCache;
   try {
     var datos = JSON.parse($("datos-prompts-genero").textContent);
-    promptsGeneroCache = datos.categorias || [];
+    promptsGeneroCache = (datos.categorias || []).map(function(c){
+      var copia = Object.assign({}, c);
+      copia.promptOriginal = c.prompt;
+      var ed = (typeof estado !== "undefined" && estado && estado.promptsEditados) ? estado.promptsEditados[c.nombre] : null;
+      if (typeof ed === "string" && ed.trim()){ copia.prompt = ed; copia.modificado = true; }
+      return copia;
+    });
   } catch (e) { promptsGeneroCache = []; }
   return promptsGeneroCache;
 }
@@ -2759,6 +2785,83 @@ function seguirConTodo(){
   pintarMando();
 }
 
+
+
+/* ================================================================
+   LA PESTAÑA DE PROMPTS: todos a la vista y modificables
+   ================================================================ */
+function pintarPrompts(){
+  var lista = $("prompts-lista"); if (!lista) return;
+  estado.promptsEditados = estado.promptsEditados || {};
+  var grupo = ($("prompts-grupo") || {}).value || "todos";
+  var busca = normNombre(($("prompts-buscar") || {}).value || "");
+  lista.innerHTML = "";
+  var total = 0;
+  if (grupo === "todos" || grupo === "sistema"){
+    if (!busca || normNombre("prompt base de la escritora sistema").indexOf(busca) >= 0){
+      total++;
+      var sisEd = estado.promptsEditados.__sistema;
+      lista.appendChild(itemPrompt({ clave: "__sistema", nombre: "🧠 El prompt base de la escritora", tipo: "sistema", texto: sisEd || SISTEMA_ORIGINAL, modificado: !!sisEd }));
+    }
+  }
+  if (grupo !== "sistema"){
+    cargarPromptsGenero().forEach(function(c){
+      if (grupo !== "todos" && c.tipo !== grupo) return;
+      if (busca && normNombre(c.nombre).indexOf(busca) < 0) return;
+      total++;
+      lista.appendChild(itemPrompt({ clave: c.nombre, nombre: c.nombre, tipo: c.tipo, texto: c.prompt, modificado: !!c.modificado }));
+    });
+  }
+  var cuenta = $("prompts-cuenta");
+  if (cuenta) cuenta.textContent = total + " prompts en esta vista · " + Object.keys(estado.promptsEditados).length + " modificados por ti en total.";
+}
+function itemPrompt(cfg){
+  var div = document.createElement("div");
+  div.className = "panel";
+  var etiquetas = { subgenero: "Género / subgénero", tematica: "Temática", tono: "Tono", sistema: "Sistema" };
+  div.innerHTML = '<p><b>' + esc(cfg.nombre) + '</b> <span class="chip">' + (etiquetas[cfg.tipo] || cfg.tipo) + '</span>' + (cfg.modificado ? ' <span class="chip hecho">Modificado por ti</span>' : '') + '</p>';
+  var ta = document.createElement("textarea");
+  ta.value = cfg.texto;
+  ta.style.minHeight = "180px";
+  div.appendChild(ta);
+  var fila = document.createElement("div");
+  fila.className = "fila";
+  var bG = document.createElement("button");
+  bG.className = "btn btn-principal";
+  bG.textContent = "💾 Guardar este prompt";
+  bG.addEventListener("click", function(){
+    estado.promptsEditados = estado.promptsEditados || {};
+    if (cfg.clave === "__sistema"){
+      estado.promptsEditados.__sistema = ta.value;
+      SISTEMA_ESCRITORA = ta.value;
+    } else {
+      estado.promptsEditados[cfg.clave] = ta.value;
+      promptsGeneroCache = null;
+    }
+    guardarEstado();
+    pintarPrompts();
+  });
+  fila.appendChild(bG);
+  if (cfg.modificado){
+    var bR = document.createElement("button");
+    bR.className = "btn";
+    bR.textContent = "↩ Volver al original";
+    bR.addEventListener("click", function(){
+      if (cfg.clave === "__sistema"){
+        delete estado.promptsEditados.__sistema;
+        SISTEMA_ESCRITORA = SISTEMA_ORIGINAL;
+      } else {
+        delete estado.promptsEditados[cfg.clave];
+        promptsGeneroCache = null;
+      }
+      guardarEstado();
+      pintarPrompts();
+    });
+    fila.appendChild(bR);
+  }
+  div.appendChild(fila);
+  return div;
+}
 
 /* ================================================================
    EL CHAT DEL LIBRO: conoce la ficha entera y, con permiso,
@@ -4219,6 +4322,7 @@ function pintarMotores(){
 }
 function init(){
   cargarEstado();
+  if (estado.promptsEditados && typeof estado.promptsEditados.__sistema === "string" && estado.promptsEditados.__sistema.trim()) SISTEMA_ESCRITORA = estado.promptsEditados.__sistema;
   poblarFormulario();
   pintarMotores();
   document.querySelectorAll("nav#pestanas button").forEach(function(b){
@@ -4334,6 +4438,8 @@ function init(){
   cable("btn-libro-prio-revisar", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "revisar"); });
   cable("btn-libro-borrar", "click", function(){ var l = libroActual(); if (l) confirmarBorrarLibro(l); });
   ["scroll", "keyup", "click"].forEach(function(ev){ var taP = $("cap-texto"); if (taP) taP.addEventListener(ev, function(){ guardarPosicionLectura(false); }); });
+  cable("prompts-buscar", "input", pintarPrompts);
+  cable("prompts-grupo", "change", pintarPrompts);
   cable("btn-chat-enviar", "click", enviarChat);
   cable("btn-chat-ir-biblioteca", "click", function(){ irPestana("biblioteca"); });
   cable("btn-chat-borrar", "click", function(){
