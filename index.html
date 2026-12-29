@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v55-2026-12-29">
+<meta name="maquina-version" content="limpia-v56-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v55</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v56</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -1298,7 +1298,12 @@ function pintarPanelTrabajo(){
   if (!estado) return;
   var pa = $("pt-ahora-a"), pb = $("pt-ahora-b");
   if (!pa || !pb) return;
-  if (estado.pausaTotal){
+  if (estado.pausaTotal && estado.prioridad){
+    var esAP2 = estado.prioridad.tarea === "escribir";
+    var tA2 = trabajoPorMotor.bionic, tB2 = trabajoPorMotor.ollama;
+    pa.innerHTML = "<b>LM Studio:</b> " + esc(esAP2 ? (tA2 ? (tA2.texto + " · lleva " + fmtDuracion(Date.now() - tA2.desde)) : "🟢 con tu libro prioritario") : "⏸ pausado (tu prioridad va con Ollama)");
+    pb.innerHTML = "<b>Ollama:</b> " + esc(!esAP2 ? (tB2 ? (tB2.texto + " · lleva " + fmtDuracion(Date.now() - tB2.desde)) : "🟢 con tu libro prioritario") : "⏸ pausado (tu prioridad va con LM Studio)");
+  } else if (estado.pausaTotal){
     pa.innerHTML = "<b>LM Studio:</b> ⏸ pausado por tu orden";
     pb.innerHTML = "<b>Ollama:</b> ⏸ pausado por tu orden";
   } else {
@@ -1348,8 +1353,18 @@ function pintarCartelTrabajo(){
     txt = "";
   }
   var lm = trabajoPorMotor.bionic, ol = trabajoPorMotor.ollama;
-  var lineaA = estado.pausaTotal ? "LM Studio: ⏸ pausado" : (lm ? "LM Studio: 🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "LM Studio: ⚪ en espera");
-  var lineaB = estado.pausaTotal ? "Ollama: ⏸ pausado" : (estado.motores.ollamaPausado ? "Ollama: ⏸ pausado por ti (el de la RAM descansa)" : (ol ? "Ollama: 🟢 " + esc(ol.texto) + " · lleva " + fmtDuracion(Date.now() - ol.desde) + " en esta pieza" : "Ollama: ⚪ en espera"));
+  var lineaA, lineaB;
+  if (estado.pausaTotal && estado.prioridad){
+    var esAP = estado.prioridad.tarea === "escribir";
+    lineaA = esAP ? ("LM Studio: " + (lm ? "🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "🟢 con tu libro prioritario")) : "LM Studio: ⏸ pausado (tu prioridad va con Ollama)";
+    lineaB = !esAP ? ("Ollama: " + (ol ? "🟢 " + esc(ol.texto) + " · lleva " + fmtDuracion(Date.now() - ol.desde) + " en esta pieza" : "🟢 con tu libro prioritario")) : "Ollama: ⏸ pausado (tu prioridad va con LM Studio)";
+  } else if (estado.pausaTotal){
+    lineaA = "LM Studio: ⏸ pausado";
+    lineaB = "Ollama: ⏸ pausado";
+  } else {
+    lineaA = lm ? "LM Studio: 🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "LM Studio: ⚪ en espera";
+    lineaB = estado.motores.ollamaPausado ? "Ollama: ⏸ pausado por ti (el de la RAM descansa)" : (ol ? "Ollama: 🟢 " + esc(ol.texto) + " · lleva " + fmtDuracion(Date.now() - ol.desde) + " en esta pieza" : "Ollama: ⚪ en espera");
+  }
   var html = (txt ? esc(txt) + "<br>" : "") + lineaA + "<br>" + lineaB;
   if (el.innerHTML !== html) el.innerHTML = html;
   pintarBotonesPausaOllama();
@@ -3676,6 +3691,7 @@ function hacerPrimero(l, tarea){
   registroAnadir("⏩ Prioridad tuya: todo pausado y la Máquina se pone SOLO con «" + (l.titulo || "Sin título") + "» para " + (tarea === "escribir" ? "escribirlo" : "revisarlo") + ".");
   pintarCartelPrioridad();
   setTimeout(function(){ ejecutarCarril(tarea === "escribir" ? "A" : "B"); }, 600);
+  setTimeout(function(){ var cPr = tarea === "escribir" ? "A" : "B"; if (estado.prioridad && estado.prioridad.libroId === l.id && !corriendoCarril[cPr]) ejecutarCarril(cPr); }, 3000);
   irPestana("biblioteca");
 }
 function finalizarPrioridadSiHecha(){
@@ -4601,6 +4617,7 @@ function hibernar(){
    ================================================================ */
 var wakeLockObj = null;
 var ultimoTickGuardian = Date.now();
+var ultimoRelancePrioridad = 0;
 async function pedirWakeLock(){
   if (!("wakeLock" in navigator)) { pintarVigilia(); return false; }
   try {
@@ -4622,6 +4639,14 @@ function guardianTick(){
     lanzarCarriles();
   }
   if (document.visibilityState === "visible" && !wakeLockObj) pedirWakeLock();
+  if (estado.prioridad && !bloqueoGuardian && ahora - ultimoRelancePrioridad > 60000){
+    var carrilPr = estado.prioridad.tarea === "escribir" ? "A" : "B";
+    if (!corriendoCarril[carrilPr] && !trabajoActual && !(carrilPr === "B" && estado.motores.ollamaPausado)){
+      ultimoRelancePrioridad = ahora;
+      registroAnadir("🌙 El guardián ha visto tu prioridad parada, sin motor en marcha: la relanzo.");
+      ejecutarCarril(carrilPr);
+    }
+  }
   reconstruirColas();
   var hayTrabajo = (estado.colaEscribir.librosIds.length && !estado.colaEscribir.pausada) ||
                     (estado.colaRevisar.librosIds.length && !estado.colaRevisar.pausada) || tareaGlobal;
@@ -5168,11 +5193,14 @@ function init(){
   } catch (e) {}
   registroAnadir("Máquina limpia abierta: " + estado.libros.length + " libro(s) en la biblioteca.");
   comprobarMotores().catch(function(){});
-  if (estado.pausaTotal){
+  if (estado.prioridad){
+    var lpA = estado.libros.find(function(x){ return x.id === estado.prioridad.libroId; });
+    registroAnadir("⏩ Tu prioridad sigue puesta: me pongo SOLO con «" + (lpA ? (lpA.titulo || "Sin título") : "…") + "».");
+    pintarCartelPrioridad();
+    lanzarCarriles();
+  } else if (estado.pausaTotal){
     registroAnadir("Todo sigue pausado por tu orden: nada se mueve hasta «Reanudar todo».");
     pintarCartelPrioridad();
-  } else if (estado.prioridad){
-    lanzarCarriles();
   } else {
     reconstruirColas();
     if (estado.colaEscribir.librosIds.length || estado.colaRevisar.librosIds.length){
