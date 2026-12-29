@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v41-2026-12-29">
+<meta name="maquina-version" content="limpia-v42-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v41</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v42</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -501,7 +501,7 @@
 
   <section class="pantalla" id="scr-prompts">
     <h2>✍️ Prompts de la casa</h2>
-    <p class="ayuda">Aquí están todos los prompts que la Máquina usa: los de cada género, subgénero, temática y tono, y el prompt base de la escritora. Lo que cambies aquí manda desde el siguiente encargo y se guarda con tus datos. Cada uno tiene su botón para volver al original. Los formatos de las notas (Lector 0 y Corrector) no están aquí a propósito: si se toca una palabra de esos formatos, la Máquina deja de entender las notas.</p>
+    <p class="ayuda">Aquí están todos los prompts que la Máquina usa: los de cada género, subgénero, temática y tono, el prompt base de la escritora y los de las revisiones y la escritura: el Lector 0, el anti IA, el Corrector, el portero de la prueba, las tareas de escribir y de reescribir capítulos y los consejos del profesor. Lo que cambies aquí manda desde el siguiente encargo y se guarda con tus datos. Cada uno tiene su botón para volver al original. De los prompts de revisión se edita la tarea; las líneas de formato de las notas (NOTA:, === … ===) las añade la Máquina siempre igual al final, para que las notas se sigan entendiendo. En las tareas puedes usar {singular}, {numero} y {titulo}: la Máquina pone el dato de cada libro y cada capítulo.</p>
     <div class="fila">
       <input type="text" id="prompts-buscar" placeholder="Buscar por nombre…" style="flex:2 1 220px">
       <select id="prompts-grupo" style="flex:1 1 180px">
@@ -510,6 +510,7 @@
         <option value="tematica">Temáticas</option>
         <option value="tono">Tonos</option>
         <option value="sistema">El prompt base de la escritora</option>
+        <option value="taller">🔍 Revisiones y escritura</option>
       </select>
     </div>
     <p id="prompts-cuenta" class="ayuda"></p>
@@ -1123,6 +1124,28 @@ var PASOS = {
   caratula:      { titulo: "🎨 Carátula", pestana: "caratula", ayuda: "La portada del libro, dentro del flujo de crear: aquí tienes el prompt listo para tu IA de imágenes y la subida de la imagen. El texto de abajo es el prompt (editable); la imagen se sube con los botones de aquí abajo." }
 };
 var SISTEMA_ORIGINAL = SISTEMA_ESCRITORA;
+var PROFESOR_REVISION_ORIGINAL = PROFESOR_REVISION;
+var GUIA_8_PASOS_ORIGINAL = GUIA_8_PASOS;
+var PROFESOR_PREPARACION_ORIGINAL = PROFESOR_PREPARACION;
+var PROFESOR_CAPITULO_ORIGINAL = PROFESOR_CAPITULO;
+var PROFESOR_INICIO_ORIGINAL = PROFESOR_INICIO;
+function aplicarPromptVariable(clave, texto){
+  if (clave === "__sistema") SISTEMA_ESCRITORA = texto;
+  else if (clave === "__profesorRevision") PROFESOR_REVISION = texto;
+  else if (clave === "__guia8") GUIA_8_PASOS = texto;
+  else if (clave === "__profesorPreparacion") PROFESOR_PREPARACION = texto;
+  else if (clave === "__profesorCapitulo") PROFESOR_CAPITULO = texto;
+  else if (clave === "__profesorInicio") PROFESOR_INICIO = texto;
+}
+function originalPromptVariable(clave){
+  if (clave === "__sistema") return SISTEMA_ORIGINAL;
+  if (clave === "__profesorRevision") return PROFESOR_REVISION_ORIGINAL;
+  if (clave === "__guia8") return GUIA_8_PASOS_ORIGINAL;
+  if (clave === "__profesorPreparacion") return PROFESOR_PREPARACION_ORIGINAL;
+  if (clave === "__profesorCapitulo") return PROFESOR_CAPITULO_ORIGINAL;
+  if (clave === "__profesorInicio") return PROFESOR_INICIO_ORIGINAL;
+  return "";
+}
 var ORDEN_PESTANAS = ["crear", "idea", "premisa", "personajes", "biblia", "investigacion", "escaleta", "dialogo", "estilo", "prueba", "caratula", "capitulos", "revision", "biblioteca", "chat", "prompts"];
 function faseQueFalta(l){
   if (!l) return "premisa";
@@ -2119,7 +2142,7 @@ function encargoCapitulo(l, indice){
   partes.push(PROFESOR_CAPITULO + (indice === 0 ? "\n\n" + PROFESOR_INICIO : ""));
   partes.push("CANON QUE MANDA:\nBIBLIA:\n" + (l.biblia || "") + "\n\nESCALETA:\n" + (l.escaleta || ""));
   partes.push(resumenAnterior(l, indice));
-  partes.push("TAREA: Escribe el " + f.singular + " " + (indice + 1) + " de " + l.capitulos.length + " («" + (cap.titulo || "") + "»), completo, con " + objetivoDe(l) + " palabras como objetivo (el tamaño cuenta: es el objetivo MÁS un 25 % de margen para el recorte; no te quedes corto). Sigue la escaleta en su punto " + (indice + 1) + ", respeta la biblia entera y cierra con el gancho que toca. Entrega solo el texto del " + f.singular + ", sin título ni notas.");
+  partes.push("TAREA: " + textoTarea("__escritura", DEF_ESCRITURA, l, indice, { "{total}": String(l.capitulos.length), "{capitulo}": cap.titulo || "", "{objetivo}": String(objetivoDe(l)) }));
   return partes.join("\n\n");
 }
 
@@ -2241,7 +2264,7 @@ async function pedirNotaPrueba(l, texto, motor){
   try {
     var resp = await chatLM([
       { role: "system", content: SISTEMA_ESCRITORA },
-      { role: "user", content: "Eres el Lector 0 de la casa: lees como un lector real y cruel, sin inflar notas. Lee estas PÁGINAS DE PRUEBA del libro «" + (l.titulo || "Sin título") + "» y di si su TONO es el que el libro necesita. Responde SOLO con este formato:\nNOTA: X/5\nMOTIVO: una línea.\n\nPÁGINAS DE PRUEBA:\n" + String(texto || "").slice(0, 6000) }
+      { role: "user", content: textoTarea("__portero", DEF_PORTERO, l, 0) + " Responde SOLO con este formato:\nNOTA: X/5\nMOTIVO: una línea.\n\nPÁGINAS DE PRUEBA:\n" + String(texto || "").slice(0, 6000) }
     ], 300, { motor: motor, pedir: "el portero de tono de «" + (l.titulo || "Sin título") + "»" });
     var m = String(resp || "").match(/NOTA:\s*([0-5](?:[.,]\d+)?)/i);
     if (!m) return null;
@@ -2371,6 +2394,52 @@ function parsearCorrector(texto){
   if (mC) corregido = mC[1].trim();
   return { nota: nota, fallos: fallos, corregido: corregido };
 }
+
+/* ---------- Los prompts de revisión y escritura, editables ---------- */
+function promptEditado(clave, defecto){
+  var ed = estado.promptsEditados && estado.promptsEditados[clave];
+  return (typeof ed === "string" && ed.trim()) ? ed : defecto;
+}
+var DEF_LECTOR0 = "Revisa como LECTOR 0 (lector real y cruel, sin inflar notas) y detector de IA este {singular} {numero} de «{titulo}». Mide, señala y REESCRIBE el capítulo entero aplicando los arreglos (misma historia, mismo canon, mejor texto).";
+var DEF_CORRECTOR = "Actúa de CORRECTOR profesional sobre este {singular} {numero} de «{titulo}»: ortografía, puntuación, concordancias, repeticiones y frases rotas. Corrige el texto entero.";
+var DEF_PORTERO = "Eres el Lector 0 de la casa: lees como un lector real y cruel, sin inflar notas. Lee estas PÁGINAS DE PRUEBA del libro «{titulo}» y di si su TONO es el que el libro necesita.";
+var DEF_ESCRITURA = "Escribe el {singular} {numero} de {total} («{capitulo}»), completo, con {objetivo} palabras como objetivo (el tamaño cuenta: es el objetivo MÁS un 25 % de margen para el recorte; no te quedes corto). Sigue la escaleta en su punto {numero}, respeta la biblia entera y cierra con el gancho que toca. Entrega solo el texto del {singular}, sin título ni notas.";
+var DEF_REESCRITURA = "REESCRIBE ENTERO ese {singular}. Ha salido flojo: {motivos}.\n- Cuenta EXACTAMENTE los mismos hechos, en el mismo orden: no inventes giros ni cambies el argumento ni el canon.\n- Lo que cambia es la VOZ: detalle físico concreto antes que ideas abstractas, frases largas que envuelven y una corta que corta, diálogo con subtexto, nada de frases de relleno ni de resumen.\n- Que no huela a IA: evita las construcciones genéricas, los adverbios de manual y las listas de tres cosas; escribe como una persona con oficio.\n- Largo: al menos {largoMinimo} palabras (objetivo {objetivo}). No resumas: nárralo entero, escena a escena.\n- Devuelve SOLO el texto del {singular}, sin título ni comentarios.";
+function textoTarea(clave, defecto, l, indice, extra){
+  var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var t = promptEditado(clave, defecto);
+  t = t.split("{singular}").join(f.singular);
+  t = t.split("{numero}").join(String((indice || 0) + 1));
+  t = t.split("{titulo}").join(l.titulo || "Sin título");
+  if (extra) for (var k in extra) t = t.split(k).join(extra[k]);
+  return t;
+}
+function encargoReescritura(l, indice, cap, motivos){
+  var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var t = textoTarea("__reescritura", DEF_REESCRITURA, l, indice, {
+    "{motivos}": (motivos.join("; ") || "no da la talla"),
+    "{largoMinimo}": String(Math.max(f.minimo, palabras(cap.texto))),
+    "{objetivo}": String(objetivoDe(l))
+  });
+  return fichaLibro(l) +
+    "\n\nBIBLIA:\n" + (l.biblia || "").slice(0, 2000) +
+    "\n\nESCALETA:\n" + (l.escaleta || "").slice(0, 2000) +
+    "\n\n=== CAPÍTULO A REESCRIBIR (" + f.singular + " " + (indice + 1) + ") ===\n" + cap.texto +
+    "\n\nTAREA: " + t;
+}
+var PROMPTS_TALLER = [
+  { clave: "__lector0", nombre: "🔍 Lector 0 y anti IA — la tarea de revisión", defecto: DEF_LECTOR0 },
+  { clave: "__corrector", nombre: "✏ Corrector — la tarea de corrección", defecto: DEF_CORRECTOR },
+  { clave: "__portero", nombre: "🚪 El portero de las páginas de prueba", defecto: DEF_PORTERO },
+  { clave: "__escritura", nombre: "✍ La tarea de escribir un capítulo", defecto: DEF_ESCRITURA },
+  { clave: "__reescritura", nombre: "♻ La tarea de reescribir un capítulo flojo", defecto: DEF_REESCRITURA },
+  { clave: "__profesorRevision", nombre: "👨‍🏫 Consejos del profesor — revisión", variable: true },
+  { clave: "__guia8", nombre: "🧭 La guía de reescritura en 8 pasos", variable: true },
+  { clave: "__profesorPreparacion", nombre: "👨‍🏫 Consejos del profesor — preparación (las fases)", variable: true },
+  { clave: "__profesorCapitulo", nombre: "👨‍🏫 Consejos del profesor — capítulos", variable: true },
+  { clave: "__profesorInicio", nombre: "👨‍🏫 Consejos del profesor — el arranque del libro", variable: true }
+];
+
 async function pasadaRevision(l, indice, motor){
   var cap = l.capitulos[indice];
   if (!palabras(cap.texto)) return;
@@ -2378,7 +2447,7 @@ async function pasadaRevision(l, indice, motor){
   /* 1 · Lector 0 + anti IA */
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
-    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: Revisa como LECTOR 0 (lector real y cruel, sin inflar notas) y detector de IA este " + f.singular + " " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "». Mide, señala y REESCRIBE el capítulo entero aplicando los arreglos (misma historia, mismo canon, mejor texto). Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
+    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
   ], 8192, { motor: motor, pedir: "la revisión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   var r = parsearRevision(resp);
   if (typeof r.nota !== "number") throw new Error("El Lector 0 no ha dado una nota legible en el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "».");
@@ -2391,7 +2460,7 @@ async function pasadaRevision(l, indice, motor){
   /* 2 · Corrector profesional */
   var respC = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
-    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: Actúa de CORRECTOR profesional sobre este " + f.singular + " " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: ortografía, puntuación, concordancias, repeticiones y frases rotas. Corrige el texto entero. Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
+    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
   ], 8192, { motor: motor, pedir: "la corrección del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   var rc = parsearCorrector(respC);
   if (typeof rc.nota === "number"){
@@ -2423,14 +2492,14 @@ async function medirTexto(l, indice, texto, motor){
   var f = FORMATOS[l.formato] || FORMATOS.novela;
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
-    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: Revisa como LECTOR 0 (lector real y cruel, sin inflar notas) y detector de IA este " + f.singular + " " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "». Mide, señala y REESCRIBE el capítulo entero aplicando los arreglos (misma historia, mismo canon, mejor texto). Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + texto }
+    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + texto }
   ], 8192, { motor: motor, pedir: "la nueva medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   var rev = parsearRevision(resp);
   var rc = { nota: null, fallos: null, corregido: "" };
   if (rev.revisado && palabras(rev.revisado) > 200){
     var respC = await chatLM([
       { role: "system", content: SISTEMA_ESCRITORA },
-      { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: Actúa de CORRECTOR profesional sobre este " + f.singular + " " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: ortografía, puntuación, concordancias, repeticiones y frases rotas. Corrige el texto entero. Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + rev.revisado }
+      { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + rev.revisado }
     ], 8192, { motor: motor, pedir: "el Corrector de la nueva versión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
     rc = parsearCorrector(respC);
   }
@@ -2441,16 +2510,7 @@ async function reescribirCapitulo(l, cap, indice, motor){
   var motivos = [];
   if (typeof cap.nota === "number" && cap.nota < NOTA_MINIMA_BUENA) motivos.push("el Lector 0 le ha dado un " + fmtNota(cap.nota) + "/5: no engancha, le falta vida y conflicto en escena");
   if (typeof cap.olor === "number" && cap.olor >= OLOR_MAXIMO_BUENO) motivos.push("huele a IA (" + Math.round(cap.olor) + "/100): frases genéricas y limpias, sin voz propia");
-  var encargo = fichaLibro(l) +
-    "\n\nBIBLIA:\n" + (l.biblia || "").slice(0, 2000) +
-    "\n\nESCALETA:\n" + (l.escaleta || "").slice(0, 2000) +
-    "\n\n=== CAPÍTULO A REESCRIBIR (" + f.singular + " " + (indice + 1) + ") ===\n" + cap.texto +
-    "\n\nTAREA: REESCRIBE ENTERO ese " + f.singular + ". Ha salido flojo: " + (motivos.join("; ") || "no da la talla") + "." +
-    "\n- Cuenta EXACTAMENTE los mismos hechos, en el mismo orden: no inventes giros ni cambies el argumento ni el canon." +
-    "\n- Lo que cambia es la VOZ: detalle físico concreto antes que ideas abstractas, frases largas que envuelven y una corta que corta, diálogo con subtexto, nada de frases de relleno ni de resumen." +
-    "\n- Que no huela a IA: evita las construcciones genéricas, los adverbios de manual y las listas de tres cosas; escribe como una persona con oficio." +
-    "\n- Largo: al menos " + Math.max(f.minimo, palabras(cap.texto)) + " palabras (objetivo " + objetivoDe(l) + "). No resumas: nárralo entero, escena a escena." +
-    "\n- Devuelve SOLO el texto del " + f.singular + ", sin título ni comentarios.";
+  var encargo = encargoReescritura(l, indice, cap, motivos);
   var resp = await chatLM([{ role: "system", content: SISTEMA_ESCRITORA }, { role: "user", content: encargo }], 8192,
     { motor: motor, pedir: "la reescritura del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   var s = String(resp || "").trim();
@@ -2885,19 +2945,27 @@ function pintarPrompts(){
   var busca = normNombre(($("prompts-buscar") || {}).value || "");
   lista.innerHTML = "";
   var total = 0;
-  if (grupo === "todos" || grupo === "sistema"){
-    if (!busca || normNombre("prompt base de la escritora sistema").indexOf(busca) >= 0){
-      total++;
-      var sisEd = estado.promptsEditados.__sistema;
-      lista.appendChild(itemPrompt({ clave: "__sistema", nombre: "🧠 El prompt base de la escritora", tipo: "sistema", texto: sisEd || SISTEMA_ORIGINAL, modificado: !!sisEd }));
-    }
+  function entra(nombre){ return !busca || normNombre(nombre).indexOf(busca) >= 0; }
+  if ((grupo === "todos" || grupo === "sistema") && entra("prompt base de la escritora sistema")){
+    total++;
+    var sisEd = estado.promptsEditados.__sistema;
+    lista.appendChild(itemPrompt({ clave: "__sistema", nombre: "🧠 El prompt base de la escritora", tipo: "sistema", modo: "variable", texto: sisEd || SISTEMA_ORIGINAL, modificado: !!sisEd }));
   }
-  if (grupo !== "sistema"){
+  if (grupo === "todos" || grupo === "taller"){
+    PROMPTS_TALLER.forEach(function(pt){
+      if (!entra(pt.nombre)) return;
+      total++;
+      var ed = estado.promptsEditados[pt.clave];
+      var texto = pt.variable ? (ed || originalPromptVariable(pt.clave)) : (ed || pt.defecto);
+      lista.appendChild(itemPrompt({ clave: pt.clave, nombre: pt.nombre, tipo: "taller", modo: pt.variable ? "variable" : "tarea", texto: texto, modificado: !!ed }));
+    });
+  }
+  if (grupo !== "sistema" && grupo !== "taller"){
     cargarPromptsGenero().forEach(function(c){
       if (grupo !== "todos" && c.tipo !== grupo) return;
-      if (busca && normNombre(c.nombre).indexOf(busca) < 0) return;
+      if (!entra(c.nombre)) return;
       total++;
-      lista.appendChild(itemPrompt({ clave: c.nombre, nombre: c.nombre, tipo: c.tipo, texto: c.prompt, modificado: !!c.modificado }));
+      lista.appendChild(itemPrompt({ clave: c.nombre, nombre: c.nombre, tipo: c.tipo, modo: "categoria", texto: c.prompt, modificado: !!c.modificado }));
     });
   }
   var cuenta = $("prompts-cuenta");
@@ -2906,7 +2974,7 @@ function pintarPrompts(){
 function itemPrompt(cfg){
   var div = document.createElement("div");
   div.className = "panel";
-  var etiquetas = { subgenero: "Género / subgénero", tematica: "Temática", tono: "Tono", sistema: "Sistema" };
+  var etiquetas = { subgenero: "Género / subgénero", tematica: "Temática", tono: "Tono", sistema: "Sistema", taller: "Revisiones y escritura" };
   div.innerHTML = '<p><b>' + esc(cfg.nombre) + '</b> <span class="chip">' + (etiquetas[cfg.tipo] || cfg.tipo) + '</span>' + (cfg.modificado ? ' <span class="chip hecho">Modificado por ti</span>' : '') + '</p>';
   var ta = document.createElement("textarea");
   ta.value = cfg.texto;
@@ -2919,13 +2987,9 @@ function itemPrompt(cfg){
   bG.textContent = "💾 Guardar este prompt";
   bG.addEventListener("click", function(){
     estado.promptsEditados = estado.promptsEditados || {};
-    if (cfg.clave === "__sistema"){
-      estado.promptsEditados.__sistema = ta.value;
-      SISTEMA_ESCRITORA = ta.value;
-    } else {
-      estado.promptsEditados[cfg.clave] = ta.value;
-      promptsGeneroCache = null;
-    }
+    estado.promptsEditados[cfg.clave] = ta.value;
+    if (cfg.modo === "variable") aplicarPromptVariable(cfg.clave, ta.value);
+    if (cfg.modo === "categoria") promptsGeneroCache = null;
     guardarEstado();
     pintarPrompts();
   });
@@ -2935,13 +2999,9 @@ function itemPrompt(cfg){
     bR.className = "btn";
     bR.textContent = "↩ Volver al original";
     bR.addEventListener("click", function(){
-      if (cfg.clave === "__sistema"){
-        delete estado.promptsEditados.__sistema;
-        SISTEMA_ESCRITORA = SISTEMA_ORIGINAL;
-      } else {
-        delete estado.promptsEditados[cfg.clave];
-        promptsGeneroCache = null;
-      }
+      delete estado.promptsEditados[cfg.clave];
+      if (cfg.modo === "variable") aplicarPromptVariable(cfg.clave, originalPromptVariable(cfg.clave));
+      if (cfg.modo === "categoria") promptsGeneroCache = null;
       guardarEstado();
       pintarPrompts();
     });
@@ -4424,7 +4484,10 @@ function pintarMotores(){
 }
 function init(){
   cargarEstado();
-  if (estado.promptsEditados && typeof estado.promptsEditados.__sistema === "string" && estado.promptsEditados.__sistema.trim()) SISTEMA_ESCRITORA = estado.promptsEditados.__sistema;
+  ["__sistema", "__profesorRevision", "__guia8", "__profesorPreparacion", "__profesorCapitulo", "__profesorInicio"].forEach(function(k){
+    var v = estado.promptsEditados && estado.promptsEditados[k];
+    if (typeof v === "string" && v.trim()) aplicarPromptVariable(k, v);
+  });
   poblarFormulario();
   pintarMotores();
   document.querySelectorAll("nav#pestanas button").forEach(function(b){
