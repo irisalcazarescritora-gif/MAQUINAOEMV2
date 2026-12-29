@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v49-2026-12-29">
+<meta name="maquina-version" content="limpia-v51-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v49</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v51</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -2218,19 +2218,52 @@ function encargoCapitulo(l, indice){
 }
 
 /* ---------- Generar el paso abierto en pantalla ---------- */
+var SENALES_CARATULA = {
+  "gay (m/m)": { quien: "Los protagonistas son DOS HOMBRES adultos: que se note el vínculo entre ellos —miradas que se buscan, cercanía, una mano a punto de tocar la otra—, sin caricatura y sin tópicos de escaparate.", bandera: "la bandera del orgullo arcoíris" },
+  "lesbiana / safica": { quien: "Las protagonistas son DOS MUJERES adultas: que se note el vínculo entre ellas —miradas que se buscan, cercanía, una mano a punto de tocar la otra—, sin caricatura y sin tópicos de escaparate.", bandera: "la bandera lésbica (franjas naranja, blanca y rosa)" },
+  "bisexual / pansexual": { quien: "El deseo entre los protagonistas no se limita a un solo género: la escena lo respira sin explicarlo, con química entre quienes salen.", bandera: "la bandera bisexual (franjas rosa, morada y azul)" },
+  "trans masculino": { quien: "El protagonista es un HOMBRE trans adulto, presentado como el hombre que es: la escena va de su deseo y su historia, no de su cuerpo como rareza.", bandera: "la bandera trans (franjas azul claro, rosa y blanca)" },
+  "trans femenino": { quien: "La protagonista es una MUJER trans adulta, presentada como la mujer que es: la escena va de su deseo y su historia, no de su cuerpo como rareza.", bandera: "la bandera trans (franjas azul claro, rosa y blanca)" },
+  "no binario / genero fluido": { quien: "El protagonismo es de expresión libre, sin encasillar: la escena juega con esa libertad y se nota en la ropa, el gesto y la actitud.", bandera: "la bandera no binaria (franjas amarilla, blanca, morada y negra)" },
+  "queer": { quien: "El vínculo protagonista es diverso y se muestra con naturalidad, sin explicarlo: la escena lo cuenta sola.", bandera: "la bandera del orgullo arcoíris" },
+  "poliamor": { quien: "El vínculo es entre TRES adultos (o los que lo formen), con química entre todos y en igualdad: nadie es el adorno de nadie.", bandera: "la bandera del poliamor (franjas azul, roja y negra)" },
+  "asexual / arromantico": { quien: "El vínculo que manda es de compañía y afecto profundo, sin carga erótica: cercanía de la que sostiene, no de la que desea.", bandera: "la bandera asexual (franjas negra, gris, blanca y morada)" },
+  "heterosexual": { quien: "Los protagonistas son UNA MUJER Y UN HOMBRE adultos, con química evidente entre los dos.", bandera: "" }
+};
 function generarPromptCaratula(l){
-  var generos = ((l.generos || []).concat(l.subgeneros || [])).join(", ") || "novela";
+  var nombres = (l.generos || []).concat(l.subgeneros || []).concat(l.tematicas || []);
   var deQue = String(l.sinopsis || l.premisa || l.idea || "").replace(/\s+/g, " ").slice(0, 300);
+  var tono = l.tonoSexual || "";
+  var picante = /explícito|sugerente|tensión/i.test(tono);
   var lineas = [
-    "Portada de novela para Amazon KDP, vertical, 1600 × 2560 píxeles, una sola imagen, sin marcas de agua.",
-    "Título, grande y perfectamente legible: «" + (l.titulo || "Sin título") + "»",
+    "Portada de novela para Amazon KDP, vertical, 1600 × 2560 píxeles, una sola imagen, sin marcas de agua. Tiene que VENDER el libro en miniatura: quien la vea entre cien portadas tiene que entender de qué va en un segundo y querer abrirla.",
+    "Título, enorme y perfectamente legible incluso en miniatura: «" + (l.titulo || "Sin título") + "»",
     "Autores, bajo el título, exactamente así: Iris Alcázar y David Fernández",
-    "Género: " + generos + ". Tono del libro: " + (l.tonoSexual || "sin escenas sexuales") + ".",
-    deQue ? ("De qué va: " + deQue) : "",
-    "Mezcla visual de la casa: que se note la risa de la comedia y un punto de inquietud, como una foto que sonríe con un diente torcido; si el libro es picante, tensión visible entre los personajes; nunca triste ni de miedo a solas.",
-    "El texto de la portada, palabra por palabra como está escrito aquí, sin cambiar ni una letra."
+    "El texto de la portada, palabra por palabra como está escrito aquí, sin cambiar ni una letra.",
+    "",
+    "LA ESCENA (una sola, con un solo foco grande):",
+    deQue ? ("- De qué va el libro: " + deQue) : "",
+    "- Géneros y temáticas: " + (nombres.join(", ") || "novela") + ". Que la escena lo cuente de un vistazo, sin necesidad de leer el título para saber de qué va."
   ];
-  return lineas.filter(function(x){ return x; }).join("\n");
+  (l.tematicas || []).forEach(function(t){
+    var s = SENALES_CARATULA[normNombre(t)];
+    if (!s) return;
+    lineas.push("- " + s.quien);
+    if (s.bandera) lineas.push("- LA BANDERA: en la esquina inferior derecha, pequeña y nítida, " + s.bandera + ", bien visible pero sin tapar la escena. Es la señal de la temática: tiene que estar y se tiene que ver.");
+  });
+  lineas.push(picante
+    ? "- Tono " + tono + ": tensión sexual VISIBLE entre los protagonistas —miradas que se comen, bocas cerca, manos que dudan—; sugerida siempre, explícita nunca."
+    : "- Tono " + (tono || "sin escenas sexuales") + ": sin carga erótica; la fuerza va en la emoción del género.");
+  lineas.push(
+    "",
+    "REGLAS DE VENTA (lo que hace que la gente toque la portada):",
+    "- Un solo foco visual grande. Nada de collage, nada de escenas pequeñas mezcladas, nada de fondos recargados.",
+    "- Contraste fuerte y los colores propios del género: la portada se reconoce a tres metros y en la lista de Amazon en pequeño.",
+    "- Si salen rostros, miran con intención —a cámara o entre ellos—: nada de caras neutras de catálogo.",
+    "- La emoción del género manda: la risa si es comedia, la inquietud si es misterio o terror, el deseo si es romance; y siempre un detalle gancho que haga preguntar «¿y esto qué es?». Nunca una portada triste o de miedo a solas si el libro no va de eso.",
+    "- Nada de desnudos ni de sexo explícito en la imagen: Amazon rechaza esas portadas. La tensión se sugiere, no se enseña."
+  );
+  return lineas.filter(function(x){ return x !== ""; }).join("\n");
 }
 async function generarPaso(){
   var l = libroActual(); if (!l) return;
@@ -3024,26 +3057,39 @@ function pintarPrompts(){
   lista.innerHTML = "";
   var total = 0;
   function entra(nombre){ return !busca || normNombre(nombre).indexOf(busca) >= 0; }
+  function cabeceraGrupo(texto){
+    var h = document.createElement("h3");
+    h.textContent = texto;
+    h.style.margin = "20px 0 4px";
+    lista.appendChild(h);
+  }
   if ((grupo === "todos" || grupo === "sistema") && entra("prompt base de la escritora sistema")){
+    if (grupo === "todos") cabeceraGrupo("🧠 El prompt base");
     total++;
     var sisEd = estado.promptsEditados.__sistema;
     lista.appendChild(itemPrompt({ clave: "__sistema", nombre: "🧠 El prompt base de la escritora", tipo: "sistema", modo: "variable", texto: sisEd || SISTEMA_ORIGINAL, modificado: !!sisEd, anterior: TALLER_ANTERIORES.__sistema || null }));
   }
+  if (grupo !== "sistema" && grupo !== "taller"){
+    var cats = cargarPromptsGenero();
+    [["subgenero", "📚 Géneros y subgéneros"], ["tematica", "🎭 Temáticas"], ["tono", "🎚 Tonos"]].forEach(function(g){
+      if (grupo !== "todos" && grupo !== g[0]) return;
+      var deEste = cats.filter(function(c){ return c.tipo === g[0] && entra(c.nombre); });
+      if (!deEste.length) return;
+      if (grupo === "todos") cabeceraGrupo(g[1]);
+      deEste.forEach(function(c){
+        total++;
+        lista.appendChild(itemPrompt({ clave: c.nombre, nombre: c.nombre, tipo: c.tipo, modo: "categoria", texto: c.prompt, modificado: !!c.modificado, anterior: cargarVersionesCasa()[c.nombre] || null }));
+      });
+    });
+  }
   if (grupo === "todos" || grupo === "taller"){
+    if (grupo === "todos" && PROMPTS_TALLER.some(function(pt){ return entra(pt.nombre); })) cabeceraGrupo("🔍 Revisiones y escritura (el taller)");
     PROMPTS_TALLER.forEach(function(pt){
       if (!entra(pt.nombre)) return;
       total++;
       var ed = estado.promptsEditados[pt.clave];
       var texto = pt.variable ? (ed || originalPromptVariable(pt.clave)) : (ed || pt.defecto);
       lista.appendChild(itemPrompt({ clave: pt.clave, nombre: pt.nombre, tipo: "taller", modo: pt.variable ? "variable" : "tarea", texto: texto, modificado: !!ed, anterior: TALLER_ANTERIORES[pt.clave] || null }));
-    });
-  }
-  if (grupo !== "sistema" && grupo !== "taller"){
-    cargarPromptsGenero().forEach(function(c){
-      if (grupo !== "todos" && c.tipo !== grupo) return;
-      if (!entra(c.nombre)) return;
-      total++;
-      lista.appendChild(itemPrompt({ clave: c.nombre, nombre: c.nombre, tipo: c.tipo, modo: "categoria", texto: c.prompt, modificado: !!c.modificado, anterior: cargarVersionesCasa()[c.nombre] || null }));
     });
   }
   var cuenta = $("prompts-cuenta");
