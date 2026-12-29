@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v58-2026-12-29">
+<meta name="maquina-version" content="limpia-v59-2026-12-29">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v58</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v59</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -458,7 +458,7 @@
     </div>
     <div class="panel">
       <h3>🗣 Dale una orden al libro entero</h3>
-      <p>Para un libro ya terminado y revisado: escribe con tus palabras el cambio que quieres —«tira más para el humor», «más tensión», «más oscuro», «más ternura»— y la Máquina reescribirá todos los capítulos con esa orden. La historia no se toca: mismos hechos, mismos personajes, mismas escenas; lo que cambia es el aire. Después, cada capítulo se vuelve a medir y a corregir como siempre.</p>
+      <p>Para un libro ya terminado y revisado: escribe con tus palabras el cambio que quieres —«tira más para el humor», «más tensión», «más oscuro», «más ternura»— y la Máquina la aplicará capítulo a capítulo SIN reescribirlos: devuelve cada capítulo casi palabra por palabra, tocando solo los momentos donde entra tu orden —una réplica, una reacción, un detalle—. Si una transformación cambia demasiado el texto, la Máquina la rechaza y se queda con el original. La historia no se toca: mismos hechos, mismos personajes, mismas escenas. Después, cada capítulo se vuelve a medir.</p>
       <label>Tu orden para este libro
         <textarea id="libro-orden" rows="3" placeholder="Ej.: tira más para el humor, que se note en cada página"></textarea>
       </label>
@@ -471,6 +471,14 @@
         <button class="btn" id="btn-libro-orden-solo">⏩ Solo este libro: pausa todo lo demás y ponte con este</button>
       </div>
       <p>El botón de arriba del todo aplica la orden y el libro espera su turno en la cola. El de «Solo este libro» es el que manda: lo para todo, y la Máquina se pone solo con este hasta terminarlo.</p>
+    </div>
+    <div class="panel">
+      <h3>🛡 Protección del libro</h3>
+      <p>Para un libro ya terminado y revisado a fondo: con la protección puesta, la Máquina puede medirlo y aplicar tus órdenes, pero NO reescribirá ni sustituirá ningún capítulo por su cuenta, aunque una medición lo dé flojo. Las notas quedan anotadas para que decidas tú.</p>
+      <p id="libro-protegido-estado"></p>
+      <div class="fila">
+        <button class="btn" id="btn-libro-proteger">🛡 Poner o quitar la protección</button>
+      </div>
     </div>
     <div class="panel">
       <h3>📖 Sinopsis (el resumen de contraportada)</h3>
@@ -2594,7 +2602,7 @@ async function pasadaTransformarCapitulo(l, indice, motor){
   try {
     resp = await chatLM([
       { role: "system", content: SISTEMA_ESCRITORA },
-      { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\nLA ORDEN DE DAVID PARA ESTE LIBRO:\n«" + l.transformarOrden + "»\n\nTAREA: reescribe el capítulo " + (indice + 1) + " entero aplicando esa orden a fondo: que se NOTE en cada página, no un retoque tímido. Mantén intactos los hechos, los personajes, los nombres y lo que pasa en cada escena: lo que cambia es el tono, la entonación y la manera de contarlo, no la historia. Conserva un tamaño parecido al del capítulo (no lo acortes). Devuelve SOLO el capítulo reescrito, entre estas dos líneas exactas:\n=== CAPÍTULO REESCRIBIDO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
+      { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\nLA ORDEN DE DAVID PARA ESTE LIBRO:\n«" + l.transformarOrden + "»\n\nTAREA: aplica la orden de David a este capítulo SIN reescribirlo. Devuélvelo CASI PALABRA POR PALABRA, idéntico al original, tocando SOLO los momentos concretos donde entra la orden: una réplica, una reacción, un detalle, un remate. Como mucho puede cambiar una frase de cada cinco; todas las demás quedan exactamente iguales, en el mismo orden y con las mismas palabras. Los hechos, los personajes, los nombres y lo que pasa en cada escena no se tocan, y el tamaño queda parecido (no lo acortes). Si un trozo ya cumple la orden o ya funciona, no lo toques. Devuelve SOLO el capítulo, entre estas dos líneas exactas:\n=== CAPÍTULO REESCRIBIDO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
     ], 8192, { motor: motor, pedir: "la transformación del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   } catch (eT) {
     registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la transformación ha fallado (" + (eT && eT.message ? eT.message : "error") + "); lo dejo como estaba y lo reintento en la siguiente pasada.");
@@ -2605,11 +2613,20 @@ async function pasadaTransformarCapitulo(l, indice, motor){
   }
   var m = /=== CAPÍTULO REESCRIBIDO ===([\s\S]*?)=== FIN ===/.exec(resp || "");
   var nuevoTexto = m ? m[1].trim() : "";
-  if (palabras(nuevoTexto) > 200){
+  var conservado = palabras(nuevoTexto) > 200 ? conservacionTexto(cap.texto, nuevoTexto) : 0;
+  if (palabras(nuevoTexto) > 200 && conservado >= 0.6){
     cap.texto = nuevoTexto;
     cap.nota = null; cap.olor = null; cap.notaC = null; cap.fallosC = null; cap.senales = "";
     cap.porTransformar = false;
-    registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: transformado con tu orden («" + l.transformarOrden + "»). Se volverá a medir y corregir.");
+    registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: transformado con tu orden («" + l.transformarOrden + "»), tocando solo los momentos: el " + Math.round(conservado * 100) + " % del texto queda tal cual. Se volverá a medir.");
+  } else if (palabras(nuevoTexto) > 200){
+    cap.intentosTransformar = (cap.intentosTransformar || 0) + 1;
+    if (cap.intentosTransformar >= 2){
+      cap.porTransformar = false;
+      registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la transformación cambiaba demasiado el texto (solo quedaba tal cual el " + Math.round(conservado * 100) + " %): me quedo con el capítulo original y sigo con los demás.");
+    } else {
+      registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la transformación cambiaba demasiado el texto (solo quedaba tal cual el " + Math.round(conservado * 100) + " %): lo reintento pidiendo que toque menos.");
+    }
   } else {
     cap.intentosTransformar = (cap.intentosTransformar || 0) + 1;
     if (cap.intentosTransformar >= 2){
@@ -2621,21 +2638,64 @@ async function pasadaTransformarCapitulo(l, indice, motor){
   }
   guardarEstado();
 }
+/* Cordura del juez: una medición muy corta o con sellos extremos no es fiable. */
+function medicionSospechosa(resp, r){
+  if (!r || typeof r.nota !== "number") return false;
+  if (palabras(resp) < 150) return true;
+  if (r.nota <= 0.5 && typeof r.olor === "number" && r.olor >= 90) return true;
+  return false;
+}
+/* Cuánto del texto original sigue tal cual en el nuevo (de 0 a 1):
+   cuenta las frases del original que aparecen intactas en el texto nuevo. */
+function conservacionTexto(original, nuevo){
+  function norm(s){ return String(s || "").toLowerCase().replace(/[^a-záéíóúñü0-9 ]/gi, " ").replace(/\s+/g, " ").trim(); }
+  var frases = String(original || "").split(/(?<=[.!?…])\s+|\n+/).map(norm).filter(function(x){ return x.split(" ").length >= 4; });
+  var textoNuevo = norm(nuevo);
+  if (frases.length >= 5){
+    var quedan = 0;
+    frases.forEach(function(f){ if (textoNuevo.indexOf(f) >= 0) quedan++; });
+    return quedan / frases.length;
+  }
+  var po = {}, pn = {};
+  norm(original).split(" ").forEach(function(w){ if (w) po[w] = (po[w] || 0) + 1; });
+  norm(nuevo).split(" ").forEach(function(w){ if (w) pn[w] = (pn[w] || 0) + 1; });
+  var total = 0, comun = 0;
+  Object.keys(po).forEach(function(w){ total += po[w]; comun += Math.min(po[w], pn[w] || 0); });
+  return total ? comun / total : 0;
+}
 async function pasadaRevision(l, indice, motor){
   var cap = l.capitulos[indice];
   if (!palabras(cap.texto)) return;
   var f = FORMATOS[l.formato] || FORMATOS.novela;
   /* 1 · Lector 0 + anti IA */
+  var encargoL0 = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto;
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
-    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
+    { role: "user", content: encargoL0 }
   ], 8192, { motor: motor, pedir: "la revisión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   var r = parsearRevision(resp);
   if (typeof r.nota !== "number") throw new Error("El Lector 0 no ha dado una nota legible en el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "».");
+  if (medicionSospechosa(resp, r)){
+    registroAnadir("⚠ La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido muy corta o con sellos extremos (" + fmtNota(r.nota) + "/5, olor " + (typeof r.olor === "number" ? Math.round(r.olor) : "?") + "/100): la pido otra vez, con calma.");
+    var respL0b = await chatLM([
+      { role: "system", content: SISTEMA_ESCRITORA },
+      { role: "user", content: encargoL0 + "\n\nOJO: tu medición anterior ha salido muy corta o con sellos extremos. Lee el capítulo ENTERO con calma y mide de verdad: la nota y el olor que este texto merece, ni regalados ni hundidos." }
+    ], 8192, { motor: motor, pedir: "otra vez la revisión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    var rL0b = parsearRevision(respL0b);
+    if (typeof rL0b.nota === "number"){
+      r = rL0b; resp = respL0b;
+      if (medicionSospechosa(respL0b, rL0b)){
+        cap.medicionDudosa = true;
+        registroAnadir("⚠ La segunda medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» también ha salido rara: queda anotada como NO FIABLE y no podrá mandar reescribir el capítulo.");
+      } else delete cap.medicionDudosa;
+    } else {
+      cap.medicionDudosa = true;
+    }
+  } else delete cap.medicionDudosa;
   cap.nota = r.nota;
   cap.olor = r.olor;
   cap.senales = r.senales || "";
-  if (r.revisado && palabras(r.revisado) > 200) cap.texto = r.revisado;
+  if (!l.protegido && r.revisado && palabras(r.revisado) > 200) cap.texto = r.revisado;
   guardarEstado();
   registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100.");
   /* 2 · Corrector profesional */
@@ -2647,14 +2707,18 @@ async function pasadaRevision(l, indice, motor){
   if (typeof rc.nota === "number"){
     cap.notaC = rc.nota;
     cap.fallosC = rc.fallos;
-    if (rc.corregido && palabras(rc.corregido) > 200 && rc.nota >= (cap.notaC || 0)) cap.texto = rc.corregido;
+    if (!l.protegido && rc.corregido && palabras(rc.corregido) > 200 && rc.nota >= (cap.notaC || 0)) cap.texto = rc.corregido;
     guardarEstado();
     registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Corrector " + fmtNota(cap.notaC) + "/5, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos.");
   }
   sesion.capsRevisados++;
   sesion.palabrasRevisadas += palabras(cap.texto);
   if (tareaCont && tareaCont.tarea === "revisar") tareaCont.capsHechos++;
-  await mejorarCapituloSiFlojo(l, indice, motor);
+  if (l.protegido){
+    if (capituloFlojo(cap)) registroAnadir("🛡 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la medición lo da flojo, pero el libro está PROTEGIDO: no lo reescribo. La nota queda anotada para que decidas tú.");
+  } else {
+    await mejorarCapituloSiFlojo(l, indice, motor);
+  }
 }
 
 /* Si un capítulo sale flojo, se reescribe y se vuelve a medir,
@@ -2666,16 +2730,29 @@ function puntuacionCap(cap){
   return (typeof cap.nota === "number" ? cap.nota : 0) * 100 - (typeof cap.olor === "number" ? cap.olor : 100);
 }
 function capituloFlojo(cap){
+  if (cap.medicionDudosa) return false;
   return (typeof cap.nota === "number" && cap.nota < NOTA_MINIMA_BUENA) ||
          (typeof cap.olor === "number" && cap.olor >= OLOR_MAXIMO_BUENO);
 }
 async function medirTexto(l, indice, texto, motor){
   var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var encargoM = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + texto;
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
-    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + texto }
+    { role: "user", content: encargoM }
   ], 8192, { motor: motor, pedir: "la nueva medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   var rev = parsearRevision(resp);
+  if (medicionSospechosa(resp, rev)){
+    var respMb = await chatLM([
+      { role: "system", content: SISTEMA_ESCRITORA },
+      { role: "user", content: encargoM + "\n\nOJO: tu medición anterior ha salido muy corta o con sellos extremos. Lee el capítulo ENTERO con calma y mide de verdad: la nota y el olor que este texto merece, ni regalados ni hundidos." }
+    ], 8192, { motor: motor, pedir: "otra vez la nueva medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    var revMb = parsearRevision(respMb);
+    if (typeof revMb.nota === "number"){
+      rev = revMb; resp = respMb;
+      if (medicionSospechosa(respMb, revMb)) rev.dudosa = true;
+    } else rev.dudosa = true;
+  }
   var rc = { nota: null, fallos: null, corregido: "" };
   if (rev.revisado && palabras(rev.revisado) > 200){
     var respC = await chatLM([
@@ -2699,6 +2776,7 @@ async function reescribirCapitulo(l, cap, indice, motor){
   return s;
 }
 async function mejorarCapituloSiFlojo(l, indice, motor){
+  if (l.protegido) return;
   var cap = l.capitulos[indice];
   var intentos = 0;
   while (capituloFlojo(cap) && intentos < MAX_REESCRITURAS){
@@ -2722,8 +2800,12 @@ async function mejorarCapituloSiFlojo(l, indice, motor){
       return;
     }
     var textoFinal = (m.rc.corregido && palabras(m.rc.corregido) > 200) ? m.rc.corregido : ((m.rev.revisado && palabras(m.rev.revisado) > 200) ? m.rev.revisado : nuevoTexto);
+    if (m.rev.dudosa){
+      registroAnadir("♻ La medición de la reescritura del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» no es fiable (muy corta o extrema): me quedo con la versión que había.");
+      return;
+    }
     var candidato = { nota: m.rev.nota, olor: m.rev.olor, notaC: m.rc.nota, fallosC: m.rc.fallos };
-    if (puntuacionCap(candidato) > puntuacionCap(cap)){
+    if (puntuacionCap(candidato) > puntuacionCap(cap) + 50){
       cap.texto = textoFinal;
       cap.nota = m.rev.nota;
       cap.olor = m.rev.olor;
@@ -2737,7 +2819,7 @@ async function mejorarCapituloSiFlojo(l, indice, motor){
       sesion.palabrasRevisadas += palabras(cap.texto);
       registroAnadir("♻ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» mejorado y guardado: Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? cap.olor : "?") + "/100, Corrector " + fmtNota(cap.notaC) + "/5.");
     } else {
-      registroAnadir("♻ La reescritura del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» no ha mejorado la nota (Lector 0 " + fmtNota(m.rev.nota) + "/5, olor " + (typeof m.rev.olor === "number" ? m.rev.olor : "?") + "/100): me quedo con la versión anterior, que era mejor.");
+      registroAnadir("♻ La reescritura del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» no ha mejorado la nota lo bastante (hace falta medio punto claro de ventaja) (Lector 0 " + fmtNota(m.rev.nota) + "/5, olor " + (typeof m.rev.olor === "number" ? m.rev.olor : "?") + "/100): me quedo con la versión anterior, que era mejor.");
       return;
     }
   }
@@ -3582,6 +3664,8 @@ function pintarLibro(){
   $("libro-pag-sinopsis").value = l.sinopsis || "";
   $("libro-pag-prompt").value = l.promptCaratula || generarPromptCaratula(l);
   var ordTa = $("libro-orden"); if (ordTa && document.activeElement !== ordTa) ordTa.value = l.transformarOrden || "";
+  var protE = $("libro-protegido-estado");
+  if (protE) protE.textContent = l.protegido ? "🛡 Este libro está PROTEGIDO: la Máquina puede medirlo y aplicar tus órdenes, pero no reescribirá ni sustituirá ningún capítulo por su cuenta." : "Este libro no está protegido: si un capítulo sale flojo en una medición, la Máquina lo reescribe sola.";
   var ordEst = $("libro-orden-estado");
   if (ordEst) ordEst.textContent = textoEstadoOrden(l);
   var zc = $("libro-pag-caps");
@@ -5052,6 +5136,13 @@ function init(){
     (l.capitulos || []).forEach(function(c){ c.porTransformar = false; });
     guardarEstado();
     reconstruirColas();
+    pintarLibro();
+  });
+  cable("btn-libro-proteger", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.protegido = !l.protegido;
+    guardarEstado();
+    registroAnadir(l.protegido ? "🛡 «" + (l.titulo || "Sin título") + "» queda PROTEGIDO: se puede medir y aplicar órdenes, pero ningún capítulo se reescribirá sin tu permiso." : "«" + (l.titulo || "Sin título") + "» ya no está protegido: la cadena de revisión vuelve a funcionar entera.");
     pintarLibro();
   });
   cable("btn-informe", "click", pintarInforme);
