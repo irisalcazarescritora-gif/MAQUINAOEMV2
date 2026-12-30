@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v79-2026-12-30">
+<meta name="maquina-version" content="limpia-v81-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v79</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v81</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -316,6 +316,7 @@
       <div class="fila">
         <button class="btn" id="btn-exportar">⬇ Descargar copia (libros y prompts)</button>
         <button class="btn btn-principal" id="btn-importar">⬆ Subir copia guardada</button>
+        <button class="btn" id="btn-rescatar">🛟 Rescatar mi trabajo</button>
       </div>
       <input type="file" id="f-importar" accept=".json" class="oculto">
       <div id="mensaje-biblio"></div>
@@ -1179,7 +1180,26 @@ function estadoVacio(){
     modoEscaneoDoble: false
   };
 }
+var ultimoAvisoGuardia = 0;
+function librosEnGuardadoPrevio(){
+  try {
+    var t = localStorage.getItem(CLAVE_ESTADO);
+    if (!t) return 0;
+    var d = JSON.parse(t);
+    return (d && Array.isArray(d.libros)) ? d.libros.length : 0;
+  } catch (e) { return 0; }
+}
 function guardarEstado(){
+  /* LA GUARDIA (v80): el vacío nunca pisa a los libros. Si la Máquina está
+     vacía pero la copia guardada tiene libros, este guardado no escribe
+     nada en ningún sitio: ni navegador, ni emergencia, ni disco. */
+  if (estado && Array.isArray(estado.libros) && !estado.libros.length && librosEnGuardadoPrevio() > 0){
+    if (Date.now() - ultimoAvisoGuardia > 60000){
+      ultimoAvisoGuardia = Date.now();
+      registroAnadir("🛡 Guardado bloqueado: la Máquina está vacía pero tu copia guardada tiene libros. No escribo el vacío encima.");
+    }
+    return;
+  }
   try { estado._guardadoEn = Date.now(); } catch (e) {}
   try { localStorage.setItem(CLAVE_ESTADO, JSON.stringify(estado)); } catch (e) {}
   guardarEmergencia();
@@ -2435,13 +2455,23 @@ function poseDeCaratula(l){
 }
 function generarPromptCaratula(l){
   var nombres = (l.generos || []).concat(l.subgeneros || []).concat(l.tematicas || []);
-  var deQue = String(l.sinopsis || l.premisa || l.idea || "").replace(/\s+/g, " ").slice(0, 300);
+  var deQue = String(l.sinopsis || l.premisa || l.idea || "").replace(/\s+/g, " ").slice(0, 320);
+  if (deQue.length >= 320){ var corteQ = deQue.lastIndexOf(" "); if (corteQ > 200) deQue = deQue.slice(0, corteQ); }
+  var tituloLibro = String(l.titulo || "Sin título").trim();
+  var conTexto = !!l.portadaSinTitulo;
   var tono = l.tonoSexual || "";
   var picante = /explícito|sugerente|tensión/i.test(tono);
   var lineas = [
     "Portada de novela para Amazon KDP, vertical, 1600 × 2560 píxeles, una sola imagen, sin marcas de agua. Tiene que VENDER el libro en miniatura: quien la vea entre cien portadas tiene que entender de qué va en un segundo y querer abrirla.",
-    "SIN NINGÚN TEXTO en la imagen: ni título, ni autores, ni una sola letra o número en ninguna parte. La tipografía la pone después la Máquina de escribir, con letras de verdad; las letras dibujadas por una IA salen torcidas o cambiadas.",
-    "Deja el tercio superior de la imagen tranquilo y algo más oscuro —cielo, pared, sombra—, sin caras ni el foco principal de la escena: ahí irá el título, que lo escribe la Máquina.",
+    conTexto
+      ? "EL TÍTULO VA DIBUJADO EN LA IMAGEN: en el tercio superior, en letras grandes, gruesas y perfectamente legibles, exactamente así, letra a letra, sin cambiar ni una: «" + tituloLibro + "»."
+      : "SIN NINGÚN TEXTO en la imagen: ni título, ni autores, ni una sola letra o número en ninguna parte. La tipografía la pone después la Máquina de escribir, con letras de verdad; las letras dibujadas por una IA salen torcidas o cambiadas.",
+    conTexto
+      ? "LA FIRMA VA DIBUJADA EN LA IMAGEN: al pie de la portada, en una sola línea, exactamente así, letra a letra: «Iris Alcázar y David Fernández». Alcázar y Fernández llevan su acento; no cambies ni una letra."
+      : "EL TÍTULO DEL LIBRO ES «" + tituloLibro + "» Y LA FIRMA ES «Iris Alcázar y David Fernández»: los escribe la Máquina, el título arriba y la firma al pie. No los dibujes, pero deja sitio para los dos.",
+    conTexto
+      ? "El tercio superior lo ocupa el título dibujado: la escena empieza debajo, sin caras ni el foco principal pegados a lo alto."
+      : "Deja el tercio superior de la imagen tranquilo y algo más oscuro —cielo, pared, sombra—, sin caras ni el foco principal de la escena: ahí irá el título, que lo escribe la Máquina. Deja también una franja tranquila al pie para la firma.",
     "",
     "LA ESCENA (una sola, con un solo foco grande):",
     deQue ? ("- De qué va el libro: " + deQue) : "",
@@ -2466,7 +2496,9 @@ function generarPromptCaratula(l){
     "- Contraste fuerte y los colores propios del género: la portada se reconoce a tres metros y en la lista de Amazon en pequeño.",
     "- Si salen rostros, miran con intención —a cámara o entre ellos—: nada de caras neutras de catálogo.",
     "- La emoción del género manda: la risa si es comedia, la inquietud si es misterio o terror, el deseo si es romance; y siempre un detalle gancho que haga preguntar «¿y esto qué es?». Nunca una portada triste o de miedo a solas si el libro no va de eso.",
-    "- Cero letras dentro de la escena: nada de carteles, letreros, libros con título, periódicos ni pantallas con texto.",
+    conTexto
+      ? "- Cero letras dentro de la escena aparte del título y la firma: nada de carteles, letreros, libros con título, periódicos ni pantallas con texto."
+      : "- Cero letras dentro de la escena: nada de carteles, letreros, libros con título, periódicos ni pantallas con texto.",
     "- Nada de desnudos ni de sexo explícito en la imagen: Amazon rechaza esas portadas. La tensión se sugiere, no se enseña."
   );
   return lineas.filter(function(x){ return x !== ""; }).join("\n");
@@ -5157,6 +5189,16 @@ function datosParaGuardar(){
 }
 function guardarEmergencia(){
   if (!estado) return;
+  if (Array.isArray(estado.libros) && !estado.libros.length){
+    /* Con la Máquina vacía, la emergencia solo se escribe si la que hay
+       guardada también está vacía: nunca se pisa una emergencia con libros. */
+    idbLeer("emergencia").then(function(em){
+      var n = 0;
+      try { var d = JSON.parse(em || "null"); n = (d && Array.isArray(d.libros)) ? d.libros.length : 0; } catch (e) {}
+      if (!n) idbPoner("emergencia", JSON.stringify(datosParaGuardar()));
+    }).catch(function(){});
+    return;
+  }
   idbPoner("emergencia", JSON.stringify(datosParaGuardar()));
 }
 function programarGuardadoDisco(){
@@ -5166,6 +5208,18 @@ function programarGuardadoDisco(){
 }
 async function escribirEnDisco(){
   if (!manijaTrabajo) return;
+  if (estado && Array.isArray(estado.libros) && !estado.libros.length){
+    try {
+      var f0 = await manijaTrabajo.getFile();
+      if (f0 && f0.size){
+        var d0 = JSON.parse(await f0.text());
+        if (d0 && Array.isArray(d0.libros) && d0.libros.length){
+          registroAnadir("🛡 No he guardado en el disco: tu archivo tiene " + d0.libros.length + " libro(s) y la Máquina está vacía. No escribo el vacío encima.");
+          return;
+        }
+      }
+    } catch (e) {}
+  }
   try {
     var w = await manijaTrabajo.createWritable();
     await w.write(JSON.stringify(datosParaGuardar(), null, 1));
@@ -5185,6 +5239,10 @@ function pintarEstadoDisco(extra){
     : "<b>Archivo de trabajo:</b> sin conectar todavía. Sin él, tu trabajo vive solo dentro de este navegador.";
 }
 function aplicarDatosGuardados(datos){
+  if (datos && Array.isArray(datos.libros) && !datos.libros.length && estado && Array.isArray(estado.libros) && estado.libros.length){
+    registroAnadir("🛡 He rechazado una copia vacía: habría borrado tus " + estado.libros.length + " libro(s).");
+    return;
+  }
   var peAntes = (estado && estado.promptsEditados) || {};
   var pvAntes = (estado && estado.promptsVersiones) || {};
   var tAntes = (estado && estado._guardadoEn) || 0;
@@ -5202,9 +5260,9 @@ async function leerDelDiscoSiMasNuevo(){
     var file = await manijaTrabajo.getFile();
     if (!file || !file.size) return false;
     var datos = JSON.parse(await file.text());
-    var mio = 0;
-    try { var t = localStorage.getItem(CLAVE_ESTADO); if (t) mio = JSON.parse(t)._guardadoEn || 0; } catch (e) {}
-    if (datos && Array.isArray(datos.libros) && (datos._guardadoEn || 0) > mio){
+    var mio = 0, librosMios = 0;
+    try { var t = localStorage.getItem(CLAVE_ESTADO); if (t){ var dj = JSON.parse(t); mio = dj._guardadoEn || 0; librosMios = Array.isArray(dj.libros) ? dj.libros.length : 0; } } catch (e) {}
+    if (datos && Array.isArray(datos.libros) && datos.libros.length && (!librosMios || (datos._guardadoEn || 0) > mio)){
       aplicarDatosGuardados(datos);
       registroAnadir("Trabajo recuperado de tu archivo del disco: era más nuevo que lo que tenía el navegador.");
       return true;
@@ -5252,6 +5310,7 @@ async function recuperarAlAbrir(){
         var d = JSON.parse(em);
         if (d && Array.isArray(d.libros) && d.libros.length){
           aplicarDatosGuardados(d);
+          guardarEstado();
           registroAnadir("Trabajo rescatado de la copia de emergencia del navegador.");
         }
       } catch (e) {}
@@ -5262,12 +5321,52 @@ async function recuperarAlAbrir(){
     manijaTrabajo = previa;
     try {
       var permiso = await manijaTrabajo.queryPermission({ mode: "readwrite" });
-      if (permiso === "granted") await leerDelDiscoSiMasNuevo();
+      if (permiso === "granted"){ if (await leerDelDiscoSiMasNuevo()) guardarEstado(); }
       else registroAnadir("Tu archivo de trabajo sigue ahí, pero el navegador pide reconectarlo: toca «📁 Conectar el archivo de trabajo» en la Biblioteca.");
     } catch (e) {}
   }
   pintarEstadoDisco();
   pintarSiVisible();
+}
+async function rescatarManual(){
+  var candidatos = [];
+  try {
+    var em = await idbLeer("emergencia");
+    if (em){ var d = JSON.parse(em); if (d && Array.isArray(d.libros) && d.libros.length) candidatos.push({ de: "la copia de emergencia del navegador", datos: d }); }
+  } catch (e) {}
+  try {
+    if (!manijaTrabajo){ var previa = await idbLeer("manija-trabajo"); if (previa) manijaTrabajo = previa; }
+    if (manijaTrabajo){
+      var permiso = await manijaTrabajo.queryPermission({ mode: "readwrite" });
+      if (permiso !== "granted") permiso = await manijaTrabajo.requestPermission({ mode: "readwrite" });
+      if (permiso === "granted"){
+        var f = await manijaTrabajo.getFile();
+        if (f && f.size){ var dd = JSON.parse(await f.text()); if (dd && Array.isArray(dd.libros) && dd.libros.length) candidatos.push({ de: "tu archivo del disco", datos: dd }); }
+      }
+    }
+  } catch (e) {}
+  if (!candidatos.length){
+    mostrarModal("No he encontrado nada que rescatar",
+      "<p>Ni la copia de emergencia ni el archivo del disco tienen libros. Si tienes una copia descargada, súbela con «⬆ Subir copia guardada».</p>",
+      [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  candidatos.sort(function(a, b){ return (b.datos.libros.length - a.datos.libros.length) || ((b.datos._guardadoEn || 0) - (a.datos._guardadoEn || 0)); });
+  var mejor = candidatos[0];
+  if (estado && Array.isArray(estado.libros) && estado.libros.length >= mejor.datos.libros.length){
+    mostrarModal("No hace falta rescatar",
+      "<p>Tu Biblioteca ya tiene " + estado.libros.length + " libro(s), tantos o más que la mejor copia que he encontrado (" + mejor.datos.libros.length + ", de " + esc(mejor.de) + "). No toco nada.</p>",
+      [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  aplicarDatosGuardados(mejor.datos);
+  guardarEstado();
+  pintarBiblioteca();
+  pintarSiVisible();
+  registroAnadir("🛟 Trabajo rescatado a mano desde " + mejor.de + ": " + mejor.datos.libros.length + " libro(s).");
+  mostrarModal("Trabajo rescatado",
+    "<p>He recuperado <b>" + mejor.datos.libros.length + " libro(s)</b> desde " + esc(mejor.de) + ". Ya están en tu Biblioteca.</p>",
+    [{ texto: "Vale", clase: "btn-principal" }]);
 }
 function hibernar(){
   var datos = JSON.stringify({ maquina: "limpia-hibernacion", fecha: new Date().toISOString(), libros: estado.libros, estado: datosParaGuardar() }, null, 1);
@@ -5653,8 +5752,10 @@ function init(){
   cable("libro-portada-ya-titulo", "change", function(){
     var l = libroActual(); if (!l) return;
     l.portadaSinTitulo = !!$("libro-portada-ya-titulo").checked;
+    l.promptCaratula = generarPromptCaratula(l);
+    var tpR = $("libro-pag-prompt"); if (tpR) tpR.value = l.promptCaratula;
     guardarEstado();
-    registroAnadir("«" + (l.titulo || "Sin título") + "»: " + (l.portadaSinTitulo ? "su imagen ya trae el título; las carátulas la usarán tal cual." : "la Máquina escribirá el título y los autores sobre la imagen al hacer las carátulas."));
+    registroAnadir("«" + (l.titulo || "Sin título") + "»: " + (l.portadaSinTitulo ? "su imagen ya trae el título; las carátulas la usarán tal cual." : "la Máquina escribirá el título y los autores sobre la imagen al hacer las carátulas.") + " El prompt de la carátula se ha rehecho para ir a juego.");
   });
   cable("btn-libro-guardar-prompt", "click", function(){
     var l = libroActual(); if (!l) return;
@@ -5824,6 +5925,7 @@ function init(){
   });
   $("btn-como-va").addEventListener("click", abrirComoVa);
   $("btn-pausar-todo").addEventListener("click", pausarTodo);
+  $("btn-rescatar").addEventListener("click", function(){ rescatarManual(); });
   $("btn-motores-guardar").addEventListener("click", function(){
     estado.motores.bionic.base = $("m-bionic-base").value.trim();
     estado.motores.bionic.modelo = $("m-bionic-modelo").value.trim();
