@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v71-2026-12-30">
+<meta name="maquina-version" content="limpia-v72-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v71</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v72</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -2196,8 +2196,9 @@ async function chatLM(mensajes, maxTokens, opciones){
   opciones = opciones || {};
   var motor = opciones.motor || "bionic";
   var pedir = opciones.pedir || "una pieza";
+  var minutosLimite = (maxTokens && maxTokens >= 4096) ? 15 : 8;
   var ctrl = new AbortController();
-  var temporizador = setTimeout(function(){ ctrl.abort(); }, 8 * 60 * 1000);
+  var temporizador = setTimeout(function(){ ctrl.abort(); }, minutosLimite * 60 * 1000);
   motorTrabajando[motor] = true;
   var controlador = ("AbortController" in window) ? new AbortController() : null;
   if (controlador) controladores[motor] = controlador;
@@ -2250,7 +2251,7 @@ async function chatLM(mensajes, maxTokens, opciones){
     return salida;
   } catch (e) {
     if (e && e.name === "AbortError"){
-      var err = new Error("El motor ha tardado más de 8 minutos en " + pedir + ": lo dejo por imposible en esta pasada.");
+      var err = new Error("El motor ha tardado más de " + minutosLimite + " minutos en " + pedir + ": lo dejo por imposible en esta pasada.");
       err.timeoutAgotado = true;
       throw err;
     }
@@ -2805,7 +2806,7 @@ function hashTexto(t){
   return s.length + ":" + (h >>> 0).toString(36);
 }
 async function medirLigero(l, indice, texto, motor){
-  var encargo = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas. Responde SOLO con estas tres líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n\nEL CAPÍTULO:\n" + texto;
+  var encargo = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas. Responde SOLO con estas tres líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n\nEL CAPÍTULO:\n" + texto;
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
     { role: "user", content: encargo }
@@ -2830,7 +2831,7 @@ async function medirLigero(l, indice, texto, motor){
   return r;
 }
 async function correctorLigero(l, indice, texto, motor){
-  var encargo = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueConstitucion() + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " MODO RÁPIDO DE CONTAR: lee el capítulo ENTERO y cuenta sus fallos con el mismo rasero de siempre, pero NO devuelvas el capítulo corregido. Responde SOLO con estas dos líneas:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
+  var encargo = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " MODO RÁPIDO DE CONTAR: lee el capítulo ENTERO y cuenta sus fallos con el mismo rasero de siempre, pero NO devuelvas el capítulo corregido. Responde SOLO con estas dos líneas:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
     { role: "user", content: encargo }
@@ -2902,7 +2903,7 @@ async function pasadaRevision(l, indice, motor){
     } else {
       var respC = await chatLM([
         { role: "system", content: SISTEMA_ESCRITORA },
-        { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueConstitucion() + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
+        { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
       ], 8192, { motor: motor, pedir: "la corrección del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
       var rc = parsearCorrector(respC);
       if (typeof rc.nota === "number"){
@@ -2950,7 +2951,7 @@ async function medirTexto(l, indice, texto, motor){
     } else if (typeof rcL.nota === "number"){
       var respC = await chatLM([
         { role: "system", content: SISTEMA_ESCRITORA },
-        { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueConstitucion() + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + texto }
+        { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + texto }
       ], 8192, { motor: motor, pedir: "el Corrector de la nueva versión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
       rc = parsearCorrector(respC);
     }
