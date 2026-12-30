@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v65-2026-12-30">
+<meta name="maquina-version" content="limpia-v67-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v65</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v67</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -2314,8 +2314,8 @@ var SENALES_CARATULA = {
   "gay (m/m)": { quien: "Los protagonistas son DOS HOMBRES adultos: que se note el vínculo entre ellos —miradas que se buscan, cercanía, una mano a punto de tocar la otra—, sin caricatura y sin tópicos de escaparate.", bandera: "la bandera del orgullo arcoíris" },
   "lesbiana / safica": { quien: "Las protagonistas son DOS MUJERES adultas: que se note el vínculo entre ellas —miradas que se buscan, cercanía, una mano a punto de tocar la otra—, sin caricatura y sin tópicos de escaparate.", bandera: "la bandera lésbica (franjas naranja, blanca y rosa)" },
   "bisexual / pansexual": { quien: "El deseo entre los protagonistas no se limita a un solo género: la escena lo respira sin explicarlo, con química entre quienes salen.", bandera: "la bandera bisexual (franjas rosa, morada y azul)" },
-  "trans masculino": { quien: "El protagonista es un HOMBRE trans adulto, presentado como el hombre que es: la escena va de su deseo y su historia, no de su cuerpo como rareza.", bandera: "la bandera trans (franjas azul claro, rosa y blanca)" },
-  "trans femenino": { quien: "La protagonista es una MUJER trans adulta, presentada como la mujer que es: la escena va de su deseo y su historia, no de su cuerpo como rareza.", bandera: "la bandera trans (franjas azul claro, rosa y blanca)" },
+  "trans masculino": { quien: "El protagonista es un HOMBRE trans adulto, presentado como el hombre que es: un hombre MUY GUAPO, pero con rasgos más dulces, ligeramente femeninos —las facciones suaves, la piel fina, la mirada dulce—. Ese rasgo sutil se tiene que notar, integrado en su atractivo y sin caricatura: nada de rareza, es parte de quién es. La escena va de su deseo y su historia.", bandera: "la bandera trans (franjas azul claro, rosa y blanca)" },
+  "trans femenino": { quien: "La protagonista es una MUJER trans adulta, presentada como la mujer que es: una mujer MUY GUAPA, pero con rasgos algo duros, ligeramente masculinos —la mandíbula un poco marcada, la estructura ósea fuerte, las manos grandes—. Ese rasgo sutil se tiene que notar, integrado en su belleza y sin caricatura: nada de rareza, es parte de quién es. La escena va de su deseo y su historia.", bandera: "la bandera trans (franjas azul claro, rosa y blanca)" },
   "no binario / genero fluido": { quien: "El protagonismo es de expresión libre, sin encasillar: la escena juega con esa libertad y se nota en la ropa, el gesto y la actitud.", bandera: "la bandera no binaria (franjas amarilla, blanca, morada y negra)" },
   "queer": { quien: "El vínculo protagonista es diverso y se muestra con naturalidad, sin explicarlo: la escena lo cuenta sola.", bandera: "la bandera del orgullo arcoíris" },
   "poliamor": { quien: "El vínculo es entre TRES adultos (o los que lo formen), con química entre todos y en igualdad: nadie es el adorno de nadie.", bandera: "la bandera del poliamor (franjas azul, roja y negra)" },
@@ -3011,7 +3011,21 @@ async function mejorarCapituloSiFlojo(l, indice, motor){
     guardarEstado();
   }
 }
+/* Las cosas pequeñas las hace el ayudante (Ollama), para no quitarle
+   tiempo a LM Studio: la sinopsis es el ejemplo que dio David el
+   2026-12-30. Si Ollama no responde, la hace LM Studio: una cosa pequeña
+   no se queda sin hacer por un motor caído. (El prompt de la carátula no
+   entra aquí: lo escribe la propia app en el acto, sin ningún motor.) */
 async function generarSinopsis(l, motor){
+  var m = motor || "ollama";
+  try { return await generarSinopsisCon(l, m); }
+  catch (eSin) {
+    var otro = m === "ollama" ? "bionic" : "ollama";
+    registroAnadir("La sinopsis de «" + (l.titulo || "Sin título") + "» no ha podido salir por " + (m === "ollama" ? "Ollama" : "LM Studio") + ": la pido a " + (otro === "ollama" ? "Ollama" : "LM Studio") + ".");
+    return await generarSinopsisCon(l, otro);
+  }
+}
+async function generarSinopsisCon(l, motor){
   var encargo = fichaLibro(l) +
     "\n\nPREMISA:\n" + (l.premisa || "(sin premisa)") +
     "\n\nPERSONAJES:\n" + (l.personajes || "").slice(0, 2500) +
@@ -3256,7 +3270,7 @@ async function ejecutarCarril(carril, tareaForzada){
             reclamados[l.id + ":final"] = carril;
             try {
               if (!l.revisionFinal){ try { await revisionFinalLibro(l, motor); } catch (eF) { registroAnadir("La revisión final de «" + (l.titulo || "Sin título") + "» no se ha podido hacer ahora."); } }
-              if (!l.sinopsis){ try { await generarSinopsis(l, motor); } catch (eS) {} }
+              if (!l.sinopsis){ try { await generarSinopsis(l, "ollama"); } catch (eS) {} }
             } finally { delete reclamados[l.id + ":final"]; }
           }
         }
@@ -4792,7 +4806,7 @@ function abrirNotasCorreccion(l){
     var b = this;
     b.disabled = true;
     b.textContent = "Escribiendo la sinopsis…";
-    generarSinopsis(l, motorDeTarea("escribir")).then(function(){
+    generarSinopsis(l, "ollama").then(function(){
       if ($("t-sinopsis")) $("t-sinopsis").value = l.sinopsis || "";
       b.disabled = false;
       b.textContent = "📖 Que la escriba Iris (resumen del libro entero)";
@@ -5552,7 +5566,7 @@ function init(){
     var l = libroActual(); if (!l) return;
     var b = $("btn-libro-sinopsis-generar");
     b.disabled = true; b.textContent = "Escribiendo la sinopsis…";
-    try { await generarSinopsis(l, motorDeTarea("escribir")); }
+    try { await generarSinopsis(l, "ollama"); }
     catch (e) { aviso($("mensaje-libro"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
     b.disabled = false; b.textContent = "✨ Que la haga Iris";
     pintarLibro();
