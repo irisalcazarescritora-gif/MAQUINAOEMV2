@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v60-2026-12-29">
+<meta name="maquina-version" content="limpia-v63-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v60</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v63</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -447,6 +447,8 @@
         <button class="btn" id="btn-libro-kindle">🖼 Carátula Kindle (JPG)</button>
         <button class="btn" id="btn-libro-papel">📕 Carátula tapa blanda (PDF)</button>
       </div>
+      <label class="fila"><input type="checkbox" id="libro-portada-ya-titulo"> La imagen ya trae el título puesto (no lo escribas otra vez encima)</label>
+      <p class="suave">Sin marcar, la Máquina escribe el título y los autores sobre la imagen con letras de verdad al hacer las carátulas: así nunca salen cambiados ni torcidos. El prompt nuevo pide la imagen SIN letras, porque las IAs de imágenes las escriben mal.</p>
       <label>El prompt que crea la carátula (para tu IA de imágenes)
         <textarea id="libro-pag-prompt" rows="7"></textarea>
       </label>
@@ -2268,6 +2270,36 @@ var SENALES_CARATULA = {
   "asexual / arromantico": { quien: "El vínculo que manda es de compañía y afecto profundo, sin carga erótica: cercanía de la que sostiene, no de la que desea.", bandera: "la bandera asexual (franjas negra, gris, blanca y morada)" },
   "heterosexual": { quien: "Los protagonistas son UNA MUJER Y UN HOMBRE adultos, con química evidente entre los dos.", bandera: "" }
 };
+/* Repertorio de composiciones de portada (v63): la IA de imágenes, si se la
+   deja, saca siempre la misma pose de catálogo —la pareja abrazada de frente
+   con las frentes casi tocándose— y todas las portadas salen hermanas
+   (captura de David del 2026-12-30: cinco libros, cinco abrazos). Cada libro
+   recibe UNA composición de este repertorio, elegida por su título y su
+   género, y la misma para ese libro siempre: variedad entre libros sin
+   ruleta dentro del mismo libro. */
+var POSES_CARATULA = [
+  { id: "objeto", txt: "COMPOSICIÓN DE ESTA PORTADA — EL OBJETO MANDA: el protagonista es UN OBJETO de esta historia, enorme en primer plano (el amuleto, la llave, el instrumento, la carta, el arma… el que mande en la sinopsis), con el mundo del libro detrás, algo desenfocado. Sin pareja. Como mucho, una mano tocándolo." },
+  { id: "espaldas", txt: "COMPOSICIÓN DE ESTA PORTADA — LA FIGURA DE ESPALDAS: una sola persona DE ESPALDAS, pequeña ante el escenario grande del libro (la ciudad, la casa, el mar, el pasillo), mirándolo. El lugar manda y la persona pregunta: escala y misterio." },
+  { id: "sombra", txt: "COMPOSICIÓN DE ESTA PORTADA — LA SOMBRA QUE NO COINCIDE: una figura y su sombra proyectada, y la sombra NO coincide con ella: hace otra cosa, es otra cosa o llega antes que ella. Inquietud sin enseñar el monstruo." },
+  { id: "lugar", txt: "COMPOSICIÓN DE ESTA PORTADA — EL LUGAR VACÍO: el interior o el rincón clave de la historia SIN personas, con un solo detalle fuera de sitio que cuente el conflicto. La ausencia hace la pregunta." },
+  { id: "distancia", txt: "COMPOSICIÓN DE ESTA PORTADA — TENSIÓN A DISTANCIA: dos figuras SIN tocarse, separadas por algo —una puerta, un cristal, una mesa, unos pasos de baile— mirándose con todo lo que no se dicen. Prohibido el abrazo." },
+  { id: "manos", txt: "COMPOSICIÓN DE ESTA PORTADA — MANOS Y OBJETO: primer plano de unas manos con el objeto clave de la historia (lo que se entrega, lo que se roba, lo que se esconde). Sin rostros: las manos y el objeto cuentan la escena." },
+  { id: "accion", txt: "COMPOSICIÓN DE ESTA PORTADA — EN ACCIÓN, NO POSANDO: los personajes en mitad de algo —huyendo, peleando, bailando, cayendo, corriendo bajo la lluvia—, un momento robado de la historia. Nada de retrato de estudio." },
+  { id: "retrato", txt: "COMPOSICIÓN DE ESTA PORTADA — RETRATO SOLO: una sola persona mirando a cámara con intención, dueña de la escena, con el mundo del libro detrás. Nada de pareja: esta portada la sostiene una cara." },
+  { id: "abrazo", txt: "COMPOSICIÓN DE ESTA PORTADA — LA PAREJA, PERO NO LA DE CATÁLOGO: la pareja en un abrazo o casi-beso DE PERFIL y en un momento concreto de la historia, no el abrazo frontal con las frentes pegadas mirando a ninguna parte: que se note lo que les cuesta estar así." }
+];
+function poseDeCaratula(l){
+  var nombres = (l.generos || []).concat(l.subgeneros || []).concat(l.tematicas || []);
+  var esRomance = /romance|romántica|romantasy|erótica/i.test(nombres.join(" "));
+  var semilla = (l.titulo || "") + "|" + nombres.join(", ");
+  var h = 0x811c9dc5;
+  for (var i = 0; i < semilla.length; i++){ h ^= semilla.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  h = (h ^ (h >>> 13)) >>> 0;
+  h = Math.imul(h, 0x5bd1e995) >>> 0;
+  h = (h ^ (h >>> 15)) >>> 0;
+  var candidatas = POSES_CARATULA.filter(function(p){ return esRomance || (p.id !== "abrazo" && p.id !== "distancia"); });
+  return candidatas[h % candidatas.length];
+}
 function generarPromptCaratula(l){
   var nombres = (l.generos || []).concat(l.subgeneros || []).concat(l.tematicas || []);
   var deQue = String(l.sinopsis || l.premisa || l.idea || "").replace(/\s+/g, " ").slice(0, 300);
@@ -2275,14 +2307,16 @@ function generarPromptCaratula(l){
   var picante = /explícito|sugerente|tensión/i.test(tono);
   var lineas = [
     "Portada de novela para Amazon KDP, vertical, 1600 × 2560 píxeles, una sola imagen, sin marcas de agua. Tiene que VENDER el libro en miniatura: quien la vea entre cien portadas tiene que entender de qué va en un segundo y querer abrirla.",
-    "Título, enorme y perfectamente legible incluso en miniatura: «" + (l.titulo || "Sin título") + "»",
-    "Autores, bajo el título, exactamente así: Iris Alcázar y David Fernández",
-    "El texto de la portada, palabra por palabra como está escrito aquí, sin cambiar ni una letra.",
+    "SIN NINGÚN TEXTO en la imagen: ni título, ni autores, ni una sola letra o número en ninguna parte. La tipografía la pone después la Máquina de escribir, con letras de verdad; las letras dibujadas por una IA salen torcidas o cambiadas.",
+    "Deja el tercio superior de la imagen tranquilo y algo más oscuro —cielo, pared, sombra—, sin caras ni el foco principal de la escena: ahí irá el título, que lo escribe la Máquina.",
     "",
     "LA ESCENA (una sola, con un solo foco grande):",
     deQue ? ("- De qué va el libro: " + deQue) : "",
     "- Géneros y temáticas: " + (nombres.join(", ") || "novela") + ". Que la escena lo cuente de un vistazo, sin necesidad de leer el título para saber de qué va."
   ];
+  var pose = poseDeCaratula(l);
+  lineas.push("- " + pose.txt);
+  if (pose.id !== "abrazo") lineas.push("- PROHIBIDA la pose de catálogo: la pareja abrazada de frente, con las frentes casi tocándose y mirándose embobados. Sale en todas las portadas y no vende ninguna; esta no es esa.");
   (l.tematicas || []).forEach(function(t){
     var s = SENALES_CARATULA[normNombre(t)];
     if (!s) return;
@@ -2299,6 +2333,7 @@ function generarPromptCaratula(l){
     "- Contraste fuerte y los colores propios del género: la portada se reconoce a tres metros y en la lista de Amazon en pequeño.",
     "- Si salen rostros, miran con intención —a cámara o entre ellos—: nada de caras neutras de catálogo.",
     "- La emoción del género manda: la risa si es comedia, la inquietud si es misterio o terror, el deseo si es romance; y siempre un detalle gancho que haga preguntar «¿y esto qué es?». Nunca una portada triste o de miedo a solas si el libro no va de eso.",
+    "- Cero letras dentro de la escena: nada de carteles, letreros, libros con título, periódicos ni pantallas con texto.",
     "- Nada de desnudos ni de sexo explícito en la imagen: Amazon rechaza esas portadas. La tensión se sugiere, no se enseña."
   );
   return lineas.filter(function(x){ return x !== ""; }).join("\n");
@@ -3669,6 +3704,8 @@ function pintarLibro(){
       '<div style="font-size:.9rem">Iris Alcázar y David Fernández</div></div>' +
       '<p class="suave">Esta es la cubierta automática. Si subes tu carátula, se usa la tuya.</p>';
   }
+  var chkTit = $("libro-portada-ya-titulo");
+  if (chkTit) chkTit.checked = !!l.portadaSinTitulo;
   $("libro-pag-sinopsis").value = l.sinopsis || "";
   $("libro-pag-prompt").value = l.promptCaratula || generarPromptCaratula(l);
   var ordTa = $("libro-orden"); if (ordTa && document.activeElement !== ordTa) ordTa.value = l.transformarOrden || "";
@@ -4335,13 +4372,63 @@ async function fuentePortada(l){
   if (!src) return null;
   try { return await cargarImagen(src); } catch (e) { return null; }
 }
-async function caratulaKindle(l){
+function envolverAncho(ctx, texto, anchoMax){
+  var ps = String(texto || "").split(/\s+/).filter(Boolean);
+  var lineas = [], actual = "";
+  ps.forEach(function(p){
+    var prueba = actual ? actual + " " + p : p;
+    if (ctx.measureText(prueba).width > anchoMax && actual){ lineas.push(actual); actual = p; }
+    else actual = prueba;
+  });
+  if (actual) lineas.push(actual);
+  return lineas;
+}
+/* La portada de verdad: la imagen que sube David (pedida SIN letras, porque
+   las IAs de imágenes escriben los títulos mal o los cambian — «Tinta y
+   hueso» en un libro llamado «El eco del mar profundo», 2026-12-30) y el
+   título y los autores escritos por la Máquina con tipografía real.
+   Si David marca que su imagen ya trae el título, se usa tal cual. */
+async function componerPortada(l){
   var img = await fuentePortada(l);
-  if (!img){ mostrarModal("Falta la portada", "<p>Este libro aún no tiene imagen de portada. Súbela en su taller (botón «✏ Qué hay que corregir» de su tarjeta, en la Biblioteca).</p>", [{ texto: "Vale", clase: "btn-principal" }]); return; }
+  if (!img) return null;
   var c = document.createElement("canvas");
   c.width = 1600; c.height = 2560;
   var ctx = c.getContext("2d");
   pintarPortadaCubriendo(ctx, img, 0, 0, 1600, 2560);
+  if (l.portadaSinTitulo) return c;
+  var g = ctx.createLinearGradient(0, 0, 0, 2560 * 0.52);
+  g.addColorStop(0, "rgba(8,6,10,0.80)");
+  g.addColorStop(0.75, "rgba(8,6,10,0.35)");
+  g.addColorStop(1, "rgba(8,6,10,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1600, 2560 * 0.52);
+  ctx.textAlign = "center";
+  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  var titulo = (l.titulo || "Sin título").toUpperCase();
+  var tam = 168, lineasT = [];
+  while (tam > 60){
+    ctx.font = "700 " + tam + "px Georgia";
+    lineasT = envolverAncho(ctx, titulo, 1600 - 220);
+    if (lineasT.length <= 3) break;
+    tam -= 12;
+  }
+  ctx.fillStyle = "#f5ead3";
+  var y = 140 + tam;
+  lineasT.forEach(function(ln){ ctx.fillText(ln, 800, y); y += tam * 1.12; });
+  ctx.font = "64px Georgia";
+  ctx.fillStyle = "#e8dcc2";
+  y += 30;
+  ctx.fillText("Iris Alcázar y David Fernández", 800, y);
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  return c;
+}
+async function caratulaKindle(l){
+  var c = await componerPortada(l);
+  if (!c){ mostrarModal("Falta la portada", "<p>Este libro aún no tiene imagen de portada. Súbela en su taller (botón «✏ Qué hay que corregir» de su tarjeta, en la Biblioteca).</p>", [{ texto: "Vale", clase: "btn-principal" }]); return; }
   c.toBlob(function(b){ descargar(nombreArchivo(l.titulo, "jpg").replace(/\.jpg$/, "") + "-kindle.jpg", b); registroAnadir("Carátula Kindle de «" + (l.titulo || "Sin título") + "» descargada (1600×2560)."); }, "image/jpeg", 0.92);
 }
 function pdfImagenUnaPagina(jpegBytes, anchoPt, altoPt, imgW, imgH){
@@ -4372,7 +4459,7 @@ function pdfImagenUnaPagina(jpegBytes, anchoPt, altoPt, imgW, imgH){
   return new Blob(partes, { type: "application/pdf" });
 }
 async function caratulaPapel(l){
-  var img = await fuentePortada(l);
+  var img = await componerPortada(l);
   if (!img){ mostrarModal("Falta la portada", "<p>Este libro aún no tiene imagen de portada. Súbela en su taller (botón «✏ Qué hay que corregir» de su tarjeta, en la Biblioteca).</p>", [{ texto: "Vale", clase: "btn-principal" }]); return; }
   var cfg = Object.assign({ isbn: "", paginas: 0, trim: "152x229", papel: "blanco" }, l.caratulaAuto || {});
   var trim = TRIM_PAPEL[cfg.trim] || TRIM_PAPEL["152x229"];
@@ -4391,20 +4478,74 @@ async function caratulaPapel(l){
   var xPortada = sangPx + anchoPortadaPx + lomoPx;
   pintarPortadaCubriendo(ctx, img, xPortada, sangPx, anchoPortadaPx, trim[1] * mmPx);
   var margenSeguro = 10 * mmPx;
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
+  var anchoTexto = anchoPortadaPx - margenSeguro * 2;
   var cxContra = sangPx + anchoPortadaPx / 2;
-  ctx.font = "700 " + Math.round(11 * mmPx) + "px Georgia";
-  textoEnvuelto(ctx, l.titulo || "Sin título", cxContra, sangPx + margenSeguro + 11 * mmPx, anchoPortadaPx - margenSeguro * 2, 12.5 * mmPx, 3);
-  ctx.font = Math.round(6.2 * mmPx) + "px Georgia";
-  var sinopsis = (l.sinopsis || deQueVa(l) || "").slice(0, 900);
-  textoEnvuelto(ctx, sinopsis, cxContra, sangPx + margenSeguro + 34 * mmPx, anchoPortadaPx - margenSeguro * 2, 8 * mmPx, 16);
-  ctx.font = "700 " + Math.round(7 * mmPx) + "px Georgia";
-  ctx.fillText("Iris Alcázar y David Fernández", cxContra, H - sangPx - margenSeguro - 26 * mmPx);
+  /* La caja del código de barras manda en la parte de abajo: se reserva su
+     franja y NINGÚN texto entra en ella. La línea de autores va por encima
+     de la caja, entera: antes la caja blanca se dibujaba encima del nombre
+     y se comía los apellidos (captura de David del 2026-12-30). */
   var bw = 51 * mmPx, bh = 31 * mmPx;
   var bx = sangPx + anchoPortadaPx - margenSeguro - bw;
   var by = H - sangPx - margenSeguro - bh;
-  ctx.fillStyle = "#ffffff"; ctx.fillRect(bx, by, bw, bh);
+  var yAutores = by - 8 * mmPx;
+  var yLimite = yAutores - 12 * mmPx;
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  function envolver(texto){
+    var ps = String(texto || "").split(/\s+/).filter(Boolean);
+    var lineas = [], actual = "";
+    ps.forEach(function(p){
+      var prueba = actual ? actual + " " + p : p;
+      if (ctx.measureText(prueba).width > anchoTexto && actual){ lineas.push(actual); actual = p; }
+      else actual = prueba;
+    });
+    if (actual) lineas.push(actual);
+    return lineas;
+  }
+  /* El texto va más arriba (pedido de David): el título arranca casi desde
+     el margen superior y la sinopsis cuelga del título, sin huecos fijos. */
+  var y = sangPx + 5 * mmPx;
+  ctx.font = "700 " + Math.round(11 * mmPx) + "px Georgia";
+  envolver(l.titulo || "Sin título").slice(0, 3).forEach(function(ln){ y += 12 * mmPx; ctx.fillText(ln, cxContra, y); });
+  y += 7 * mmPx;
+  var sinopsis = (l.sinopsis || deQueVa(l) || "").replace(/\s+/g, " ").trim();
+  var puesta = false;
+  for (var tam = 6.2; tam >= 4.6 && !puesta; tam -= 0.4){
+    ctx.font = Math.round(tam * mmPx) + "px Georgia";
+    var altoL = (tam + 1.9) * mmPx;
+    var lineasS = envolver(sinopsis);
+    if (y + lineasS.length * altoL <= yLimite){
+      lineasS.forEach(function(ln){ y += altoL; ctx.fillText(ln, cxContra, y); });
+      puesta = true;
+    }
+  }
+  if (!puesta && sinopsis){
+    /* Ni al tamaño mínimo cabe entera: se recorta por el final de frase
+       más largo que quepa. Nunca a media palabra ni a media frase. */
+    ctx.font = Math.round(4.6 * mmPx) + "px Georgia";
+    var altoL2 = 6.5 * mmPx;
+    var cortes = [];
+    sinopsis.replace(/[.!?…]+(?=\s|$)/g, function(m, off){ cortes.push(off + m.length); return m; });
+    var elegido = "";
+    for (var ci2 = 0; ci2 < cortes.length; ci2++){
+      var trozo = sinopsis.slice(0, cortes[ci2]).trim();
+      if (y + envolver(trozo).length * altoL2 <= yLimite) elegido = trozo; else break;
+    }
+    if (!elegido){
+      var palabrasS = sinopsis.split(" ");
+      elegido = palabrasS[0];
+      for (var pi2 = 1; pi2 < palabrasS.length; pi2++){
+        var prueba2 = elegido + " " + palabrasS[pi2];
+        if (y + envolver(prueba2 + "…").length * altoL2 <= yLimite) elegido = prueba2; else break;
+      }
+      elegido += "…";
+    }
+    envolver(elegido).forEach(function(ln){ y += altoL2; ctx.fillText(ln, cxContra, y); });
+  }
+  ctx.font = "700 " + Math.round(7 * mmPx) + "px Georgia";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("Iris Alcázar y David Fernández", cxContra, yAutores);
+  ctx.fillRect(bx, by, bw, bh);
   ctx.fillStyle = "#111111";
   ctx.font = Math.round(4.2 * mmPx) + "px monospace";
   if (cfg.isbn) ctx.fillText(cfg.isbn, bx + bw / 2, by + bh - 3 * mmPx);
@@ -5097,6 +5238,12 @@ function init(){
   cable("btn-libro-prio-revisar", "click", function(){ var l = libroActual(); if (l) hacerPrimero(l, "revisar"); });
   cable("btn-libro-borrar", "click", function(){ var l = libroActual(); if (l) confirmarBorrarLibro(l); });
   ["scroll", "keyup", "click"].forEach(function(ev){ var taP = $("cap-texto"); if (taP) taP.addEventListener(ev, function(){ guardarPosicionLectura(false); }); });
+  cable("libro-portada-ya-titulo", "change", function(){
+    var l = libroActual(); if (!l) return;
+    l.portadaSinTitulo = !!$("libro-portada-ya-titulo").checked;
+    guardarEstado();
+    registroAnadir("«" + (l.titulo || "Sin título") + "»: " + (l.portadaSinTitulo ? "su imagen ya trae el título; las carátulas la usarán tal cual." : "la Máquina escribirá el título y los autores sobre la imagen al hacer las carátulas."));
+  });
   cable("btn-libro-guardar-prompt", "click", function(){
     var l = libroActual(); if (!l) return;
     l.promptCaratula = $("libro-pag-prompt").value;
