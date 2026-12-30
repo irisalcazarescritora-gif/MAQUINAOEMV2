@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v75-2026-12-30">
+<meta name="maquina-version" content="limpia-v76-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v75</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v76</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -2248,7 +2248,7 @@ async function chatLM(mensajes, maxTokens, opciones){
   opciones = opciones || {};
   var motor = opciones.motor || "bionic";
   var pedir = opciones.pedir || "una pieza";
-  var minutosLimite = (maxTokens && maxTokens >= 4096) ? 15 : 8;
+  var minutosLimite = (maxTokens && maxTokens >= 4096) ? 15 : (opciones && opciones.motor === "ollama") ? 15 : 8;
   var ctrl = new AbortController();
   var temporizador = setTimeout(function(){ ctrl.abort(); }, minutosLimite * 60 * 1000);
   motorTrabajando[motor] = true;
@@ -2858,7 +2858,7 @@ function hashTexto(t){
   return s.length + ":" + (h >>> 0).toString(36);
 }
 async function medirLigero(l, indice, texto, motor){
-  var encargo = "CONTEXTO DEL LIBRO\n" + (motor === "ollama" ? fichaCorta(l) : fichaLibro(l)) + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas. Responde SOLO con estas tres líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n\nEL CAPÍTULO:\n" + texto;
+  var encargo = "CONTEXTO DEL LIBRO\n" + (motor === "ollama" ? fichaCorta(l) : fichaLibro(l)) + "\n\nTAREA: " + (motor === "ollama" ? TEXTO_ESCANER : textoTarea("__lector0", DEF_LECTOR0, l, indice)) + " MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas. Responde SOLO con estas tres líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n\nEL CAPÍTULO:\n" + texto;
   var resp = await chatLM([
     { role: "system", content: (motor === "ollama" ? SISTEMA_BASE : SISTEMA_ESCRITORA) },
     { role: "user", content: encargo }
@@ -2883,7 +2883,7 @@ async function medirLigero(l, indice, texto, motor){
   return r;
 }
 async function correctorLigero(l, indice, texto, motor){
-  var encargo = "CONTEXTO DEL LIBRO\n" + (motor === "ollama" ? fichaCorta(l) : fichaLibro(l)) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " MODO RÁPIDO DE CONTAR: lee el capítulo ENTERO y cuenta sus fallos con el mismo rasero de siempre, pero NO devuelvas el capítulo corregido. Responde SOLO con estas dos líneas:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
+  var encargo = "CONTEXTO DEL LIBRO\n" + (motor === "ollama" ? fichaCorta(l) : fichaLibro(l)) + "\n\nTAREA: " + (motor === "ollama" ? TEXTO_CONTEO : textoTarea("__corrector", DEF_CORRECTOR, l, indice)) + " MODO RÁPIDO DE CONTAR: lee el capítulo ENTERO y cuenta sus fallos con el mismo rasero de siempre, pero NO devuelvas el capítulo corregido. Responde SOLO con estas dos líneas:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
   var resp = await chatLM([
     { role: "system", content: (motor === "ollama" ? SISTEMA_BASE : SISTEMA_ESCRITORA) },
     { role: "user", content: encargo }
@@ -2892,8 +2892,10 @@ async function correctorLigero(l, indice, texto, motor){
 }
 /* El trabajo del ayudante (Ollama): medir en rápido los capítulos que
    esperan, para que LM Studio los encuentre juzgados y se salte esa parte. */
+var TEXTO_ESCANER = "ESCÁNER DEL LECTOR 0. Lee el capítulo ENTERO y júzgalo como un lector cruel y honesto: nota de 0 a 5 (por encima de 3,5 es bueno; por debajo, flojo) y OLOR A IA de 0 a 100 (por debajo de 40 huele a persona; por encima, a máquina). Las coletillas y las torpezas con dueño NO son olor a IA: son voz humana y no bajan la nota. Cuenta ADEMÁS los fallos de corrector (ortografía, puntuación, concordancias, frases rotas) y da también su nota de 0 a 5. NO reescribas nada del capítulo.";
+var TEXTO_CONTEO = "CONTEO DEL CORRECTOR. Lee el capítulo ENTERO y cuenta los fallos (ortografía, puntuación, concordancias, frases rotas) SIN corregir nada: da tu nota de corrector de 0 a 5 y el número de fallos. Las coletillas y el toque humano NO son fallos.";
 async function escanearRapido(l, indice, texto){
-  var encargo = "CONTEXTO DEL LIBRO\n" + fichaCorta(l) + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas.\nY ADEMÁS, en la misma pasada, cuenta los fallos como hace el corrector de la casa (ortografía, puntuación, concordancias, frases rotas) y da también su nota.\nResponde SOLO con estas cinco líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
+  var encargo = "CONTEXTO DEL LIBRO\n" + fichaCorta(l) + "\n\nTAREA: " + TEXTO_ESCANER + "\n MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas.\nY ADEMÁS, en la misma pasada, cuenta los fallos como hace el corrector de la casa (ortografía, puntuación, concordancias, frases rotas) y da también su nota.\nResponde SOLO con estas cinco líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
   var resp = await chatLM([
     { role: "system", content: SISTEMA_BASE },
     { role: "user", content: encargo }
@@ -2914,6 +2916,7 @@ async function pasadaAyudante(l, indice){
     var esc = await escanearRapido(l, indice, cap.texto);
     r = esc.r; rc = esc.rc;
   } catch (e) {
+    if (e && /ha tardado más de/.test(e.message || "")) throw e;
     r = await medirLigero(l, indice, cap.texto, "ollama");
     rc = await correctorLigero(l, indice, cap.texto, "ollama");
   }
