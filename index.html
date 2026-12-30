@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v78-2026-12-30">
+<meta name="maquina-version" content="limpia-v79-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v78</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v79</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -284,6 +284,7 @@
     <div class="fila">
       <button class="btn" id="btn-revisar-todo">🔍 Revisar y arreglar todo este libro (Lector 0 + anti IA + Corrector)</button>
       <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar y arreglar TODO lo que falta (Ollama escanea, LM Studio arregla)</button>
+      <button class="btn" id="btn-escaneo-doble">⚡ Escaneo rápido con las DOS máquinas (las dos escanean; luego LM Studio arregla)</button>
     </div>
     <div id="mensaje-rev"></div>
     <div class="fila">
@@ -1174,7 +1175,8 @@ function estadoVacio(){
     prioridadTerminada: null,
     promptsEditados: {},
     promptsVersiones: {},
-    _guardadoEn: 0
+    _guardadoEn: 0,
+    modoEscaneoDoble: false
   };
 }
 function guardarEstado(){
@@ -2897,36 +2899,41 @@ async function correctorLigero(l, indice, texto, motor){
    esperan, para que LM Studio los encuentre juzgados y se salte esa parte. */
 var TEXTO_ESCANER = "ESCÁNER DEL LECTOR 0. Lee el capítulo ENTERO y júzgalo como un lector cruel y honesto: nota de 0 a 5 (por encima de 3,5 es bueno; por debajo, flojo) y OLOR A IA de 0 a 100 (por debajo de 40 huele a persona; por encima, a máquina). Las coletillas y las torpezas con dueño NO son olor a IA: son voz humana y no bajan la nota. Cuenta ADEMÁS los fallos de corrector (ortografía, puntuación, concordancias, frases rotas) y da también su nota de 0 a 5. NO reescribas nada del capítulo.";
 var TEXTO_CONTEO = "CONTEO DEL CORRECTOR. Lee el capítulo ENTERO y cuenta los fallos (ortografía, puntuación, concordancias, frases rotas) SIN corregir nada: da tu nota de corrector de 0 a 5 y el número de fallos. Las coletillas y el toque humano NO son fallos.";
-async function escanearRapido(l, indice, texto){
+async function escanearRapido(l, indice, texto, motor){
+  motor = motor || "ollama";
   var encargo = "CONTEXTO DEL LIBRO\n" + fichaCorta(l) + "\n\nTAREA: " + TEXTO_ESCANER + "\n MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas.\nY ADEMÁS, en la misma pasada, cuenta los fallos como hace el corrector de la casa (ortografía, puntuación, concordancias, frases rotas) y da también su nota.\nResponde SOLO con estas cinco líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
   var resp = await chatLM([
     { role: "system", content: SISTEMA_BASE },
     { role: "user", content: encargo }
-  ], 700, { motor: "ollama", pedir: "el escaneo rápido del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  ], 700, { motor: motor, pedir: "el escaneo rápido del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   var r = parsearRevision(resp);
   var rc = parsearCorrector(resp);
   if (typeof r.nota !== "number" || typeof rc.fallos !== "number") throw new Error("El escaneo rápido no ha salido legible.");
   if (r.nota <= 0.5 && typeof r.olor === "number" && r.olor >= 90) r.dudosa = true;
   return { r: r, rc: rc };
 }
-async function pasadaAyudante(l, indice){
+async function pasadaEscaneo(l, indice, motor){
+  motor = motor || "ollama";
   var cap = l.capitulos[indice];
   if (!palabras(cap.texto)) return;
   var hash = hashTexto(cap.texto);
   if (cap.medicionLigera && cap.medicionLigera.hash === hash && !cap.recienArreglado) return;
   var r, rc;
   try {
-    var esc = await escanearRapido(l, indice, cap.texto);
+    var esc = await escanearRapido(l, indice, cap.texto, motor);
     r = esc.r; rc = esc.rc;
   } catch (e) {
     if (e && /ha tardado más de/.test(e.message || "")) throw e;
-    r = await medirLigero(l, indice, cap.texto, "ollama");
-    rc = await correctorLigero(l, indice, cap.texto, "ollama");
+    r = await medirLigero(l, indice, cap.texto, motor);
+    rc = await correctorLigero(l, indice, cap.texto, motor);
   }
   cap.medicionLigera = { hash: hash, nota: r.nota, olor: r.olor, senales: r.senales || "", dudosa: !!r.dudosa, notaC: rc.nota, fallosC: rc.fallos };
   cap.recienArreglado = false;
   guardarEstado();
-  registroAnadir("🤝 El escáner (Ollama) ha revisado en rápido el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Lector 0 " + fmtNota(r.nota) + "/5, olor " + (typeof r.olor === "number" ? Math.round(r.olor) : "?") + "/100, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos. LM Studio lo arreglará con esto ya sabido.");
+  registroAnadir("⚡ El escáner (" + (motor === "ollama" ? "Ollama" : "LM Studio") + ") ha escaneado el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Lector 0 " + fmtNota(r.nota) + "/5, olor " + (typeof r.olor === "number" ? Math.round(r.olor) : "?") + "/100, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos. Queda guardado para cuando toque arreglarlo.");
+}
+async function pasadaAyudante(l, indice){
+  return pasadaEscaneo(l, indice, "ollama");
 }
 async function pasadaRevision(l, indice, motor){
   var cap = l.capitulos[indice];
@@ -3323,6 +3330,21 @@ async function ejecutarCarril(carril, tareaForzada){
             if (!correctorLimpio(capR) && (capR.intentosCorrector || 0) < 2) return "pesado";
             return "";
           }
+          if (crearHecho(l) && (carril === "B" || !corriendoCarril.B) && !reclamados[l.id + ":auto"]){
+            reclamados[l.id + ":auto"] = carril;
+            try {
+              if (!(l.sinopsis || "").trim()){
+                haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: preparando la sinopsis en automático (el ayudante)";
+                try { await generarSinopsis(l); } catch (eS) {}
+              }
+              if (!(l.promptCaratula || "").trim() || ((l.sinopsis || "").trim() && !l.promptConSinopsis)){
+                l.promptCaratula = generarPromptCaratula(l);
+                l.promptConSinopsis = !!(l.sinopsis || "").trim();
+                guardarEstado();
+                registroAnadir("🎨 «" + (l.titulo || "Sin título") + "»: el prompt de la carátula se ha preparado en automático, desde la ficha y la sinopsis del libro (imagen sin letras; el título y los autores los pone la Máquina con su tipografía). Está en la página del libro, en el panel de la carátula.");
+              }
+            } finally { if (reclamados[l.id + ":auto"] === carril) delete reclamados[l.id + ":auto"]; }
+          }
           while (vueltasLibro < 40 && !pararCarril[carril]){
             vueltasLibro++;
             var hiceAlgo = false;
@@ -3333,15 +3355,16 @@ async function ejecutarCarril(carril, tareaForzada){
               if (!clase) continue;
               if (clase === "flojo" && flojosIntentados[ri]) continue;
               var soyAyudante = (carril === "B");
+              if (estado.modoEscaneoDoble && clase !== "sinMedir") continue;
               if (soyAyudante && (clase === "pesado" || clase === "flojo") && corriendoCarril.A) continue;
               var claveCap = l.id + ":cap:" + ri;
               if (reclamadosCapitulos[claveCap]) continue;
               reclamadosCapitulos[claveCap] = carril;
               hiceAlgo = true;
               try {
-                if (soyAyudante && clase === "sinMedir"){
-                  haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: midiendo en rápido el capítulo " + (ri + 1) + " de " + l.capitulos.length + " (el ayudante)";
-                  await pasadaAyudante(l, ri);
+                if (clase === "sinMedir" && (estado.modoEscaneoDoble || soyAyudante)){
+                  haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: midiendo en rápido el capítulo " + (ri + 1) + " de " + l.capitulos.length + (estado.modoEscaneoDoble ? " (escaneo doble)" : " (el ayudante)");
+                  await pasadaEscaneo(l, ri, motor);
                 } else {
                   if (clase === "flojo") flojosIntentados[ri] = true;
                   if (l.transformarPendiente && capR.porTransformar){
@@ -3362,6 +3385,7 @@ async function ejecutarCarril(carril, tareaForzada){
               var cl = claseCap(c);
               if (!cl) return false;
               if (cl === "flojo" && flojosIntentados[ix]) return false;
+              if (estado.modoEscaneoDoble) return cl === "sinMedir";
               if (carril === "B") return cl === "sinMedir" || !corriendoCarril.A;
               return true;
             });
@@ -3411,6 +3435,7 @@ async function ejecutarCarril(carril, tareaForzada){
       tareaGlobal = null;
       tareaCont = null;
     }
+    cerrarEscaneoDobleSiTerminado();
     finalizarPrioridadSiHecha();
     pintarCartelTrabajo();
     pintarSiVisible();
@@ -3466,10 +3491,62 @@ function revisarTodoGlobal(){
     mostrarModal("Nada por revisar", "<p>No hay ningún libro escrito entero esperando revisión.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
     return;
   }
+  estado.modoEscaneoDoble = false;
   tareaGlobal = "revisar";
   tareaCont = { tarea: "revisar", librosTotal: estado.colaRevisar.librosIds.length, capsTotal: estado.colaRevisar.librosIds.reduce(function(s, id){ var lx = estado.libros.find(function(x){ return x.id === id; }); return s + (lx ? lx.capitulos.filter(function(c){ return palabras(c.texto) > 0 && typeof c.nota !== "number"; }).length : 0); }, 0), librosHechos: {}, capsHechos: 0 };
   if (!sesion.inicio) sesion.inicio = Date.now();
   registroAnadir("🔍 A REVISAR Y ARREGLAR TODO: " + estado.colaRevisar.librosIds.length + " libro(s). Ollama escanea todos los capítulos en rápido, uno tras otro, y LM Studio va arreglando lo que sale mal; cada capítulo arreglado se vuelve a escanear hasta que queda limpio.");
+  lanzarCarriles();
+  pintarSiVisible();
+}
+function quedanCapitulosSinEscanear(){
+  return estado.libros.some(function(l){
+    if (!crearHecho(l)) return false;
+    return l.capitulos.some(function(c){
+      if (!palabras(c.texto)) return false;
+      if (c.recienArreglado) return true;
+      var h = hashTexto(c.texto);
+      var medido = typeof c.nota === "number" && (!c.hashMedido || c.hashMedido === h);
+      if (medido) return false;
+      return !(c.medicionLigera && c.medicionLigera.hash === h);
+    });
+  });
+}
+function cerrarEscaneoDobleSiTerminado(){
+  if (!estado.modoEscaneoDoble) return;
+  if (quedanCapitulosSinEscanear()) return;
+  estado.modoEscaneoDoble = false;
+  guardarEstado();
+  registroAnadir("⚡ ESCANEO DOBLE TERMINADO: ya no queda ningún capítulo por escanear. LM Studio se pone a arreglar lo que ha salido mal, y Ollama se queda de ayudante: escaneos nuevos, sinopsis y cosas ligeras.");
+  pintarSiVisible();
+}
+function escaneoDobleGlobal(){
+  if (estado.modoEscaneoDoble){
+    estado.modoEscaneoDoble = false;
+    guardarEstado();
+    registroAnadir("⏹ Escaneo doble parado por ti. Lo ya escaneado queda guardado; cuando quieras, «Revisar y arreglar TODO» sigue con la cadena de siempre.");
+    pintarSiVisible();
+    return;
+  }
+  quitarPausaParaTareaGrande();
+  reconstruirColas();
+  if (!estado.colaRevisar.librosIds.length){
+    mostrarModal("Nada por escanear", "<p>No hay ningún libro escrito entero esperando escaneo.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  estado.modoEscaneoDoble = true;
+  guardarEstado();
+  if (tareaGlobal !== "revisar"){
+    tareaGlobal = "revisar";
+    var capsPend = 0;
+    estado.colaRevisar.librosIds.forEach(function(id){
+      var lx = estado.libros.find(function(x){ return x.id === id; });
+      if (lx) capsPend += lx.capitulos.filter(function(c){ return palabras(c.texto) > 0 && typeof c.nota !== "number"; }).length;
+    });
+    tareaCont = { tarea: "revisar", librosTotal: estado.colaRevisar.librosIds.length, capsTotal: capsPend, librosHechos: {}, capsHechos: 0 };
+    if (!sesion.inicio) sesion.inicio = Date.now();
+  }
+  registroAnadir("⚡ ESCANEO DOBLE EN MARCHA: las DOS máquinas escanean a la vez, un capítulo cada una, pom pom pom, y de momento nadie arregla nada. Cuando no quede ningún capítulo por escanear, LM Studio se pondrá a arreglar y Ollama quedará de ayudante.");
   lanzarCarriles();
   pintarSiVisible();
 }
@@ -5741,6 +5818,9 @@ function init(){
   });
   $("btn-revisar-cola").addEventListener("click", function(){
     revisarTodoGlobal();
+  });
+  $("btn-escaneo-doble").addEventListener("click", function(){
+    escaneoDobleGlobal();
   });
   $("btn-como-va").addEventListener("click", abrirComoVa);
   $("btn-pausar-todo").addEventListener("click", pausarTodo);
