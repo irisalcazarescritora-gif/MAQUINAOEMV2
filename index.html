@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v73-2026-12-30">
+<meta name="maquina-version" content="limpia-v75-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v73</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v75</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -282,8 +282,8 @@
     <p id="rev-resumen"></p>
     <div class="barra"><div id="rev-barra"></div></div>
     <div class="fila">
-      <button class="btn" id="btn-revisar-todo">🔍 Revisar todo este libro (Lector 0 + anti IA + Corrector)</button>
-      <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar TODO lo que falta (todos los libros, los dos motores)</button>
+      <button class="btn" id="btn-revisar-todo">🔍 Revisar y arreglar todo este libro (Lector 0 + anti IA + Corrector)</button>
+      <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar y arreglar TODO lo que falta (Ollama escanea, LM Studio arregla)</button>
     </div>
     <div id="mensaje-rev"></div>
     <div class="fila">
@@ -356,7 +356,7 @@
     <h2>🔧 Motores</h2>
     <div class="panel">
       <h3>🔌 Motores</h3>
-      <p class="ayuda">Bionic / LM Studio escribe (el rápido, con la tarjeta gráfica). Ollama revisa (despacio, con la memoria RAM). Las direcciones son las de tu ordenador.</p>
+      <p class="ayuda">Los dos motores hacen de todo —escribir, revisar, corregir y medir— y se reparten el trabajo. LM Studio va con la tarjeta gráfica y es el rápido; Ollama va con el procesador y la memoria RAM, y es el lento. Las direcciones son las de tu ordenador.</p>
       <label>LM Studio (escribir): dirección
         <input type="text" id="m-bionic-base">
       </label>
@@ -369,7 +369,7 @@
       <label>Ollama: modelo (elige el tuyo de la lista)
         <select id="m-ollama-modelo"></select>
       </label>
-      <p><b>🤝 Los dos motores, siempre unidos:</b> LM Studio escribe un libro y Ollama lo va revisando justo detrás, en cadena, capítulo a capítulo. Si uno se queda sin su trabajo, ayuda al otro. No hay otros modos: así trabajan siempre.</p>
+      <p><b>🤝 Los dos motores, siempre unidos:</b> trabajan sobre el mismo libro a la vez, un capítulo cada uno, sin pisarse. Al escribir, el segundo motor revisa detrás lo ya escrito; al revisar, los dos miden, corrigen y reescriben capítulos distintos del mismo libro. No hay otros modos: así trabajan siempre.</p>
       <div class="fila">
         <button class="btn" id="btn-pausar-ollama">⏸ Pausar Ollama (el que tira de la RAM)</button>
       </div>
@@ -557,6 +557,11 @@
       <h3>📋 Tu reporte, en sencillo</h3>
       <div id="registro-reporte"><p class="suave">Al abrir esta pestaña te cuento qué he hecho, libro a libro.</p></div>
       <div class="fila"><button class="btn" id="btn-reporte">↻ Actualizar el reporte</button></div>
+    </div>
+    <div class="panel">
+      <h3>📥 Descargar el registro</h3>
+      <p class="ayuda">El diario se guarda solo, un archivo por día (se conservan los últimos 14 días). Descarga el día que quieras: es un archivo de texto que puedes abrir tú o subirme aquí para que lo lea yo.</p>
+      <div id="registro-descargas"><p class="suave">Buscando los días guardados…</p></div>
     </div>
     <div class="panel">
       <h3>🎛 Tu mando</h3>
@@ -1074,8 +1079,55 @@ function registroAnadir(texto){
   try {
     var clave = "maquina-limpia-registro-" + hoy();
     var prev = localStorage.getItem(clave) || "";
-    localStorage.setItem(clave, (prev + linea + "\n").slice(-60000));
+    localStorage.setItem(clave, (prev + linea + "\n").slice(-200000));
   } catch (e) {}
+}
+
+function fichaCorta(l){
+  var f = FORMATOS[l.formato] || FORMATOS.novela;
+  return ["LIBRO",
+    "Título: " + (l.titulo || "(aún sin título)"),
+    "Formato: " + f.nombre + ", " + l.capitulos.length + " " + f.unidad + ".",
+    "Género: " + ((l.generos || []).join(", ") || "sin fijar"),
+    "Subgénero: " + ((l.subgeneros || []).join(", ") || "sin fijar"),
+    "Temática: " + ((l.tematicas || []).join(", ") || "sin fijar"),
+    "Tono: " + (l.tonoSexual || "sin indicar"),
+    "Protagonistas: " + (l.numPersonajes ? l.numPersonajes + " (exactamente esos; no inventes personajes nuevos)" : "los de las fichas; no inventes personajes nuevos")].join("\n");
+}
+function diasDeRegistro(){
+  var dias = [];
+  try {
+    var limite = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    for (var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if (!k || k.indexOf("maquina-limpia-registro-") !== 0) continue;
+      var fecha = k.slice("maquina-limpia-registro-".length);
+      var t = new Date(fecha + "T12:00:00").getTime();
+      if (isFinite(t) && t < limite){ localStorage.removeItem(k); continue; }
+      var txt = localStorage.getItem(k) || "";
+      dias.push({ fecha: fecha, lineas: txt ? txt.split("\n").filter(Boolean).length : 0 });
+    }
+  } catch (e) {}
+  dias.sort(function(a, b){ return a.fecha < b.fecha ? 1 : -1; });
+  return dias;
+}
+function pintarDescargasRegistro(){
+  var z = $("registro-descargas");
+  if (!z) return;
+  var dias = diasDeRegistro();
+  if (!dias.length){ z.innerHTML = "<p class=\"suave\">Todavía no hay ningún día guardado.</p>"; return; }
+  z.innerHTML = dias.map(function(d){
+    var nombre = new Date(d.fecha + "T12:00:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+    return "<div class=\"fila\"><span>📅 " + esc(nombre) + " · " + d.lineas + " línea(s)</span><button class=\"btn\" data-dia=\"" + d.fecha + "\">⬇ Descargar</button></div>";
+  }).join("");
+}
+function descargarRegistroDia(fecha){
+  var txt = "";
+  try { txt = localStorage.getItem("maquina-limpia-registro-" + fecha) || ""; } catch (e) {}
+  if (!txt && fecha === hoy()) txt = registroLineas.join("\n");
+  if (!txt){ registroAnadir("No he encontrado el registro del día " + fecha + "."); return; }
+  descargar("registro-maquina-" + fecha + ".txt", new Blob([txt], { type: "text/plain" }));
+  registroAnadir("⬇ Registro del día " + fecha + " descargado (" + txt.split("\n").filter(Boolean).length + " líneas).");
 }
 
 /* ---------- Avisos y modal ---------- */
@@ -1186,7 +1238,7 @@ function correctorLimpio(c){
 }
 function revisarHecho(l){
   return !!l && l.capitulos.length > 0 &&
-    l.capitulos.every(function(c){ return palabras(c.texto) === 0 || (typeof c.nota === "number" && correctorLimpio(c) && !capituloFlojo(c)); });
+    l.capitulos.every(function(c){ return palabras(c.texto) === 0 || (typeof c.nota === "number" && correctorLimpio(c) && !capituloFlojo(c) && !c.recienArreglado); });
 }
 function etapaLibro(l){
   var caps = l.capitulos || [];
@@ -1294,7 +1346,7 @@ function irPestana(clave){
   if (clave === "biblioteca") pintarBiblioteca();
   if (clave === "chat") pintarChat();
   if (clave === "prompts") pintarPrompts();
-  if (clave === "registro") pintarReporte();
+  if (clave === "registro"){ pintarReporte(); pintarDescargasRegistro(); }
   guardarEstado();
   window.scrollTo(0, 0);
 }
@@ -2806,9 +2858,9 @@ function hashTexto(t){
   return s.length + ":" + (h >>> 0).toString(36);
 }
 async function medirLigero(l, indice, texto, motor){
-  var encargo = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas. Responde SOLO con estas tres líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n\nEL CAPÍTULO:\n" + texto;
+  var encargo = "CONTEXTO DEL LIBRO\n" + (motor === "ollama" ? fichaCorta(l) : fichaLibro(l)) + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas. Responde SOLO con estas tres líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n\nEL CAPÍTULO:\n" + texto;
   var resp = await chatLM([
-    { role: "system", content: SISTEMA_ESCRITORA },
+    { role: "system", content: (motor === "ollama" ? SISTEMA_BASE : SISTEMA_ESCRITORA) },
     { role: "user", content: encargo }
   ], 700, { motor: motor, pedir: "la medición rápida del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   var r = parsearRevision(resp);
@@ -2819,7 +2871,7 @@ async function medirLigero(l, indice, texto, motor){
   if (sospechosa){
     registroAnadir("⚠ La medición rápida del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido con sellos extremos (" + fmtNota(r.nota) + "/5, olor " + Math.round(r.olor) + "/100): la pido otra vez, con calma.");
     var resp2 = await chatLM([
-      { role: "system", content: SISTEMA_ESCRITORA },
+      { role: "system", content: (motor === "ollama" ? SISTEMA_BASE : SISTEMA_ESCRITORA) },
       { role: "user", content: encargo + "\n\nOJO: tu medición anterior ha salido con sellos extremos. Lee el capítulo ENTERO con calma y mide de verdad: la nota y el olor que este texto merece, ni regalados ni hundidos." }
     ], 700, { motor: motor, pedir: "otra vez la medición rápida del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
     var r2 = parsearRevision(resp2);
@@ -2831,30 +2883,55 @@ async function medirLigero(l, indice, texto, motor){
   return r;
 }
 async function correctorLigero(l, indice, texto, motor){
-  var encargo = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " MODO RÁPIDO DE CONTAR: lee el capítulo ENTERO y cuenta sus fallos con el mismo rasero de siempre, pero NO devuelvas el capítulo corregido. Responde SOLO con estas dos líneas:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
+  var encargo = "CONTEXTO DEL LIBRO\n" + (motor === "ollama" ? fichaCorta(l) : fichaLibro(l)) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " MODO RÁPIDO DE CONTAR: lee el capítulo ENTERO y cuenta sus fallos con el mismo rasero de siempre, pero NO devuelvas el capítulo corregido. Responde SOLO con estas dos líneas:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
   var resp = await chatLM([
-    { role: "system", content: SISTEMA_ESCRITORA },
+    { role: "system", content: (motor === "ollama" ? SISTEMA_BASE : SISTEMA_ESCRITORA) },
     { role: "user", content: encargo }
   ], 400, { motor: motor, pedir: "el conteo rápido de fallos del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   return parsearCorrector(resp);
 }
 /* El trabajo del ayudante (Ollama): medir en rápido los capítulos que
    esperan, para que LM Studio los encuentre juzgados y se salte esa parte. */
+async function escanearRapido(l, indice, texto){
+  var encargo = "CONTEXTO DEL LIBRO\n" + fichaCorta(l) + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas.\nY ADEMÁS, en la misma pasada, cuenta los fallos como hace el corrector de la casa (ortografía, puntuación, concordancias, frases rotas) y da también su nota.\nResponde SOLO con estas cinco líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_BASE },
+    { role: "user", content: encargo }
+  ], 700, { motor: "ollama", pedir: "el escaneo rápido del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  var r = parsearRevision(resp);
+  var rc = parsearCorrector(resp);
+  if (typeof r.nota !== "number" || typeof rc.fallos !== "number") throw new Error("El escaneo rápido no ha salido legible.");
+  if (r.nota <= 0.5 && typeof r.olor === "number" && r.olor >= 90) r.dudosa = true;
+  return { r: r, rc: rc };
+}
 async function pasadaAyudante(l, indice){
   var cap = l.capitulos[indice];
   if (!palabras(cap.texto)) return;
   var hash = hashTexto(cap.texto);
-  if (cap.medicionLigera && cap.medicionLigera.hash === hash) return;
-  var r = await medirLigero(l, indice, cap.texto, "ollama");
-  var rc = await correctorLigero(l, indice, cap.texto, "ollama");
+  if (cap.medicionLigera && cap.medicionLigera.hash === hash && !cap.recienArreglado) return;
+  var r, rc;
+  try {
+    var esc = await escanearRapido(l, indice, cap.texto);
+    r = esc.r; rc = esc.rc;
+  } catch (e) {
+    r = await medirLigero(l, indice, cap.texto, "ollama");
+    rc = await correctorLigero(l, indice, cap.texto, "ollama");
+  }
   cap.medicionLigera = { hash: hash, nota: r.nota, olor: r.olor, senales: r.senales || "", dudosa: !!r.dudosa, notaC: rc.nota, fallosC: rc.fallos };
+  cap.recienArreglado = false;
   guardarEstado();
-  registroAnadir("🤝 El ayudante (Ollama) ha medido en rápido el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Lector 0 " + fmtNota(r.nota) + "/5, olor " + (typeof r.olor === "number" ? Math.round(r.olor) : "?") + "/100, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos. Cuando LM Studio llegue a él, esa parte ya está hecha.");
+  registroAnadir("🤝 El escáner (Ollama) ha revisado en rápido el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Lector 0 " + fmtNota(r.nota) + "/5, olor " + (typeof r.olor === "number" ? Math.round(r.olor) : "?") + "/100, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos. LM Studio lo arreglará con esto ya sabido.");
 }
 async function pasadaRevision(l, indice, motor){
   var cap = l.capitulos[indice];
   if (!palabras(cap.texto)) return;
+  var textoAntes = cap.texto;
   var hash = hashTexto(cap.texto);
+  if (cap.recienArreglado){
+    cap.nota = null; cap.olor = null; cap.notaC = null; cap.fallosC = null;
+    delete cap.medicionDudosa;
+    cap.recienArreglado = false;
+  }
   /* Si el texto cambió desde la última medición (a mano, por el chat…),
      las notas viejas ya no valen para este texto: se miden de nuevo. */
   if (cap.hashMedido && cap.hashMedido !== hash){
@@ -2902,7 +2979,7 @@ async function pasadaRevision(l, indice, motor){
       registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Corrector en rápido: 0 fallos, " + fmtNota(notaCConocida) + "/5. Limpio sin tener que reescribirlo.");
     } else {
       var respC = await chatLM([
-        { role: "system", content: SISTEMA_ESCRITORA },
+        { role: "system", content: (motor === "ollama" ? SISTEMA_BASE : SISTEMA_ESCRITORA) },
         { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
       ], 8192, { motor: motor, pedir: "la corrección del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
       var rc = parsearCorrector(respC);
@@ -2925,6 +3002,12 @@ async function pasadaRevision(l, indice, motor){
     if (capituloFlojo(cap)) registroAnadir("🛡 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la medición lo da flojo, pero el libro está PROTEGIDO: no lo reescribo. La nota queda anotada para que decidas tú.");
   } else {
     await mejorarCapituloSiFlojo(l, indice, motor);
+  }
+  if (cap.texto !== textoAntes){
+    cap.recienArreglado = true;
+    cap.medicionLigera = null;
+    guardarEstado();
+    registroAnadir("🔁 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» arreglado: queda marcado para que el escáner lo vuelva a revisar antes de darlo por bueno.");
   }
 }
 
@@ -3226,6 +3309,7 @@ async function ejecutarCarril(carril, tareaForzada){
           function claseCap(capR){
             if (!palabras(capR.texto)) return "";
             if (l.transformarPendiente && capR.porTransformar) return "pesado";
+            if (capR.recienArreglado) return "sinMedir";
             var hashR = hashTexto(capR.texto);
             var medido = typeof capR.nota === "number" && (!capR.hashMedido || capR.hashMedido === hashR);
             if (!medido) return (capR.medicionLigera && capR.medicionLigera.hash === hashR) ? "pesado" : "sinMedir";
@@ -3243,6 +3327,7 @@ async function ejecutarCarril(carril, tareaForzada){
               if (!clase) continue;
               if (clase === "flojo" && flojosIntentados[ri]) continue;
               var soyAyudante = (carril === "B");
+              if (soyAyudante && (clase === "pesado" || clase === "flojo") && corriendoCarril.A) continue;
               var claveCap = l.id + ":cap:" + ri;
               if (reclamadosCapitulos[claveCap]) continue;
               reclamadosCapitulos[claveCap] = carril;
@@ -3271,7 +3356,7 @@ async function ejecutarCarril(carril, tareaForzada){
               var cl = claseCap(c);
               if (!cl) return false;
               if (cl === "flojo" && flojosIntentados[ix]) return false;
-              if (carril === "B") return true;
+              if (carril === "B") return cl === "sinMedir" || !corriendoCarril.A;
               return true;
             });
             if (!quedaEnElLibro || pararCarril[carril]) break;
@@ -3378,7 +3463,7 @@ function revisarTodoGlobal(){
   tareaGlobal = "revisar";
   tareaCont = { tarea: "revisar", librosTotal: estado.colaRevisar.librosIds.length, capsTotal: estado.colaRevisar.librosIds.reduce(function(s, id){ var lx = estado.libros.find(function(x){ return x.id === id; }); return s + (lx ? lx.capitulos.filter(function(c){ return palabras(c.texto) > 0 && typeof c.nota !== "number"; }).length : 0); }, 0), librosHechos: {}, capsHechos: 0 };
   if (!sesion.inicio) sesion.inicio = Date.now();
-  registroAnadir("🔍 A REVISAR TODO: " + estado.colaRevisar.librosIds.length + " libro(s) por revisar, con los dos motores a la vez, uno con cada libro.");
+  registroAnadir("🔍 A REVISAR Y ARREGLAR TODO: " + estado.colaRevisar.librosIds.length + " libro(s). Ollama escanea todos los capítulos en rápido, uno tras otro, y LM Studio va arreglando lo que sale mal; cada capítulo arreglado se vuelve a escanear hasta que queda limpio.");
   lanzarCarriles();
   pintarSiVisible();
 }
@@ -3998,7 +4083,7 @@ function pausarTodo(){
   estado.colaRevisar.pausada = true;
   estado.pausaTotal = true;
   guardarEstado();
-  registroAnadir("⏸ Todo pausado: los carriles se paran en cuanto termine la pieza en curso. Nada se mueve hasta «Reanudar todo».");
+  if (!window.__ultPausaLog || Date.now() - window.__ultPausaLog > 10000){ window.__ultPausaLog = Date.now(); registroAnadir("⏸ Todo pausado: los carriles se paran en cuanto termine la pieza en curso. Nada se mueve hasta «Reanudar todo»."); }
   pintarCartelPrioridad();
   pintarCartelTrabajo();
 }
@@ -4016,6 +4101,8 @@ function reanudarTodo(){
     reconstruirColas();
   }
   bloqueoGuardian = false;
+  pararCarril.A = false;
+  pararCarril.B = false;
   guardarEstado();
   registroAnadir("▶ Todo reanudado: los carriles siguen con su orden de siempre.");
   pintarCartelPrioridad();
@@ -5461,6 +5548,7 @@ function init(){
   });
   cable("btn-libro-volver", "click", function(){ irPestana("biblioteca"); });
   cable("btn-reporte", "click", pintarReporte);
+  var zDesc = $("registro-descargas"); if (zDesc) zDesc.addEventListener("click", function(ev){ var b = ev.target.closest("[data-dia]"); if (b) descargarRegistroDia(b.getAttribute("data-dia")); });
   cable("btn-pausar-registro", "click", pausarTodo);
   cable("btn-reanudar-registro", "click", reanudarTodo);
   cable("btn-libro-continuar", "click", function(){
