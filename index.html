@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v81-2026-12-30">
+<meta name="maquina-version" content="limpia-v82-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v81</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v82</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -450,7 +450,7 @@
         <button class="btn" id="btn-libro-papel">📕 Carátula tapa blanda (PDF)</button>
       </div>
       <label class="fila"><input type="checkbox" id="libro-portada-ya-titulo"> La imagen ya trae el título puesto (no lo escribas otra vez encima)</label>
-      <p class="suave">Sin marcar, la Máquina escribe el título y los autores sobre la imagen con letras de verdad al hacer las carátulas: así nunca salen cambiados ni torcidos. El prompt nuevo pide la imagen SIN letras, porque las IAs de imágenes las escriben mal.</p>
+      <p class="suave">El prompt pide la imagen CON el título y la firma dibujados por la IA de imágenes, y al crearlo la casilla se marca sola: así la Máquina no los escribe otra vez encima. Desmárcala solo si subes una imagen sin letras: entonces la Máquina sí escribe el título y los autores sobre la imagen al hacer las carátulas.</p>
       <label>El prompt que crea la carátula (para tu IA de imágenes)
         <textarea id="libro-pag-prompt" rows="7"></textarea>
       </label>
@@ -2456,22 +2456,24 @@ function poseDeCaratula(l){
 function generarPromptCaratula(l){
   var nombres = (l.generos || []).concat(l.subgeneros || []).concat(l.tematicas || []);
   var deQue = String(l.sinopsis || l.premisa || l.idea || "").replace(/\s+/g, " ").slice(0, 320);
-  if (deQue.length >= 320){ var corteQ = deQue.lastIndexOf(" "); if (corteQ > 200) deQue = deQue.slice(0, corteQ); }
+  if (deQue.length >= 320){
+    var finFrase = deQue.lastIndexOf(". ");
+    if (finFrase > 130) deQue = deQue.slice(0, finFrase + 1);
+    else { var corteQ = deQue.lastIndexOf(" "); if (corteQ > 200) deQue = deQue.slice(0, corteQ); }
+  }
   var tituloLibro = String(l.titulo || "Sin título").trim();
-  var conTexto = !!l.portadaSinTitulo;
+  /* Orden de David (v82): el prompt pide la imagen CON el título y la firma
+     dibujados. Por tanto la imagen que nazca de este prompt ya trae el
+     texto: se marca aquí para que la Máquina no lo escriba otra vez encima
+     al componer las carátulas. */
+  l.portadaSinTitulo = true;
   var tono = l.tonoSexual || "";
   var picante = /explícito|sugerente|tensión/i.test(tono);
   var lineas = [
     "Portada de novela para Amazon KDP, vertical, 1600 × 2560 píxeles, una sola imagen, sin marcas de agua. Tiene que VENDER el libro en miniatura: quien la vea entre cien portadas tiene que entender de qué va en un segundo y querer abrirla.",
-    conTexto
-      ? "EL TÍTULO VA DIBUJADO EN LA IMAGEN: en el tercio superior, en letras grandes, gruesas y perfectamente legibles, exactamente así, letra a letra, sin cambiar ni una: «" + tituloLibro + "»."
-      : "SIN NINGÚN TEXTO en la imagen: ni título, ni autores, ni una sola letra o número en ninguna parte. La tipografía la pone después la Máquina de escribir, con letras de verdad; las letras dibujadas por una IA salen torcidas o cambiadas.",
-    conTexto
-      ? "LA FIRMA VA DIBUJADA EN LA IMAGEN: al pie de la portada, en una sola línea, exactamente así, letra a letra: «Iris Alcázar y David Fernández». Alcázar y Fernández llevan su acento; no cambies ni una letra."
-      : "EL TÍTULO DEL LIBRO ES «" + tituloLibro + "» Y LA FIRMA ES «Iris Alcázar y David Fernández»: los escribe la Máquina, el título arriba y la firma al pie. No los dibujes, pero deja sitio para los dos.",
-    conTexto
-      ? "El tercio superior lo ocupa el título dibujado: la escena empieza debajo, sin caras ni el foco principal pegados a lo alto."
-      : "Deja el tercio superior de la imagen tranquilo y algo más oscuro —cielo, pared, sombra—, sin caras ni el foco principal de la escena: ahí irá el título, que lo escribe la Máquina. Deja también una franja tranquila al pie para la firma.",
+    "EL TÍTULO VA DIBUJADO EN LA IMAGEN: en el tercio superior, en letras grandes, gruesas y perfectamente legibles, exactamente así, letra a letra, sin cambiar ni una: «" + tituloLibro + "».",
+    "LA FIRMA VA DIBUJADA EN LA IMAGEN: al pie de la portada, en una sola línea, exactamente así, letra a letra: «Iris Alcázar y David Fernández». Alcázar y Fernández llevan su acento; no cambies ni una letra.",
+    "El tercio superior lo ocupa el título dibujado: la escena empieza debajo, sin caras ni el foco principal pegados a lo alto. Al pie queda sitio limpio para la firma.",
     "",
     "LA ESCENA (una sola, con un solo foco grande):",
     deQue ? ("- De qué va el libro: " + deQue) : "",
@@ -2480,12 +2482,14 @@ function generarPromptCaratula(l){
   var pose = poseDeCaratula(l);
   lineas.push("- " + pose.txt);
   if (pose.id !== "abrazo") lineas.push("- PROHIBIDA la pose de catálogo: la pareja abrazada de frente, con las frentes casi tocándose y mirándose embobados. Sale en todas las portadas y no vende ninguna; esta no es esa.");
-  (l.tematicas || []).forEach(function(t){
-    var s = SENALES_CARATULA[normNombre(t)];
-    if (!s) return;
+  var tems = l.tematicas || [];
+  for (var ti = 0; ti < tems.length; ti++){
+    var s = SENALES_CARATULA[normNombre(tems[ti])];
+    if (!s) continue;
     lineas.push("- " + s.quien);
     if (s.bandera) lineas.push("- LA BANDERA: en la esquina inferior derecha, pequeña y nítida, " + s.bandera + ", bien visible pero sin tapar la escena. Es la señal de la temática: tiene que estar y se tiene que ver.");
-  });
+    break; /* una sola señal por portada: la primera temática que tenga una */
+  }
   lineas.push(picante
     ? "- Tono " + tono + ": tensión sexual VISIBLE entre los protagonistas —miradas que se comen, bocas cerca, manos que dudan—; sugerida siempre, explícita nunca."
     : "- Tono " + (tono || "sin escenas sexuales") + ": sin carga erótica; la fuerza va en la emoción del género.");
@@ -2496,9 +2500,7 @@ function generarPromptCaratula(l){
     "- Contraste fuerte y los colores propios del género: la portada se reconoce a tres metros y en la lista de Amazon en pequeño.",
     "- Si salen rostros, miran con intención —a cámara o entre ellos—: nada de caras neutras de catálogo.",
     "- La emoción del género manda: la risa si es comedia, la inquietud si es misterio o terror, el deseo si es romance; y siempre un detalle gancho que haga preguntar «¿y esto qué es?». Nunca una portada triste o de miedo a solas si el libro no va de eso.",
-    conTexto
-      ? "- Cero letras dentro de la escena aparte del título y la firma: nada de carteles, letreros, libros con título, periódicos ni pantallas con texto."
-      : "- Cero letras dentro de la escena: nada de carteles, letreros, libros con título, periódicos ni pantallas con texto.",
+    "- Cero letras dentro de la escena aparte del título y la firma: nada de carteles, letreros, libros con título, periódicos ni pantallas con texto.",
     "- Nada de desnudos ni de sexo explícito en la imagen: Amazon rechaza esas portadas. La tensión se sugiere, no se enseña."
   );
   return lineas.filter(function(x){ return x !== ""; }).join("\n");
@@ -5751,8 +5753,9 @@ function init(){
   ["scroll", "keyup", "click"].forEach(function(ev){ var taP = $("cap-texto"); if (taP) taP.addEventListener(ev, function(){ guardarPosicionLectura(false); }); });
   cable("libro-portada-ya-titulo", "change", function(){
     var l = libroActual(); if (!l) return;
-    l.portadaSinTitulo = !!$("libro-portada-ya-titulo").checked;
+    var quiereTexto = !!$("libro-portada-ya-titulo").checked;
     l.promptCaratula = generarPromptCaratula(l);
+    l.portadaSinTitulo = quiereTexto;
     var tpR = $("libro-pag-prompt"); if (tpR) tpR.value = l.promptCaratula;
     guardarEstado();
     registroAnadir("«" + (l.titulo || "Sin título") + "»: " + (l.portadaSinTitulo ? "su imagen ya trae el título; las carátulas la usarán tal cual." : "la Máquina escribirá el título y los autores sobre la imagen al hacer las carátulas.") + " El prompt de la carátula se ha rehecho para ir a juego.");
