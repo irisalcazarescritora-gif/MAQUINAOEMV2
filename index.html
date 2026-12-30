@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v84-2026-12-30">
+<meta name="maquina-version" content="limpia-v85-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v84</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v85</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -1265,7 +1265,7 @@ function correctorLimpio(c){
 }
 function revisarHecho(l){
   return !!l && l.capitulos.length > 0 &&
-    l.capitulos.every(function(c){ return palabras(c.texto) === 0 || (typeof c.nota === "number" && correctorLimpio(c) && !capituloFlojo(c) && !c.recienArreglado); });
+    l.capitulos.every(function(c){ return palabras(c.texto) === 0 || (!!c.marcadoMetodo && c.hashMedido === hashTexto(c.texto)) || (typeof c.nota === "number" && correctorLimpio(c) && !capituloFlojo(c) && !c.recienArreglado); });
 }
 function etapaLibro(l){
   var caps = l.capitulos || [];
@@ -1411,6 +1411,7 @@ function pintarReporte(){
     caps.forEach(function(cp, i){
       var n = i + 1, tit = l.titulo || "Sin título";
       if (cp.porTransformar && (cp.intentosTransformar || 0) >= 2) problemas.push("«" + tit + "», capítulo " + n + ": no he podido aplicar tu orden. El motor no devolvió el capítulo bien dos veces seguidas y lo he dejado tal como estaba.");
+      else if (palabras(cp.texto) > 0 && cp.marcadoMetodo) problemas.push("«" + tit + "», capítulo " + n + ": marcado por el método iris — " + cp.marcadoMetodo + ". No se persigue más; si quieres reintentarlo, toca su botón «🔍 Revisar».");
       else if (palabras(cp.texto) > 0 && cp.medicionDudosa) problemas.push("«" + tit + "», capítulo " + n + ": no me fío de su nota. El juez local contestó raro dos veces y, antes que arreglar a ciegas, lo dejo quieto hasta medirlo bien.");
       else if (palabras(cp.texto) > 0 && typeof cp.nota === "number" && (cp.nota <= 3.5 || (cp.olor || 0) >= 40)) problemas.push("«" + tit + "», capítulo " + n + ": sigue fuera de los números tras reescribirlo (Lector 0: " + cp.nota + "/5 · olor a IA: " + (cp.olor || 0) + "/100). No sirve así: se repetirá en cada ronda hasta que entre en los números; si quieres, míralo tú o dame una orden para ese capítulo.");
       else if (palabras(cp.texto) > 0 && typeof cp.notaC === "number" && !correctorLimpio(cp)) problemas.push("«" + tit + "», capítulo " + n + ": sigue con " + (cp.fallosC || 0) + " fallos tras pasarlo por el corrector (nota " + cp.notaC + "/5). No he podido dejarlo limpio.");
@@ -2990,93 +2991,133 @@ async function pasadaEscaneo(l, indice, motor){
 async function pasadaAyudante(l, indice){
   return pasadaEscaneo(l, indice, "ollama");
 }
+/* ---------- v85 · EL MÉTODO IRIS DE REVISAR ----------
+   Como revisó iris los tres libros de Loli el 2026-12-28 y el 2026-12-29,
+   por orden de David: un solo encargo por capítulo que lo mide TODO a la
+   vez (Lector 0, olor a IA, corrector) con el contexto entero dentro
+   (biblia, escaleta y final del capítulo anterior), arreglo QUIRÚRGICO
+   (hechos, trama, nombres y canon intocables; como mucho una frase de
+   cada cinco cambiada; nada se aplica si no conserva el 80 % del texto)
+   y TOPE DE 2 RONDAS: si a la segunda el capítulo no entra en los
+   números de la casa (nota por encima de 3,5 y olor por debajo de 40,
+   corrector limpio), queda MARCADO con su motivo y la cadena sigue con
+   el siguiente. Se acabó el re-escaneo en bucle que hacía la revisión
+   eterna. El reparto de motores no cambia: esta pasada la hace el motor
+   de la tarea «revisar», como hasta ahora. */
+function encargoMetodoIris(l, indice){
+  var cap = l.capitulos[indice];
+  var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var anterior = "";
+  if (indice > 0 && l.capitulos[indice - 1] && palabras(l.capitulos[indice - 1].texto)){
+    anterior = "\n\nFINAL DEL CAPÍTULO ANTERIOR (para la continuidad):\n" + String(l.capitulos[indice - 1].texto).slice(-800);
+  }
+  return "CONTEXTO DEL LIBRO\n" + fichaLibro(l) +
+    "\n\nBIBLIA:\n" + (l.biblia || "").slice(0, 2000) +
+    "\n\nESCALETA:\n" + (l.escaleta || "").slice(0, 2000) +
+    anterior +
+    "\n\n" + bloqueConstitucion() + bloqueErroresHumanos() +
+    "\n\n=== CAPÍTULO A REVISAR (" + f.singular + " " + (indice + 1) + ") ===\n" + cap.texto +
+    "\n\nTAREA — EL MÉTODO IRIS: UNA SOLA PASADA QUE MIDE, SEÑALA Y ARREGLA.\n\n" +
+    textoTarea("__lector0", DEF_LECTOR0, l, indice) +
+    "\n\nY A LA VEZ, EL CORRECTOR:\n" + textoTarea("__corrector", DEF_CORRECTOR, l, indice) +
+    "\n\nREGLAS DE LA CIRUGÍA (mandan sobre cualquier otra instrucción de reescribir):\n" +
+    "- Los hechos, la trama, las escenas, los nombres y el canon NO se tocan.\n" +
+    "- Cambia como máximo UNA frase de cada cinco, y solo donde haya un fallo del corrector o un olor a IA que quitar. Nada de reescribir el capítulo entero ni de completar escenas.\n" +
+    "- Si el capítulo ya entra en los números y no tiene fallos, devuélvelo TAL CUAL, sin cambiar ni una coma.\n" +
+    "- Ninguna sustitución sin mejora clara: ante la duda, se deja como está.\n" +
+    "\nResponde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, con la cirugía aplicada; o tal cual si no necesita ningún cambio)\n=== FIN ===";
+}
 async function pasadaRevision(l, indice, motor){
   var cap = l.capitulos[indice];
-  if (!palabras(cap.texto)) return;
-  var textoAntes = cap.texto;
+  if (!cap || !palabras(cap.texto)) return;
   var hash = hashTexto(cap.texto);
-  if (cap.recienArreglado){
+  if (cap.recienArreglado || (cap.hashMedido && cap.hashMedido !== hash)){
     cap.nota = null; cap.olor = null; cap.notaC = null; cap.fallosC = null;
-    delete cap.medicionDudosa;
-    cap.recienArreglado = false;
+    delete cap.medicionDudosa; delete cap.marcadoMetodo; delete cap.recienArreglado;
   }
-  /* Si el texto cambió desde la última medición (a mano, por el chat…),
-     las notas viejas ya no valen para este texto: se miden de nuevo. */
-  if (cap.hashMedido && cap.hashMedido !== hash){
-    cap.nota = null; cap.olor = null; cap.notaC = null; cap.fallosC = null;
-    delete cap.medicionDudosa;
-  }
-  var lig = (cap.medicionLigera && cap.medicionLigera.hash === hash) ? cap.medicionLigera : null;
-  /* 1 · Lector 0 en rápido: juzgar no exige reescribir el capítulo entero.
-     Si el ayudante ya midió este mismo texto, se aprovecha su juicio. */
-  if (typeof cap.nota !== "number"){
-    var r;
-    if (lig && typeof lig.nota === "number"){
-      r = lig;
-      registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: aprovecho la medición rápida que ya hizo el ayudante.");
-    } else {
-      r = await medirLigero(l, indice, cap.texto, motor);
-    }
-    if (r.dudosa){
-      cap.medicionDudosa = true;
-      registroAnadir("⚠ La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido rara dos veces: queda anotada como NO FIABLE y no podrá mandar reescribir el capítulo.");
-    } else delete cap.medicionDudosa;
-    cap.nota = r.nota;
-    cap.olor = r.olor;
-    cap.senales = r.senales || "";
-    cap.hashMedido = hash;
-    guardarEstado();
-    registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100 (medición rápida).");
-  }
-  /* 2 · Corrector: primero el conteo rápido. La pasada entera, con el
-     capítulo corregido, solo si hay fallos que corregir de verdad. */
-  if (!correctorLimpio(cap)){
-    var fallosConocidos = (typeof cap.fallosC === "number") ? cap.fallosC : (lig ? lig.fallosC : null);
-    var notaCConocida = (typeof cap.notaC === "number") ? cap.notaC : (lig ? lig.notaC : null);
-    if (typeof fallosConocidos !== "number"){
-      var rcL = await correctorLigero(l, indice, cap.texto, motor);
-      if (typeof rcL.nota === "number"){
-        cap.notaC = rcL.nota; cap.fallosC = rcL.fallos;
-        notaCConocida = rcL.nota; fallosConocidos = rcL.fallos;
-        guardarEstado();
-      }
-    }
-    if (fallosConocidos === 0 && typeof notaCConocida === "number" && notaCConocida >= 4.5){
-      cap.notaC = notaCConocida; cap.fallosC = 0;
-      guardarEstado();
-      registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Corrector en rápido: 0 fallos, " + fmtNota(notaCConocida) + "/5. Limpio sin tener que reescribirlo.");
-    } else {
-      var respC = await chatLM([
+  if (cap.marcadoMetodo) return;
+  var mejor = { texto: cap.texto, nota: (typeof cap.nota === "number" ? cap.nota : null), olor: cap.olor, notaC: cap.notaC, fallosC: cap.fallosC,
+                puntos: (typeof cap.nota === "number" ? puntuacionCap(cap) : -Infinity) };
+  var ronda = 0, cerrado = false, motivoMarca = "";
+  while (ronda < 2 && !cerrado){
+    ronda++;
+    var resp;
+    try {
+      resp = await chatLM([
         { role: "system", content: (motor === "ollama" ? SISTEMA_BASE : SISTEMA_ESCRITORA) },
-        { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
-      ], 8192, { motor: motor, pedir: "la corrección del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
-      var rc = parsearCorrector(respC);
-      if (typeof rc.nota === "number"){
-        cap.notaC = rc.nota;
-        cap.fallosC = rc.fallos;
-        if (!l.protegido && rc.corregido && palabras(rc.corregido) > 200) cap.texto = rc.corregido;
-        guardarEstado();
-        registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Corrector " + fmtNota(cap.notaC) + "/5, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos (pasada entera).");
-      }
-      if (correctorLimpio(cap)) delete cap.intentosCorrector;
-      else cap.intentosCorrector = (cap.intentosCorrector || 0) + 1;
+        { role: "user", content: encargoMetodoIris(l, indice) }
+      ], 8192, { motor: motor, pedir: "la revisión (método iris) del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    } catch (eRev) {
+      if (eRev && eRev.abortado){ registroAnadir("✂ La revisión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» se ha cortado por tu cambio de orden."); return; }
+      registroAnadir("La revisión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha fallado: el motor no ha contestado. Lo dejo sin marcar, para otro momento.");
+      return;
+    }
+    var rRev = parsearRevision(resp), rCor = parsearCorrector(resp);
+    if (typeof rRev.nota !== "number" && typeof rCor.nota !== "number"){
+      motivoMarca = "el motor no ha dado los números de la revisión";
+      break;
+    }
+    if (medicionSospechosa(resp, rRev)){
+      cap.medicionDudosa = true;
       guardarEstado();
+      registroAnadir("⚠ La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido rara (ronda " + ronda + " del método iris): no aplico ningún arreglo a ciegas.");
+      motivoMarca = "la medición sale no fiable";
+      continue;
+    }
+    delete cap.medicionDudosa;
+    if (typeof rRev.nota === "number"){ cap.nota = rRev.nota; cap.olor = rRev.olor; }
+    if (rRev.senales) cap.senales = rRev.senales;
+    if (typeof rCor.nota === "number"){ cap.notaC = rCor.nota; cap.fallosC = rCor.fallos; }
+    cap.hashMedido = hashTexto(cap.texto);
+    guardarEstado();
+    registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» (método iris, ronda " + ronda + "): Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100, Corrector " + fmtNota(cap.notaC) + "/5, " + (typeof cap.fallosC === "number" ? cap.fallosC : "?") + " fallos.");
+    if (!capituloFlojo(cap) && correctorLimpio(cap)){
+      delete cap.flojo;
+      guardarEstado();
+      registroAnadir("✓ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: entra en los números. Revisado con el método iris en " + ronda + " ronda(s).");
+      cerrado = true;
+      break;
+    }
+    if (l.protegido){
+      registroAnadir("🛡 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la medición lo da flojo, pero el libro está PROTEGIDO: no lo toco. La nota queda anotada para que decidas tú.");
+      cerrado = true;
+      break;
+    }
+    if (ronda >= 2){
+      motivoMarca = "no entra en los números tras 2 rondas (Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100)";
+      break;
+    }
+    var nuevo = rRev.revisado;
+    if (!nuevo || palabras(nuevo) <= 200 || palabras(nuevo) < palabras(cap.texto) * 0.6){
+      motivoMarca = "el arreglo ha salido vacío o muy corto";
+      break;
+    }
+    var cons = conservacionTexto(cap.texto, nuevo);
+    if (cons < 0.8){
+      motivoMarca = "el arreglo cambiaba más de una frase de cada cinco (se conservaba el " + Math.round(cons * 100) + "% del texto): no lo he aplicado";
+      break;
+    }
+    cap.texto = nuevo;
+    cap.parcial = false;
+    guardarEstado();
+    registroAnadir("✂ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: arreglo quirúrgico aplicado (se conserva el " + Math.round(cons * 100) + "% del texto). Lo vuelvo a medir en la ronda 2.");
+  }
+  if (!cerrado){
+    if (typeof cap.nota === "number" && mejor.texto !== cap.texto && puntuacionCap(cap) < mejor.puntos - 50){
+      cap.texto = mejor.texto; cap.nota = mejor.nota; cap.olor = mejor.olor; cap.notaC = mejor.notaC; cap.fallosC = mejor.fallosC;
+      cap.hashMedido = hashTexto(cap.texto);
+      registroAnadir("↩ El arreglo dejaba el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» peor que antes: he vuelto a la versión anterior, que era mejor.");
+    }
+    if (!l.protegido){
+      cap.marcadoMetodo = motivoMarca || "no entra en los números tras 2 rondas";
+      guardarEstado();
+      registroAnadir("📌 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: no entra en los números tras 2 rondas: " + cap.marcadoMetodo + ". Queda marcado y sigo con el siguiente.");
     }
   }
   sesion.capsRevisados++;
   sesion.palabrasRevisadas += palabras(cap.texto);
   if (tareaCont && tareaCont.tarea === "revisar") tareaCont.capsHechos++;
-  if (l.protegido){
-    if (capituloFlojo(cap)) registroAnadir("🛡 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la medición lo da flojo, pero el libro está PROTEGIDO: no lo reescribo. La nota queda anotada para que decidas tú.");
-  } else {
-    await mejorarCapituloSiFlojo(l, indice, motor);
-  }
-  if (cap.texto !== textoAntes){
-    cap.recienArreglado = true;
-    cap.medicionLigera = null;
-    guardarEstado();
-    registroAnadir("🔁 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» arreglado: queda marcado para que el escáner lo vuelva a revisar antes de darlo por bueno.");
-  }
+  guardarEstado();
 }
 
 /* Si un capítulo sale flojo, se reescribe y se vuelve a medir,
@@ -3379,6 +3420,7 @@ async function ejecutarCarril(carril, tareaForzada){
             if (l.transformarPendiente && capR.porTransformar) return "pesado";
             if (capR.recienArreglado) return "sinMedir";
             var hashR = hashTexto(capR.texto);
+            if (capR.marcadoMetodo && capR.hashMedido === hashR) return "";
             var medido = typeof capR.nota === "number" && (!capR.hashMedido || capR.hashMedido === hashR);
             if (!medido) return (capR.medicionLigera && capR.medicionLigera.hash === hashR) ? "pesado" : "sinMedir";
             if (capituloFlojo(capR)) return "flojo";
@@ -4187,7 +4229,7 @@ function pintarLibro(){
         if (acc === "abrir"){ origenCapitulo = "libro"; abrirCapitulo(i); }
         if (acc === "revisar"){
           b.disabled = true;
-          try { await pasadaRevision(l, i, motorDeTarea("revisar")); }
+          delete l.capitulos[i].marcadoMetodo; try { await pasadaRevision(l, i, motorDeTarea("revisar")); }
           catch (e) { aviso($("mensaje-libro"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
           b.disabled = false;
           pintarLibro();
@@ -4346,7 +4388,7 @@ function pintarCapitulos(){
         }
         if (acc === "revisar"){
           b.disabled = true;
-          try { await pasadaRevision(l, i, motorDeTarea("revisar")); }
+          delete l.capitulos[i].marcadoMetodo; try { await pasadaRevision(l, i, motorDeTarea("revisar")); }
           catch (e) { aviso($("mensaje-caps"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
           b.disabled = false;
           pintarCapitulos();
@@ -5755,7 +5797,7 @@ function init(){
     var l = libroActual(); if (!l) return;
     guardarCapitulo();
     this.disabled = true;
-    try { await pasadaRevision(l, capituloAbierto, motorDeTarea("revisar")); abrirCapitulo(capituloAbierto); }
+    delete l.capitulos[capituloAbierto].marcadoMetodo; try { await pasadaRevision(l, capituloAbierto, motorDeTarea("revisar")); abrirCapitulo(capituloAbierto); }
     catch (e) { aviso($("mensaje-cap"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
     this.disabled = false;
   });
