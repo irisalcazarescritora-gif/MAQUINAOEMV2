@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v77-2026-12-30">
+<meta name="maquina-version" content="limpia-v78-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v77</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v78</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -1171,10 +1171,14 @@ function estadoVacio(){
     colaRevisar: { librosIds: [], pausada: false },
     pausaTotal: false,
     prioridad: null,
-    prioridadTerminada: null
+    prioridadTerminada: null,
+    promptsEditados: {},
+    promptsVersiones: {},
+    _guardadoEn: 0
   };
 }
 function guardarEstado(){
+  try { estado._guardadoEn = Date.now(); } catch (e) {}
   try { localStorage.setItem(CLAVE_ESTADO, JSON.stringify(estado)); } catch (e) {}
   guardarEmergencia();
   programarGuardadoDisco();
@@ -5104,8 +5108,14 @@ function pintarEstadoDisco(extra){
     : "<b>Archivo de trabajo:</b> sin conectar todavía. Sin él, tu trabajo vive solo dentro de este navegador.";
 }
 function aplicarDatosGuardados(datos){
+  var peAntes = (estado && estado.promptsEditados) || {};
+  var pvAntes = (estado && estado.promptsVersiones) || {};
+  var tAntes = (estado && estado._guardadoEn) || 0;
   var base = estadoVacio();
   Object.keys(base).forEach(function(k){ if (typeof datos[k] !== "undefined") base[k] = datos[k]; });
+  base.promptsEditados = Object.assign({}, datos.promptsEditados || {}, peAntes);
+  base.promptsVersiones = Object.assign({}, datos.promptsVersiones || {}, pvAntes);
+  base._guardadoEn = Math.max(datos._guardadoEn || 0, tAntes);
   estado = base;
   pintarMotores();
 }
