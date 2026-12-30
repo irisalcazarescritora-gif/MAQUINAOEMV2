@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v86-2026-12-30">
+<meta name="maquina-version" content="limpia-v87-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v86</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v87</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -284,6 +284,7 @@
     <div class="barra"><div id="rev-barra"></div></div>
     <div class="fila">
       <button class="btn" id="btn-revisar-todo">🔍 Revisar y arreglar todo este libro (Lector 0 + anti IA + Corrector)</button>
+      <button class="btn" id="btn-revisar-desde">↺ Revisar desde el principio…</button>
       <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar y arreglar TODO lo que falta (Ollama escanea, LM Studio arregla)</button>
     </div>
     <div id="mensaje-rev"></div>
@@ -358,20 +359,20 @@
     <h2>🔧 Motores</h2>
     <div class="panel">
       <h3>🔌 Motores</h3>
-      <p class="ayuda">Los dos motores hacen de todo —escribir, revisar, corregir y medir— y se reparten el trabajo. LM Studio va con la tarjeta gráfica y es el rápido; Ollama va con el procesador y la memoria RAM, y es el lento. Las direcciones son las de tu ordenador.</p>
-      <label>LM Studio (escribir): dirección
+      <p class="ayuda">LM Studio hace lo pesado: escribe y revisa. Ollama hace la sinopsis y los trabajos menores. LM Studio va con la tarjeta gráfica y es el rápido; Ollama va con el procesador y la memoria RAM, y es el lento. Las direcciones son las de tu ordenador.</p>
+      <label>LM Studio (escribir y revisar): dirección
         <input type="text" id="m-bionic-base">
       </label>
       <label>LM Studio: modelo (elige el tuyo de la lista)
         <select id="m-bionic-modelo"></select>
       </label>
-      <label>Ollama (escribir no: revisar): dirección
+      <label>Ollama (sinopsis y trabajos menores): dirección
         <input type="text" id="m-ollama-base">
       </label>
       <label>Ollama: modelo (elige el tuyo de la lista)
         <select id="m-ollama-modelo"></select>
       </label>
-      <p><b>🤝 Los dos motores, siempre unidos:</b> trabajan sobre el mismo libro a la vez, un capítulo cada uno, sin pisarse. Al escribir, el segundo motor revisa detrás lo ya escrito; al revisar, los dos miden, corrigen y reescriben capítulos distintos del mismo libro. No hay otros modos: así trabajan siempre.</p>
+      <p><b>🤝 Los dos motores, siempre unidos:</b> trabajan sobre el mismo libro a la vez, sin pisarse. Al escribir, LM Studio escribe los capítulos; la revisión la hace solo LM Studio, con el método de la casa, y Ollama se encarga de la sinopsis y de los trabajos menores. No hay otros modos: así trabajan siempre.</p>
       <div class="fila">
         <button class="btn" id="btn-pausar-ollama">⏸ Pausar Ollama (el que tira de la RAM)</button>
       </div>
@@ -1375,7 +1376,7 @@ function pintarReporte(){
   var libros = estado.libros || [];
   if (!libros.length){ z.innerHTML = "<p>Todavía no tienes ningún libro en la Máquina.</p>"; return; }
   var nEscritos = 0, nRevisados = 0, nMedias = 0, nSin = 0, capsTotal = 0;
-  var lineas = [], problemas = [];
+  var lineas = [], problemas = [], nAtascados = 0;
   libros.forEach(function(l){
     var caps = l.capitulos || [];
     var conTexto = caps.filter(function(cp){ return palabras(cp.texto) > 0; });
@@ -1398,9 +1399,9 @@ function pintarReporte(){
     caps.forEach(function(cp, i){
       var n = i + 1, tit = l.titulo || "Sin título";
       if (cp.porTransformar && (cp.intentosTransformar || 0) >= 2) problemas.push("«" + tit + "», capítulo " + n + ": no he podido aplicar tu orden. El motor no devolvió el capítulo bien dos veces seguidas y lo he dejado tal como estaba.");
-      else if (palabras(cp.texto) > 0 && cp.marcadoMetodo) problemas.push("«" + tit + "», capítulo " + n + ": marcado por el método iris — " + cp.marcadoMetodo + ". No se persigue más; si quieres reintentarlo, toca su botón «🔍 Revisar».");
-      else if (palabras(cp.texto) > 0 && cp.medicionDudosa) problemas.push("«" + tit + "», capítulo " + n + ": no me fío de su nota. El juez local contestó raro dos veces y, antes que arreglar a ciegas, lo dejo quieto hasta medirlo bien.");
-      else if (palabras(cp.texto) > 0 && typeof cp.nota === "number" && (cp.nota <= 3.5 || (cp.olor || 0) >= 40)) problemas.push("«" + tit + "», capítulo " + n + ": sigue fuera de los números tras reescribirlo (Lector 0: " + cp.nota + "/5 · olor a IA: " + (cp.olor || 0) + "/100). No sirve así: se repetirá en cada ronda hasta que entre en los números; si quieres, míralo tú o dame una orden para ese capítulo.");
+      else if (palabras(cp.texto) > 0 && cp.marcadoMetodo){ nAtascados++; problemas.push("«" + tit + "», capítulo " + n + ": marcado por el método iris — " + cp.marcadoMetodo + (cp.marcadoEn ? " Marcado el " + new Date(cp.marcadoEn).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + " a las " + new Date(cp.marcadoEn).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) + "." : "") + " No se persigue más; si quieres reintentarlo, toca su botón «🔍 Revisar»."); }
+      else if (palabras(cp.texto) > 0 && cp.medicionDudosa){ nAtascados++; problemas.push("«" + tit + "», capítulo " + n + ": no me fío de su nota. El juez local contestó raro dos veces y, antes que arreglar a ciegas, lo dejo quieto hasta medirlo bien."); }
+      else if (palabras(cp.texto) > 0 && typeof cp.nota === "number" && (cp.nota <= 3.5 || (cp.olor || 0) >= 40)) problemas.push("«" + tit + "», capítulo " + n + ": sigue fuera de los números tras reescribirlo (Lector 0: " + cp.nota + "/5 · olor a IA: " + (cp.olor || 0) + "/100). Cuando le toque la pasada del método se intentará arreglar; si no entra, quedará marcado aquí con su motivo.");
       else if (palabras(cp.texto) > 0 && typeof cp.notaC === "number" && !correctorLimpio(cp)) problemas.push("«" + tit + "», capítulo " + n + ": sigue con " + (cp.fallosC || 0) + " fallos tras pasarlo por el corrector (nota " + cp.notaC + "/5). No he podido dejarlo limpio.");
       else if (cp.parcial) problemas.push("«" + tit + "», capítulo " + n + ": quedó escrito a medias, se cortó. Al reanudar sigo por ahí.");
     });
@@ -1409,7 +1410,45 @@ function pintarReporte(){
   h += "<h4>Libro a libro</h4>" + lineas.join("");
   h += "<h4>Donde estoy atascado</h4>";
   h += problemas.length ? problemas.map(function(p){ return "<p>⚠ " + esc(p) + "</p>"; }).join("") : "<p>Ahora mismo no estoy atascado en ningún capítulo: lo que estaba flojo está arreglado o en marcha.</p>";
+  if (nAtascados) h += "<div class=\"fila\"><button class=\"btn\" id=\"btn-limpiar-atascados\">🧹 Borrar la lista de atascados y reintentarlos</button></div><p class=\"suave\">Borrar la lista no borra ningún capítulo: solo quita la nota de «aparcado», y la Máquina vuelve a intentar esos capítulos cuando la revisión esté en marcha. Si el motor sigue fallando, se marcarán otra vez, con su motivo y su fecha.</p>";
   z.innerHTML = h;
+  var bl = $("btn-limpiar-atascados");
+  if (bl) bl.addEventListener("click", limpiarAtascados);
+}
+
+/* ---------- v87 · Borrar la lista de atascados ---------- */
+function limpiarAtascados(){
+  var n = 0;
+  (estado.libros || []).forEach(function(l){
+    (l.capitulos || []).forEach(function(c){
+      if (palabras(c.texto) > 0 && (c.marcadoMetodo || c.medicionDudosa)) n++;
+    });
+  });
+  if (!n){
+    mostrarModal("Nada que borrar", "<p>Ahora mismo no hay ningún capítulo aparcado en la lista de atascados.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  mostrarModal("¿Borrar la lista de atascados?",
+    "<p>Hay <b>" + n + " capítulo(s)</b> aparcados. Si borras la lista, no se borra ningún capítulo: solo se quita la nota de «aparcado» y la Máquina vuelve a intentar esos capítulos cuando la revisión esté en marcha.</p><p>Si el motor sigue fallando, se marcarán otra vez, con su motivo y su fecha.</p>",
+    [
+      { texto: "Sí, borrar y reintentar", clase: "btn-principal", accion: function(){
+        var m = 0;
+        (estado.libros || []).forEach(function(l){
+          (l.capitulos || []).forEach(function(c){
+            if (palabras(c.texto) > 0 && (c.marcadoMetodo || c.medicionDudosa)){
+              if (c.medicionDudosa){ c.nota = null; c.olor = null; c.notaC = null; c.fallosC = null; c.hashMedido = null; }
+              c.marcadoMetodo = null; c.marcadoEn = null; c.medicionDudosa = false;
+              m++;
+            }
+          });
+        });
+        guardarEstado();
+        registroAnadir("🧹 Lista de atascados borrada: " + m + " capítulo(s) vuelven a la cola de revisión.");
+        pintarReporte();
+        pintarSiVisible();
+      } },
+      { texto: "Cancelar", clase: "btn" }
+    ]);
 }
 
 /* ---------- La banda de trabajo (¿está trabajando o no?) ---------- */
@@ -2332,10 +2371,11 @@ async function chatLM(mensajes, maxTokens, opciones){
   }
 }
 function motorDeTarea(tarea, carril){
-  var modo = estado.motores.modo || "reparto";
-  if (modo === "escribir") return "bionic";
-  if (modo === "revisar") return "ollama";
-  return tarea === "revisar" ? "ollama" : "bionic";
+  /* v87 · Orden de David: la revisión la hace SOLO LM Studio, y los
+     encargos directos de los botones (revisar un capítulo, la revisión
+     final) van también a LM Studio. Ollama queda para la sinopsis y los
+     trabajos menores, que se le piden por su nombre en su sitio. */
+  return "bionic";
 }
 
 /* ================================================================
@@ -2937,7 +2977,7 @@ async function pasadaRevision(l, indice, motor){
   var hash = hashTexto(cap.texto);
   if (cap.recienArreglado || (cap.hashMedido && cap.hashMedido !== hash)){
     cap.nota = null; cap.olor = null; cap.notaC = null; cap.fallosC = null;
-    delete cap.medicionDudosa; delete cap.marcadoMetodo; delete cap.recienArreglado;
+    delete cap.medicionDudosa; delete cap.marcadoMetodo; delete cap.marcadoEn; delete cap.recienArreglado;
   }
   if (cap.marcadoMetodo) return;
   var mejor = { texto: cap.texto, nota: (typeof cap.nota === "number" ? cap.nota : null), olor: cap.olor, notaC: cap.notaC, fallosC: cap.fallosC,
@@ -3013,7 +3053,7 @@ async function pasadaRevision(l, indice, motor){
       registroAnadir("↩ El arreglo dejaba el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» peor que antes: he vuelto a la versión anterior, que era mejor.");
     }
     if (!l.protegido){
-      cap.marcadoMetodo = motivoMarca || "no entra en los números tras 2 rondas";
+      cap.marcadoMetodo = motivoMarca || "no entra en los números tras 2 rondas"; cap.marcadoEn = Date.now();
       guardarEstado();
       registroAnadir("📌 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: no entra en los números tras 2 rondas: " + cap.marcadoMetodo + ". Queda marcado y sigo con el siguiente.");
     }
@@ -3131,9 +3171,9 @@ function reconstruirColas(){
 }
 function tareaDeCarril(carril){
   if (estado.prioridad){
-    /* Con prioridad, los dos motores van al mismo libro: si es escribir, LM Studio
-       escribe y Ollama revisa los capítulos detrás; si es revisar (o aplicar una
-       orden), los dos revisan a la vez, un capítulo cada uno. */
+    /* Con prioridad, el trabajo va a un solo libro: si es escribir, LM Studio
+       escribe; si es revisar (o aplicar una orden), LM Studio revisa. El carril
+       de Ollama no revisa nunca (v87): queda para la sinopsis y lo menor. */
     if (estado.prioridad.tarea === "escribir") return carril === "A" ? "escribir" : "revisar";
     return "revisar";
   }
@@ -3166,6 +3206,10 @@ async function ejecutarCarril(carril, tareaForzada){
   if (MOTOR_CARRIL[carril] === "ollama" && estado.motores.ollamaPausado) return;
   var tarea = tareaForzada || tareaDeCarril(carril);
   if (!tarea) return;
+  /* v87: el carril B es Ollama y no revisa nunca: la revisión es solo de
+     LM Studio (el carril A). Ollama queda libre para la sinopsis y los
+     trabajos menores. */
+  if (tarea === "revisar" && carril === "B") return;
   var cola = colaDeTarea(tarea);
   if (!cola || !cola.librosIds.length || cola.pausada) return;
   corriendoCarril[carril] = true;
@@ -3371,6 +3415,55 @@ function escribirTodoGlobal(){
   registroAnadir("✒ A ESCRIBIR TODO: " + estado.colaEscribir.librosIds.length + " libro(s) por terminar, con los dos motores a la vez, uno con cada libro.");
   lanzarCarriles();
   pintarSiVisible();
+}
+/* ---------- v87 · Revisar desde el principio ---------- */
+function reiniciarRevisionLibro(l){
+  var n = 0;
+  (l.capitulos || []).forEach(function(c){
+    if (palabras(c.texto) > 0){
+      c.nota = null; c.olor = null; c.notaC = null; c.fallosC = null; c.senales = "";
+      c.hashMedido = null;
+      delete c.medicionDudosa; delete c.marcadoMetodo; delete c.marcadoEn; delete c.recienArreglado;
+      n++;
+    }
+  });
+  l.revisionFinal = false;
+  return n;
+}
+function revisarDesdeElPrincipio(){
+  var escritos = (estado.libros || []).filter(function(l){ return crearHecho(l); });
+  if (!escritos.length){
+    mostrarModal("Nada que revisar desde el principio", "<p>Todavía no hay ningún libro terminado de escribir.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  var opciones = escritos.map(function(l){ return "<option value=\"" + l.id + "\">«" + esc(l.titulo || "Sin título") + "»</option>"; }).join("");
+  mostrarModal("↺ Revisar desde el principio",
+    "<p>Esto olvida las notas y las marcas de revisión y vuelve a pasar los capítulos por el método, desde el primero. El texto no se toca: solo se revisa otra vez, y solo con LM Studio.</p>" +
+    "<p><label>¿Qué reviso desde el principio?</label><br><select id=\"sel-revisar-desde\" style=\"width:100%\">" +
+    "<option value=\"todos\">Todos los libros escritos (" + escritos.length + ")</option>" + opciones + "</select></p>",
+    [
+      { texto: "↺ Empezar la revisión desde cero", clase: "btn-principal", accion: function(){
+        var sel = $("sel-revisar-desde");
+        var valor = sel ? sel.value : "todos";
+        if (valor === "todos"){
+          var total = 0;
+          escritos.forEach(function(l){ total += reiniciarRevisionLibro(l); });
+          guardarEstado();
+          registroAnadir("↺ Revisión desde el principio de TODOS los libros: " + total + " capítulos vuelven a pasar por el método, solo con LM Studio.");
+          revisarTodoGlobal();
+        } else {
+          var l = escritos.find(function(x){ return x.id === valor; });
+          if (!l) return;
+          var n = reiniciarRevisionLibro(l);
+          guardarEstado();
+          registroAnadir("↺ Revisión desde el principio de «" + (l.titulo || "Sin título") + "»: " + n + " capítulos vuelven a pasar por el método, solo con LM Studio.");
+          hacerPrimero(l, "revisar");
+          lanzarCarriles();
+        }
+        pintarSiVisible();
+      } },
+      { texto: "Cancelar", clase: "btn" }
+    ]);
 }
 function revisarTodoGlobal(){
   if (tareaGlobal === "revisar"){ lanzarCarriles(); return; }
@@ -5736,6 +5829,7 @@ function init(){
     revisarTodoGlobal();
   });
   $("btn-como-va").addEventListener("click", abrirComoVa);
+  $("btn-revisar-desde").addEventListener("click", revisarDesdeElPrincipio);
   $("btn-pausar-todo").addEventListener("click", pausarTodo);
   $("btn-rescatar").addEventListener("click", function(){ rescatarManual(); });
   $("btn-motores-guardar").addEventListener("click", function(){
