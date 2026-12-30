@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v63-2026-12-30">
+<meta name="maquina-version" content="limpia-v65-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v63</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v65</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -553,6 +553,11 @@
 
   <section class="pantalla" id="scr-registro">
     <h2>📟 Registro: la Máquina, en vivo, y su diario</h2>
+    <div class="panel">
+      <h3>📋 Tu reporte, en sencillo</h3>
+      <div id="registro-reporte"><p class="suave">Al abrir esta pestaña te cuento qué he hecho, libro a libro.</p></div>
+      <div class="fila"><button class="btn" id="btn-reporte">↻ Actualizar el reporte</button></div>
+    </div>
     <div class="panel">
       <h3>🎛 Tu mando</h3>
       <div class="fila">
@@ -1288,8 +1293,55 @@ function irPestana(clave){
   if (clave === "biblioteca") pintarBiblioteca();
   if (clave === "chat") pintarChat();
   if (clave === "prompts") pintarPrompts();
+  if (clave === "registro") pintarReporte();
   guardarEstado();
   window.scrollTo(0, 0);
+}
+
+/* ---------- El reporte en sencillo (pestaña Registro) ----------
+   Lo que David pidió el 2026-12-30: nada de tecnicismos; «he terminado de
+   escribir tantos libros, he arreglado estos, con este capítulo no puedo
+   arreglarlo». Se lee del estado guardado de los libros, no del diario. */
+function pintarReporte(){
+  var z = $("registro-reporte");
+  if (!z || !estado) return;
+  var libros = estado.libros || [];
+  if (!libros.length){ z.innerHTML = "<p>Todavía no tienes ningún libro en la Máquina.</p>"; return; }
+  var nEscritos = 0, nRevisados = 0, nMedias = 0, nSin = 0, capsTotal = 0;
+  var lineas = [], problemas = [];
+  libros.forEach(function(l){
+    var caps = l.capitulos || [];
+    var conTexto = caps.filter(function(cp){ return palabras(cp.texto) > 0; });
+    capsTotal += conTexto.length;
+    var escrito = crearHecho(l), revisado = revisarHecho(l);
+    if (escrito) nEscritos++; else if (conTexto.length) nMedias++; else nSin++;
+    if (revisado) nRevisados++;
+    var partes = [];
+    if (escrito) partes.push("terminado de escribir");
+    else if (conTexto.length) partes.push("a medias: " + conTexto.length + " de " + caps.length + " capítulos escritos");
+    else partes.push("sin empezar a escribir");
+    if (escrito && revisado) partes.push("revisado entero ✓");
+    else if (escrito){
+      var medidos = conTexto.filter(function(cp){ return typeof cp.nota === "number"; }).length;
+      partes.push(medidos ? ("en revisión: " + medidos + " de " + conTexto.length + " capítulos medidos") : "escrito, aún sin revisar");
+    }
+    if (l.transformarPendiente) partes.push("tu orden «" + (l.transformarOrden || "") + "» está en marcha o en cola");
+    if (l.protegido) partes.push("protegido con el escudo 🛡");
+    lineas.push("<p>📚 <b>«" + esc(l.titulo || "Sin título") + "»</b> — " + esc(partes.join(" · ")) + ".</p>");
+    caps.forEach(function(cp, i){
+      var n = i + 1, tit = l.titulo || "Sin título";
+      if (cp.porTransformar && (cp.intentosTransformar || 0) >= 2) problemas.push("«" + tit + "», capítulo " + n + ": no he podido aplicar tu orden. El motor no devolvió el capítulo bien dos veces seguidas y lo he dejado tal como estaba.");
+      else if (palabras(cp.texto) > 0 && cp.medicionDudosa) problemas.push("«" + tit + "», capítulo " + n + ": no me fío de su nota. El juez local contestó raro dos veces y, antes que arreglar a ciegas, lo dejo quieto hasta medirlo bien.");
+      else if (palabras(cp.texto) > 0 && typeof cp.nota === "number" && (cp.nota < 4 || (cp.olor || 0) > 40)) problemas.push("«" + tit + "», capítulo " + n + ": sigue flojo tras reescribirlo (Lector 0: " + cp.nota + "/5 · olor a IA: " + (cp.olor || 0) + "/100). Lo he intentado y no sube: míralo tú o dame una orden para ese capítulo.");
+      else if (palabras(cp.texto) > 0 && typeof cp.notaC === "number" && !correctorLimpio(cp)) problemas.push("«" + tit + "», capítulo " + n + ": sigue con " + (cp.fallosC || 0) + " fallos tras pasarlo por el corrector (nota " + cp.notaC + "/5). No he podido dejarlo limpio.");
+      else if (cp.parcial) problemas.push("«" + tit + "», capítulo " + n + ": quedó escrito a medias, se cortó. Al reanudar sigo por ahí.");
+    });
+  });
+  var h = "<p>En total: tienes <b>" + libros.length + " libros</b>. Terminados de escribir: <b>" + nEscritos + "</b>. Revisados enteros: <b>" + nRevisados + "</b>. A medias: <b>" + nMedias + "</b>. Sin empezar: <b>" + nSin + "</b>. Capítulos escritos en total: <b>" + capsTotal + "</b>.</p>";
+  h += "<h4>Libro a libro</h4>" + lineas.join("");
+  h += "<h4>Donde estoy atascado</h4>";
+  h += problemas.length ? problemas.map(function(p){ return "<p>⚠ " + esc(p) + "</p>"; }).join("") : "<p>Ahora mismo no estoy atascado en ningún capítulo: lo que estaba flojo está arreglado o en marcha.</p>";
+  z.innerHTML = h;
 }
 
 /* ---------- La banda de trabajo (¿está trabajando o no?) ---------- */
@@ -2282,12 +2334,25 @@ var POSES_CARATULA = [
   { id: "espaldas", txt: "COMPOSICIÓN DE ESTA PORTADA — LA FIGURA DE ESPALDAS: una sola persona DE ESPALDAS, pequeña ante el escenario grande del libro (la ciudad, la casa, el mar, el pasillo), mirándolo. El lugar manda y la persona pregunta: escala y misterio." },
   { id: "sombra", txt: "COMPOSICIÓN DE ESTA PORTADA — LA SOMBRA QUE NO COINCIDE: una figura y su sombra proyectada, y la sombra NO coincide con ella: hace otra cosa, es otra cosa o llega antes que ella. Inquietud sin enseñar el monstruo." },
   { id: "lugar", txt: "COMPOSICIÓN DE ESTA PORTADA — EL LUGAR VACÍO: el interior o el rincón clave de la historia SIN personas, con un solo detalle fuera de sitio que cuente el conflicto. La ausencia hace la pregunta." },
-  { id: "distancia", txt: "COMPOSICIÓN DE ESTA PORTADA — TENSIÓN A DISTANCIA: dos figuras SIN tocarse, separadas por algo —una puerta, un cristal, una mesa, unos pasos de baile— mirándose con todo lo que no se dicen. Prohibido el abrazo." },
+  { id: "distancia", pool: "pareja", txt: "COMPOSICIÓN DE ESTA PORTADA — TENSIÓN A DISTANCIA: dos figuras SIN tocarse, separadas por algo —una puerta, un cristal, una mesa, unos pasos de baile— mirándose con todo lo que no se dicen. Prohibido el abrazo." },
   { id: "manos", txt: "COMPOSICIÓN DE ESTA PORTADA — MANOS Y OBJETO: primer plano de unas manos con el objeto clave de la historia (lo que se entrega, lo que se roba, lo que se esconde). Sin rostros: las manos y el objeto cuentan la escena." },
   { id: "accion", txt: "COMPOSICIÓN DE ESTA PORTADA — EN ACCIÓN, NO POSANDO: los personajes en mitad de algo —huyendo, peleando, bailando, cayendo, corriendo bajo la lluvia—, un momento robado de la historia. Nada de retrato de estudio." },
   { id: "retrato", txt: "COMPOSICIÓN DE ESTA PORTADA — RETRATO SOLO: una sola persona mirando a cámara con intención, dueña de la escena, con el mundo del libro detrás. Nada de pareja: esta portada la sostiene una cara." },
-  { id: "abrazo", txt: "COMPOSICIÓN DE ESTA PORTADA — LA PAREJA, PERO NO LA DE CATÁLOGO: la pareja en un abrazo o casi-beso DE PERFIL y en un momento concreto de la historia, no el abrazo frontal con las frentes pegadas mirando a ninguna parte: que se note lo que les cuesta estar así." }
+  { id: "abrazo", pool: "pareja", txt: "COMPOSICIÓN DE ESTA PORTADA — LA PAREJA, PERO NO LA DE CATÁLOGO: la pareja en un abrazo o casi-beso DE PERFIL y en un momento concreto de la historia, no el abrazo frontal con las frentes pegadas mirando a ninguna parte: que se note lo que les cuesta estar así." }
 ];
+var POSES_CARATULA_EXTRA = [
+  { id: "casi", pool: "picante", txt: "COMPOSICIÓN DE ESTA PORTADA — EL CASI-BESO INTERRUMPIDO: las bocas a un centímetro, y algo se cuela entre los dos —una copa, una vela, una mano en el pecho que frena y no frena—. Todo el deseo y ninguna resolución: hay que abrir el libro para terminar ese centímetro." },
+  { id: "pared", pool: "picante", txt: "COMPOSICIÓN DE ESTA PORTADA — CONTRA LA PARED: uno apoyado en la pared o en el marco de una puerta, el otro cerca, de perfil, la ropa puesta y la mirada puesta. Tensión de la que se oye: nada explícito, todo prometido." },
+  { id: "baile", pool: "picante", txt: "COMPOSICIÓN DE ESTA PORTADA — BAILANDO DONDE NO TOCA: la pareja bailando pegada donde no se baila —la cocina a las tres de la mañana, la azotea, bajo la lluvia—, entre la risa y el deseo. Se les nota que se lo están pasando demasiado bien." },
+  { id: "mirada", pool: "picante", txt: "COMPOSICIÓN DE ESTA PORTADA — LA MIRADA AL LECTOR: uno de los dos mira a cámara por encima del hombro, con media sonrisa pícara, mientras el otro todavía no se ha enterado de nada. Complicidad directa con quien mira la portada." },
+  { id: "ojos", pool: "graciosa", txt: "COMPOSICIÓN DE ESTA PORTADA — LA CARA DE «NO ME LO CREO»: la protagonista en primer plano poniendo los ojos en blanco o con la ceja levantada, y detrás, el caos de su historia. La portada ya hace gracia antes de leer el título." },
+  { id: "arma", pool: "graciosa", txt: "COMPOSICIÓN DE ESTA PORTADA — EL OBJETO COMO ARMA ÉPICA: la protagonista blandiendo el objeto más cotidiano de su mundo —la fregona, la sartén, el paraguas, el bastón— con pose de póster de cine de acción y viento en la ropa. Épica de barrio." },
+  { id: "epica", pool: "graciosa", txt: "COMPOSICIÓN DE ESTA PORTADA — LO DOMÉSTICO COMO PÓSTER ÉPICO: la escena más normal del libro —la cola, la mesa puesta, la clase, el pasillo— tratada como el cartel de una superproducción: luz dramática, gesto heroico y un absurdo en medio." },
+  { id: "fotomaton", pool: "graciosa", txt: "COMPOSICIÓN DE ESTA PORTADA — LA FOTO ROBADA: nadie posa. Un momento pillado en plena faena, con gesto exagerado y cara de sorpresa, como una foto de fotomatón. La gracia está en que no parece una portada." },
+  { id: "imposible", txt: "COMPOSICIÓN DE ESTA PORTADA — LA ESCALA IMPOSIBLE: la figura enorme y el escenario en miniatura, o la persona diminuta ante el objeto gigante de su historia. Una portada que el ojo no puede saltarse." },
+  { id: "color", txt: "COMPOSICIÓN DE ESTA PORTADA — EL COLOR QUE GRITA: fondo de UN solo color plano y vivo —amarillo, rojo, turquesa— y la figura o el objeto en el centro. Entre cien portadas oscuras, esta es la que se ve." }
+];
+POSES_CARATULA = POSES_CARATULA.concat(POSES_CARATULA_EXTRA);
 function poseDeCaratula(l){
   var nombres = (l.generos || []).concat(l.subgeneros || []).concat(l.tematicas || []);
   var esRomance = /romance|romántica|romantasy|erótica/i.test(nombres.join(" "));
@@ -2297,7 +2362,14 @@ function poseDeCaratula(l){
   h = (h ^ (h >>> 13)) >>> 0;
   h = Math.imul(h, 0x5bd1e995) >>> 0;
   h = (h ^ (h >>> 15)) >>> 0;
-  var candidatas = POSES_CARATULA.filter(function(p){ return esRomance || (p.id !== "abrazo" && p.id !== "distancia"); });
+  var esComedia = /comedia|humor|sátira/i.test(nombres.join(" "));
+  var picante = /explícito|sugerente|tensión/i.test(l.tonoSexual || "");
+  var candidatas = POSES_CARATULA.filter(function(p){
+    if (p.pool === "pareja") return esRomance;
+    if (p.pool === "picante") return picante || esRomance;
+    if (p.pool === "graciosa") return esComedia;
+    return true;
+  });
   return candidatas[h % candidatas.length];
 }
 function generarPromptCaratula(l){
@@ -2698,53 +2770,136 @@ function conservacionTexto(original, nuevo){
   Object.keys(po).forEach(function(w){ total += po[w]; comun += Math.min(po[w], pn[w] || 0); });
   return total ? comun / total : 0;
 }
+/* ---------- v65: LM Studio lleva la batuta; Ollama, el ayudante ----------
+   Revisar tardaba más que escribir (sesión de David del 2026-12-30: 714
+   minutos, 94 capítulos, 8,5 millones de tokens) porque CADA capítulo se
+   reescribía entero dos veces —el Lector 0 devolvía el capítulo «revisado»
+   y el Corrector el «corregido»— aunque no le pasara nada. Ahora juzgar y
+   contar fallos se hace en RÁPIDO (respuestas de tres líneas, sin reescribir
+   el capítulo), y las pasadas enteras solo caen sobre lo que falla. El
+   rasero es el mismo: mismas notas, mismos umbrales, mismo corrector cuando
+   hay fallos. Y el reparto de David: LM Studio hace lo gordo (escribir,
+   reescribir, corregir de verdad, aplicar órdenes) y Ollama ayuda midiendo
+   en rápido los capítulos que esperan, para que LM Studio los encuentre
+   ya medidos. */
+function hashTexto(t){
+  var s = String(t || "");
+  var h = 0x811c9dc5;
+  for (var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return s.length + ":" + (h >>> 0).toString(36);
+}
+async function medirLigero(l, indice, texto, motor){
+  var encargo = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " MODO RÁPIDO DE MEDIR: lee el capítulo ENTERO y júzgalo con el mismo rasero de siempre, pero NO lo reescribas. Responde SOLO con estas tres líneas, sin el capítulo y sin nada más:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n\nEL CAPÍTULO:\n" + texto;
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_ESCRITORA },
+    { role: "user", content: encargo }
+  ], 700, { motor: motor, pedir: "la medición rápida del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  var r = parsearRevision(resp);
+  if (typeof r.nota !== "number") throw new Error("El Lector 0 no ha dado una nota legible en la medición rápida del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "».");
+  /* En rápido, que la respuesta sea corta es lo normal: solo es sospechoso
+     el sello extremo (nota hundida y olor disparado a la vez). */
+  var sospechosa = (r.nota <= 0.5 && typeof r.olor === "number" && r.olor >= 90);
+  if (sospechosa){
+    registroAnadir("⚠ La medición rápida del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido con sellos extremos (" + fmtNota(r.nota) + "/5, olor " + Math.round(r.olor) + "/100): la pido otra vez, con calma.");
+    var resp2 = await chatLM([
+      { role: "system", content: SISTEMA_ESCRITORA },
+      { role: "user", content: encargo + "\n\nOJO: tu medición anterior ha salido con sellos extremos. Lee el capítulo ENTERO con calma y mide de verdad: la nota y el olor que este texto merece, ni regalados ni hundidos." }
+    ], 700, { motor: motor, pedir: "otra vez la medición rápida del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    var r2 = parsearRevision(resp2);
+    if (typeof r2.nota === "number"){
+      r = r2;
+      if (r2.nota <= 0.5 && typeof r2.olor === "number" && r2.olor >= 90) r.dudosa = true;
+    } else r.dudosa = true;
+  }
+  return r;
+}
+async function correctorLigero(l, indice, texto, motor){
+  var encargo = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueConstitucion() + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " MODO RÁPIDO DE CONTAR: lee el capítulo ENTERO y cuenta sus fallos con el mismo rasero de siempre, pero NO devuelvas el capítulo corregido. Responde SOLO con estas dos líneas:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n\nEL CAPÍTULO:\n" + texto;
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_ESCRITORA },
+    { role: "user", content: encargo }
+  ], 400, { motor: motor, pedir: "el conteo rápido de fallos del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  return parsearCorrector(resp);
+}
+/* El trabajo del ayudante (Ollama): medir en rápido los capítulos que
+   esperan, para que LM Studio los encuentre juzgados y se salte esa parte. */
+async function pasadaAyudante(l, indice){
+  var cap = l.capitulos[indice];
+  if (!palabras(cap.texto)) return;
+  var hash = hashTexto(cap.texto);
+  if (cap.medicionLigera && cap.medicionLigera.hash === hash) return;
+  var r = await medirLigero(l, indice, cap.texto, "ollama");
+  var rc = await correctorLigero(l, indice, cap.texto, "ollama");
+  cap.medicionLigera = { hash: hash, nota: r.nota, olor: r.olor, senales: r.senales || "", dudosa: !!r.dudosa, notaC: rc.nota, fallosC: rc.fallos };
+  guardarEstado();
+  registroAnadir("🤝 El ayudante (Ollama) ha medido en rápido el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Lector 0 " + fmtNota(r.nota) + "/5, olor " + (typeof r.olor === "number" ? Math.round(r.olor) : "?") + "/100, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos. Cuando LM Studio llegue a él, esa parte ya está hecha.");
+}
 async function pasadaRevision(l, indice, motor){
   var cap = l.capitulos[indice];
   if (!palabras(cap.texto)) return;
-  var f = FORMATOS[l.formato] || FORMATOS.novela;
-  /* 1 · Lector 0 + anti IA */
-  var encargoL0 = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto;
-  var resp = await chatLM([
-    { role: "system", content: SISTEMA_ESCRITORA },
-    { role: "user", content: encargoL0 }
-  ], 8192, { motor: motor, pedir: "la revisión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
-  var r = parsearRevision(resp);
-  if (typeof r.nota !== "number") throw new Error("El Lector 0 no ha dado una nota legible en el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "».");
-  if (medicionSospechosa(resp, r)){
-    registroAnadir("⚠ La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido muy corta o con sellos extremos (" + fmtNota(r.nota) + "/5, olor " + (typeof r.olor === "number" ? Math.round(r.olor) : "?") + "/100): la pido otra vez, con calma.");
-    var respL0b = await chatLM([
-      { role: "system", content: SISTEMA_ESCRITORA },
-      { role: "user", content: encargoL0 + "\n\nOJO: tu medición anterior ha salido muy corta o con sellos extremos. Lee el capítulo ENTERO con calma y mide de verdad: la nota y el olor que este texto merece, ni regalados ni hundidos." }
-    ], 8192, { motor: motor, pedir: "otra vez la revisión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
-    var rL0b = parsearRevision(respL0b);
-    if (typeof rL0b.nota === "number"){
-      r = rL0b; resp = respL0b;
-      if (medicionSospechosa(respL0b, rL0b)){
-        cap.medicionDudosa = true;
-        registroAnadir("⚠ La segunda medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» también ha salido rara: queda anotada como NO FIABLE y no podrá mandar reescribir el capítulo.");
-      } else delete cap.medicionDudosa;
+  var hash = hashTexto(cap.texto);
+  /* Si el texto cambió desde la última medición (a mano, por el chat…),
+     las notas viejas ya no valen para este texto: se miden de nuevo. */
+  if (cap.hashMedido && cap.hashMedido !== hash){
+    cap.nota = null; cap.olor = null; cap.notaC = null; cap.fallosC = null;
+    delete cap.medicionDudosa;
+  }
+  var lig = (cap.medicionLigera && cap.medicionLigera.hash === hash) ? cap.medicionLigera : null;
+  /* 1 · Lector 0 en rápido: juzgar no exige reescribir el capítulo entero.
+     Si el ayudante ya midió este mismo texto, se aprovecha su juicio. */
+  if (typeof cap.nota !== "number"){
+    var r;
+    if (lig && typeof lig.nota === "number"){
+      r = lig;
+      registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: aprovecho la medición rápida que ya hizo el ayudante.");
     } else {
-      cap.medicionDudosa = true;
+      r = await medirLigero(l, indice, cap.texto, motor);
     }
-  } else delete cap.medicionDudosa;
-  cap.nota = r.nota;
-  cap.olor = r.olor;
-  cap.senales = r.senales || "";
-  if (!l.protegido && r.revisado && palabras(r.revisado) > 200) cap.texto = r.revisado;
-  guardarEstado();
-  registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100.");
-  /* 2 · Corrector profesional */
-  var respC = await chatLM([
-    { role: "system", content: SISTEMA_ESCRITORA },
-    { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueConstitucion() + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
-  ], 8192, { motor: motor, pedir: "la corrección del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
-  var rc = parsearCorrector(respC);
-  if (typeof rc.nota === "number"){
-    cap.notaC = rc.nota;
-    cap.fallosC = rc.fallos;
-    if (!l.protegido && rc.corregido && palabras(rc.corregido) > 200 && rc.nota >= (cap.notaC || 0)) cap.texto = rc.corregido;
+    if (r.dudosa){
+      cap.medicionDudosa = true;
+      registroAnadir("⚠ La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido rara dos veces: queda anotada como NO FIABLE y no podrá mandar reescribir el capítulo.");
+    } else delete cap.medicionDudosa;
+    cap.nota = r.nota;
+    cap.olor = r.olor;
+    cap.senales = r.senales || "";
+    cap.hashMedido = hash;
     guardarEstado();
-    registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Corrector " + fmtNota(cap.notaC) + "/5, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos.");
+    registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100 (medición rápida).");
+  }
+  /* 2 · Corrector: primero el conteo rápido. La pasada entera, con el
+     capítulo corregido, solo si hay fallos que corregir de verdad. */
+  if (!correctorLimpio(cap)){
+    var fallosConocidos = (typeof cap.fallosC === "number") ? cap.fallosC : (lig ? lig.fallosC : null);
+    var notaCConocida = (typeof cap.notaC === "number") ? cap.notaC : (lig ? lig.notaC : null);
+    if (typeof fallosConocidos !== "number"){
+      var rcL = await correctorLigero(l, indice, cap.texto, motor);
+      if (typeof rcL.nota === "number"){
+        cap.notaC = rcL.nota; cap.fallosC = rcL.fallos;
+        notaCConocida = rcL.nota; fallosConocidos = rcL.fallos;
+        guardarEstado();
+      }
+    }
+    if (fallosConocidos === 0 && typeof notaCConocida === "number" && notaCConocida >= 4.5){
+      cap.notaC = notaCConocida; cap.fallosC = 0;
+      guardarEstado();
+      registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Corrector en rápido: 0 fallos, " + fmtNota(notaCConocida) + "/5. Limpio sin tener que reescribirlo.");
+    } else {
+      var respC = await chatLM([
+        { role: "system", content: SISTEMA_ESCRITORA },
+        { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueConstitucion() + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
+      ], 8192, { motor: motor, pedir: "la corrección del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+      var rc = parsearCorrector(respC);
+      if (typeof rc.nota === "number"){
+        cap.notaC = rc.nota;
+        cap.fallosC = rc.fallos;
+        if (!l.protegido && rc.corregido && palabras(rc.corregido) > 200) cap.texto = rc.corregido;
+        guardarEstado();
+        registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: Corrector " + fmtNota(cap.notaC) + "/5, " + (typeof rc.fallos === "number" ? rc.fallos : "?") + " fallos (pasada entera).");
+      }
+      if (correctorLimpio(cap)) delete cap.intentosCorrector;
+      else cap.intentosCorrector = (cap.intentosCorrector || 0) + 1;
+      guardarEstado();
+    }
   }
   sesion.capsRevisados++;
   sesion.palabrasRevisadas += palabras(cap.texto);
@@ -2770,31 +2925,19 @@ function capituloFlojo(cap){
          (typeof cap.olor === "number" && cap.olor >= OLOR_MAXIMO_BUENO);
 }
 async function medirTexto(l, indice, texto, motor){
-  var f = FORMATOS[l.formato] || FORMATOS.novela;
-  var encargoM = "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + "\n\n" + PROFESOR_REVISION + "\n\n" + GUIA_8_PASOS + "\n\nTAREA: " + textoTarea("__lector0", DEF_LECTOR0, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + texto;
-  var resp = await chatLM([
-    { role: "system", content: SISTEMA_ESCRITORA },
-    { role: "user", content: encargoM }
-  ], 8192, { motor: motor, pedir: "la nueva medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
-  var rev = parsearRevision(resp);
-  if (medicionSospechosa(resp, rev)){
-    var respMb = await chatLM([
-      { role: "system", content: SISTEMA_ESCRITORA },
-      { role: "user", content: encargoM + "\n\nOJO: tu medición anterior ha salido muy corta o con sellos extremos. Lee el capítulo ENTERO con calma y mide de verdad: la nota y el olor que este texto merece, ni regalados ni hundidos." }
-    ], 8192, { motor: motor, pedir: "otra vez la nueva medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
-    var revMb = parsearRevision(respMb);
-    if (typeof revMb.nota === "number"){
-      rev = revMb; resp = respMb;
-      if (medicionSospechosa(respMb, revMb)) rev.dudosa = true;
-    } else rev.dudosa = true;
-  }
+  var rev = await medirLigero(l, indice, texto, motor);
   var rc = { nota: null, fallos: null, corregido: "" };
-  if (rev.revisado && palabras(rev.revisado) > 200){
-    var respC = await chatLM([
-      { role: "system", content: SISTEMA_ESCRITORA },
-      { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueConstitucion() + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + rev.revisado }
-    ], 8192, { motor: motor, pedir: "el Corrector de la nueva versión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
-    rc = parsearCorrector(respC);
+  if (!rev.dudosa){
+    var rcL = await correctorLigero(l, indice, texto, motor);
+    if (typeof rcL.nota === "number" && rcL.fallos === 0 && rcL.nota >= 4.5){
+      rc = rcL;
+    } else if (typeof rcL.nota === "number"){
+      var respC = await chatLM([
+        { role: "system", content: SISTEMA_ESCRITORA },
+        { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueConstitucion() + "\n\nTAREA: " + textoTarea("__corrector", DEF_CORRECTOR, l, indice) + " Responde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero, corregido)\n=== FIN ===\n\nEL CAPÍTULO:\n" + texto }
+      ], 8192, { motor: motor, pedir: "el Corrector de la nueva versión del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+      rc = parsearCorrector(respC);
+    }
   }
   return { rev: rev, rc: rc };
 }
@@ -2847,6 +2990,7 @@ async function mejorarCapituloSiFlojo(l, indice, motor){
       cap.notaC = m.rc.nota;
       cap.fallosC = m.rc.fallos;
       cap.senales = m.rev.senales || cap.senales || "";
+      cap.hashMedido = hashTexto(cap.texto);
       cap.parcial = false;
       cap.reescrituras = (cap.reescrituras || 0) + 1;
       guardarEstado();
@@ -3035,34 +3179,70 @@ async function ejecutarCarril(carril, tareaForzada){
           if (tareaCont && tareaCont.tarea === "escribir" && crearHecho(l)) tareaCont.librosHechos[l.id] = true;
         } else {
           var vueltasLibro = 0;
+          /* v65 · Qué le falta a cada capítulo y quién lo hace, según la
+             orden de David: LM Studio lleva la batuta SIEMPRE y hace lo
+             gordo; Ollama es el ayudante y solo mide en rápido. Lo pesado
+             solo lo toca Ollama si LM Studio no está en marcha: mejor
+             despacio que parado. «sinMedir» = nadie lo ha juzgado aún;
+             «pesado» = medir de verdad, corregir de verdad, reescribir o
+             aplicar una orden. Los capítulos medidos pero con el corrector
+             sucio vuelven a entrar (antes se quedaban en un limbo: contaban
+             como «por revisar» pero el bucle los saltaba para siempre);
+             tras dos pasadas enteras sin limpiarse, se dejan y el reporte
+             del Registro los cuenta como atasco. */
+          var avisoAyudantePesado = false;
+          function claseCap(capR){
+            if (!palabras(capR.texto)) return "";
+            if (l.transformarPendiente && capR.porTransformar) return "pesado";
+            var hashR = hashTexto(capR.texto);
+            var medido = typeof capR.nota === "number" && (!capR.hashMedido || capR.hashMedido === hashR);
+            if (!medido) return (capR.medicionLigera && capR.medicionLigera.hash === hashR) ? "pesado" : "sinMedir";
+            if (!correctorLimpio(capR) && (capR.intentosCorrector || 0) < 2) return "pesado";
+            return "";
+          }
           while (vueltasLibro < 40 && !pararCarril[carril]){
             vueltasLibro++;
             var hiceAlgo = false;
             for (var ri = 0; ri < l.capitulos.length; ri++){
               if (pararCarril[carril]) break;
               var capR = l.capitulos[ri];
-              if (!palabras(capR.texto)) continue;
-              var esTransformar = !!(l.transformarPendiente && capR.porTransformar);
-              if (!esTransformar && typeof capR.nota === "number") continue;
+              var clase = claseCap(capR);
+              if (!clase) continue;
+              var soyAyudante = (carril === "B");
+              if (soyAyudante && clase === "pesado" && corriendoCarril.A) continue;
               var claveCap = l.id + ":cap:" + ri;
               if (reclamadosCapitulos[claveCap]) continue;
               reclamadosCapitulos[claveCap] = carril;
               hiceAlgo = true;
               try {
-                if (esTransformar){
-                  haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: aplicando tu orden al capítulo " + (ri + 1) + " de " + l.capitulos.length;
-                  await pasadaTransformarCapitulo(l, ri, motor);
+                if (soyAyudante && clase === "sinMedir"){
+                  haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: midiendo en rápido el capítulo " + (ri + 1) + " de " + l.capitulos.length + " (el ayudante)";
+                  await pasadaAyudante(l, ri);
                 } else {
-                  haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: revisando el capítulo " + (ri + 1) + " de " + l.capitulos.length;
-                  await pasadaRevision(l, ri, motor);
-                  if (typeof l.capitulos[ri].nota === "number") progresoTarea++;
+                  if (soyAyudante && clase === "pesado" && !avisoAyudantePesado){
+                    avisoAyudantePesado = true;
+                    registroAnadir("🤝 LM Studio no está en marcha: el ayudante hace también el trabajo gordo de «" + (l.titulo || "Sin título") + "», más despacio. En cuanto LM Studio vuelva, le devuelvo la batuta.");
+                  }
+                  if (l.transformarPendiente && capR.porTransformar){
+                    haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: aplicando tu orden al capítulo " + (ri + 1) + " de " + l.capitulos.length;
+                    await pasadaTransformarCapitulo(l, ri, motor);
+                  } else {
+                    haciendoAhora[carril] = "«" + (l.titulo || "Sin título") + "»: revisando el capítulo " + (ri + 1) + " de " + l.capitulos.length;
+                    await pasadaRevision(l, ri, motor);
+                    if (typeof l.capitulos[ri].nota === "number") progresoTarea++;
+                  }
                 }
               } finally {
                 if (reclamadosCapitulos[claveCap] === carril) delete reclamadosCapitulos[claveCap];
               }
               pintarSiVisible();
             }
-            var quedaEnElLibro = l.capitulos.some(function(c){ return palabras(c.texto) > 0 && ((l.transformarPendiente && c.porTransformar) || typeof c.nota !== "number"); });
+            var quedaEnElLibro = l.capitulos.some(function(c){
+              var cl = claseCap(c);
+              if (!cl) return false;
+              if (carril === "B") return cl === "sinMedir" || !corriendoCarril.A;
+              return true;
+            });
             if (!quedaEnElLibro || pararCarril[carril]) break;
             if (!hiceAlgo) await new Promise(function(r){ setTimeout(r, 800); });
           }
@@ -5227,6 +5407,7 @@ function init(){
     else irPestana("capitulos");
   });
   cable("btn-libro-volver", "click", function(){ irPestana("biblioteca"); });
+  cable("btn-reporte", "click", pintarReporte);
   cable("btn-pausar-registro", "click", pausarTodo);
   cable("btn-reanudar-registro", "click", reanudarTodo);
   cable("btn-libro-continuar", "click", function(){
