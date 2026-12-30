@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v82-2026-12-30">
+<meta name="maquina-version" content="limpia-v84-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,10 +116,11 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v82</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v84</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
+  <p id="aviso-disco" style="display:none;font-size:1.1rem;font-weight:700;background:#b91c1c;color:#ffffff;border-radius:10px;padding:10px 14px;margin:8px 0;">⚠ EL ARCHIVO DE TRABAJO NO ESTÁ CONECTADO: tu trabajo vive solo en este navegador. Ve a la pestaña «💾 Guardar» y toca «📁 Conectar el archivo de trabajo en mi disco».</p>
 </header>
 
 <nav id="pestanas" aria-label="Zonas de la Máquina">
@@ -2483,15 +2484,35 @@ function generarPromptCaratula(l){
   lineas.push("- " + pose.txt);
   if (pose.id !== "abrazo") lineas.push("- PROHIBIDA la pose de catálogo: la pareja abrazada de frente, con las frentes casi tocándose y mirándose embobados. Sale en todas las portadas y no vende ninguna; esta no es esa.");
   var tems = l.tematicas || [];
-  for (var ti = 0; ti < tems.length; ti++){
-    var s = SENALES_CARATULA[normNombre(tems[ti])];
+  /* La señal la manda la sinopsis, no el orden de la lista de temáticas:
+     si el libro lleva las dos señales trans, entra la de su protagonista
+     (corrección de David, v84: «Anatomía de un eclipse» es de una mujer
+     trans y salía la señal del hombre trans). */
+  var textoLibro = (String(l.sinopsis || "") + " " + String(l.premisa || "") + " " + String(l.idea || "")).toLowerCase();
+  function primeraPista(listaP){
+    var mejorP = -1;
+    listaP.forEach(function(p){ var ip = textoLibro.indexOf(p); if (ip >= 0 && (mejorP < 0 || ip < mejorP)) mejorP = ip; });
+    return mejorP;
+  }
+  var iFem = primeraPista(["mujer trans", "mujer transexual", "sacerdotisa", "heredera", "la protagonista", "una mujer"]);
+  var iMasc = primeraPista(["hombre trans", "hombre transexual", "sacerdote", "heredero", "el protagonista", "un hombre"]);
+  var preferida = "";
+  if (iFem >= 0 && (iMasc < 0 || iFem < iMasc)) preferida = "trans femenino";
+  else if (iMasc >= 0 && (iFem < 0 || iMasc < iFem)) preferida = "trans masculino";
+  var ordenTems = tems.slice();
+  if (preferida) ordenTems.sort(function(a, b){ return (normNombre(a) === preferida ? 0 : 1) - (normNombre(b) === preferida ? 0 : 1); });
+  for (var ti = 0; ti < ordenTems.length; ti++){
+    var s = SENALES_CARATULA[normNombre(ordenTems[ti])];
     if (!s) continue;
     lineas.push("- " + s.quien);
     if (s.bandera) lineas.push("- LA BANDERA: en la esquina inferior derecha, pequeña y nítida, " + s.bandera + ", bien visible pero sin tapar la escena. Es la señal de la temática: tiene que estar y se tiene que ver.");
-    break; /* una sola señal por portada: la primera temática que tenga una */
+    break; /* una sola señal por portada: la de su protagonista */
   }
+  var poseEsPareja = !!(pose && (pose.pool === "pareja" || pose.pool === "picante"));
   lineas.push(picante
-    ? "- Tono " + tono + ": tensión sexual VISIBLE entre los protagonistas —miradas que se comen, bocas cerca, manos que dudan—; sugerida siempre, explícita nunca."
+    ? (poseEsPareja
+      ? "- Tono " + tono + ": tensión sexual VISIBLE entre los protagonistas —miradas que se comen, bocas cerca, manos que dudan—; sugerida siempre, explícita nunca."
+      : "- Tono " + tono + ": el deseo se cuenta en la figura y en lo que mira —la postura, el gesto, la cercanía de lo que desea—; sugerido siempre, explícito nunca.")
     : "- Tono " + (tono || "sin escenas sexuales") + ": sin carga erótica; la fuerza va en la emoción del género.");
   lineas.push(
     "",
@@ -3609,6 +3630,12 @@ function pintarMando(){
   else if (corriendoCarril.A || corriendoCarril.B) txt = "Trabajando…";
   else txt = "En espera. Todo tranquilo.";
   if (el.textContent !== txt) el.textContent = txt;
+  var avD = $("aviso-disco");
+  if (avD){
+    var mostrarD = !manijaTrabajo && typeof window !== "undefined" && !!window.showSaveFilePicker;
+    var dispD = mostrarD ? "" : "none";
+    if (avD.style.display !== dispD) avD.style.display = dispD;
+  }
 }
 function seguirConTodo(){
   if (estado.pausaTotal || bloqueoGuardian){ reanudarTodo(); return; }
