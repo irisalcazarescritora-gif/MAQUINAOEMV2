@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v72-2026-12-30">
+<meta name="maquina-version" content="limpia-v73-2026-12-30">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v72</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v73</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -313,7 +313,7 @@
       </div>
       <p class="ayuda">La copia de seguridad es un archivo con todos tus libros. <b>«Subir copia» es el botón para meter en la Máquina una copia guardada</b> (la que te descargas al guardar, o la de otro ordenador): la tocas, eliges el archivo, y tus libros entran.</p>
       <div class="fila">
-        <button class="btn" id="btn-exportar">⬇ Descargar copia (archivo)</button>
+        <button class="btn" id="btn-exportar">⬇ Descargar copia (libros y prompts)</button>
         <button class="btn btn-principal" id="btn-importar">⬆ Subir copia guardada</button>
       </div>
       <input type="file" id="f-importar" accept=".json" class="oculto">
@@ -4896,16 +4896,19 @@ function abrirComoVa(){
   mostrarModal("📋 ¿Cómo va?", "<p style='white-space:pre-wrap;font-size:1.1rem'>" + esc(lineas.join("\n")) + "</p>", [{ texto: "Vale", clase: "btn-principal" }]);
 }
 function exportarCopia(){
-  var datos = JSON.stringify({ maquina: "limpia-v1", fecha: new Date().toISOString(), libros: estado.libros }, null, 1);
+  var nPrompts = Object.keys(estado.promptsEditados || {}).length;
+  var datos = JSON.stringify({ maquina: "limpia-v1", fecha: new Date().toISOString(), libros: estado.libros, promptsEditados: estado.promptsEditados || {}, promptsVersiones: estado.promptsVersiones || {} }, null, 1);
   descargar("maquina-iris-copia-" + hoy() + ".json", new Blob([datos], { type: "application/json" }));
-  registroAnadir("Copia JSON exportada con " + estado.libros.length + " libro(s).");
+  registroAnadir("Copia JSON exportada con " + estado.libros.length + " libro(s) y " + nPrompts + " prompt(s) tuyos guardados.");
 }
 async function importarCopia(file){
   var texto = await file.text();
   var datos = JSON.parse(texto);
   var libros = Array.isArray(datos) ? datos : (datos.libros || datos.estado && datos.estado.libros || []);
   if (!libros.length && datos.libros) libros = datos.libros;
-  if (!Array.isArray(libros) || !libros.length) throw new Error("En ese archivo no he encontrado libros.");
+  if (!Array.isArray(libros)) libros = [];
+  var traePrompts = !!(datos.promptsEditados || datos.promptsVersiones || (datos.estado && (datos.estado.promptsEditados || datos.estado.promptsVersiones)));
+  if (!libros.length && !traePrompts) throw new Error("En ese archivo no he encontrado libros ni prompts.");
   var anadidos = 0;
   libros.forEach(function(l){
     if (!l || !l.capitulos) return;
@@ -4915,8 +4918,27 @@ async function importarCopia(file){
     estado.libros.push(l);
     anadidos++;
   });
+  var fuenteP = null;
+  if (datos.promptsEditados || datos.promptsVersiones) fuenteP = datos;
+  else if (datos.estado && (datos.estado.promptsEditados || datos.estado.promptsVersiones)) fuenteP = datos.estado;
+  var nPrompts = 0;
+  if (fuenteP){
+    estado.promptsEditados = estado.promptsEditados || {};
+    estado.promptsVersiones = estado.promptsVersiones || {};
+    Object.keys(fuenteP.promptsEditados || {}).forEach(function(k){
+      if (typeof fuenteP.promptsEditados[k] === "string"){ estado.promptsEditados[k] = fuenteP.promptsEditados[k]; nPrompts++; }
+    });
+    Object.keys(fuenteP.promptsVersiones || {}).forEach(function(k){
+      if (Array.isArray(fuenteP.promptsVersiones[k])) estado.promptsVersiones[k] = fuenteP.promptsVersiones[k];
+    });
+    ["__sistema", "__profesorRevision", "__guia8", "__profesorPreparacion", "__profesorCapitulo", "__profesorInicio", "__medidas"].forEach(function(k){
+      var v = estado.promptsEditados[k];
+      if (typeof v === "string" && v.trim()) aplicarPromptVariable(k, v);
+    });
+    promptsGeneroCache = null;
+  }
   guardarEstado();
-  registroAnadir("Copia importada: " + anadidos + " libro(s) nuevos en la biblioteca.");
+  registroAnadir("Copia importada: " + anadidos + " libro(s) nuevos en la biblioteca" + (nPrompts ? " y " + nPrompts + " prompt(s) tuyos restaurados." : "."));
   return anadidos;
 }
 
