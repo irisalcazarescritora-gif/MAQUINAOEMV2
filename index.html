@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v106-2026-12-31">
+<meta name="maquina-version" content="limpia-v108-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v106</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v108</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -286,6 +286,7 @@
     <div class="fila">
       <button class="btn" id="btn-revisar-todo">🔍 Revisar y arreglar todo este libro (Lector 0 + anti IA + Corrector)</button>
       <button class="btn" id="btn-revisar-desde">↺ Revisar desde el principio…</button>
+      <button class="btn" id="btn-rehacer-libro">🔁 Rehacer un libro entero…</button>
       <button class="btn" id="btn-modo-calidad">🐢 Calidad máxima (como iris): apagada</button>
       <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar y arreglar TODO lo que falta (Ollama escanea, LM Studio arregla)</button>
     </div>
@@ -3157,7 +3158,10 @@ function parsearRevision(texto){
   var aburrimiento = null;
   var mA = t.match(/ABURRIMIENTO:\s*([0-9]+(?:[.,]\d+)?)/i);
   if (mA) aburrimiento = Math.max(0, Math.min(10, parseFloat(mA[1].replace(",", "."))));
-  return { nota: nota, olor: olor, revisado: revisado, senales: senales, aburrimiento: aburrimiento };
+  var cambio = null;
+  var mC = t.match(/CAMBIO:\s*(.+)/i);
+  if (mC) cambio = mC[1].trim().slice(0, 140);
+  return { nota: nota, olor: olor, revisado: revisado, senales: senales, aburrimiento: aburrimiento, cambio: cambio };
 }
 function parsearCorrector(texto){
   var t = String(texto || "");
@@ -3370,12 +3374,12 @@ function encargoMetodoIris(l, indice){
    ================================================================ */
 var mapaIntentadoCalidad = {};
 async function medirConfirmado(l, indice, motor){
-  var notas = [], olores = [], senales = "", aburrimientos = [];
+  var notas = [], olores = [], senales = "", aburrimientos = [], cambios = [];
   for (var k = 0; k < 3; k++){
     if (k > 0 && motorCaido[motor]) break;
     try {
       var r = await medirSoloLector0(l, indice, motor, k);
-      if (typeof r.nota === "number"){ notas.push(r.nota); if (typeof r.olor === "number") olores.push(r.olor); if (typeof r.aburrimiento === "number") aburrimientos.push(r.aburrimiento); if (!senales && r.senales) senales = r.senales; }
+      if (typeof r.nota === "number"){ notas.push(r.nota); if (typeof r.olor === "number") olores.push(r.olor); if (typeof r.aburrimiento === "number") aburrimientos.push(r.aburrimiento); if (r.cambio) cambios.push(r.cambio); if (!senales && r.senales) senales = r.senales; }
     } catch (eM) {
       /* v96: si el motor agoto el tiempo, insistir dos veces mas solo
          quema mas tiempo: se devuelve lo que haya (o nada) y el
@@ -3384,7 +3388,9 @@ async function medirConfirmado(l, indice, motor){
     }
   }
   if (!notas.length) return null;
-  return { nota: mediana(notas), olor: olores.length ? Math.round(mediana(olores)) : null, senales: senales, aburrimiento: aburrimientos.length ? mediana(aburrimientos) : null, dispersion: notas.length ? Math.round((Math.max.apply(null, notas) - Math.min.apply(null, notas)) * 10) / 10 : 0, n: notas.length };
+  var nadas = cambios.filter(function(x){ return /^(nada|ninguno|ningún|no cambia)/i.test(x); }).length;
+  var primerCambio = cambios.filter(function(x){ return !/^(nada|ninguno|ningún|no cambia)/i.test(x); })[0] || cambios[0] || null;
+  return { nota: mediana(notas), olor: olores.length ? Math.round(mediana(olores)) : null, senales: senales, aburrimiento: aburrimientos.length ? mediana(aburrimientos) : null, dispersion: notas.length ? Math.round((Math.max.apply(null, notas) - Math.min.apply(null, notas)) * 10) / 10 : 0, cambio: primerCambio, sinCambio: nadas >= 2, n: notas.length };
 }
 async function pasadaCorrectorSolo(l, indice, motor){
   var cap = l.capitulos[indice];
@@ -3426,7 +3432,7 @@ async function pasadaRevisionCalidad(l, indice, motor){
     try { await generarMapaCoherencia(l); }
     catch (eMap) { registroAnadir("🗺 El mapa de coherencia de «" + (l.titulo || "Sin título") + "» no ha podido salir ahora: reviso sin él esta vez."); }
   }
-  var mejor = { texto: cap.texto, nota: (typeof cap.nota === "number" ? cap.nota : null), olor: cap.olor, notaC: cap.notaC, fallosC: cap.fallosC, aburrimiento: (typeof cap.aburrimiento === "number" ? cap.aburrimiento : null), dispersion: (typeof cap.dispersion === "number" ? cap.dispersion : null),
+  var mejor = { texto: cap.texto, nota: (typeof cap.nota === "number" ? cap.nota : null), olor: cap.olor, notaC: cap.notaC, fallosC: cap.fallosC, aburrimiento: (typeof cap.aburrimiento === "number" ? cap.aburrimiento : null), dispersion: (typeof cap.dispersion === "number" ? cap.dispersion : null), sinCambio: !!cap.sinCambio, cambio: cap.cambio || null,
                 puntos: (typeof cap.nota === "number" ? puntuacionCap(cap) : -Infinity) };
   var cerrado = false, motivoMarca = "";
   for (var ronda = 1; ronda <= 4 && !cerrado; ronda++){
@@ -3436,7 +3442,7 @@ async function pasadaRevisionCalidad(l, indice, motor){
       registroAnadir("La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha fallado: el motor no ha contestado. Lo dejo sin marcar, para otro momento.");
       return;
     }
-    cap.nota = med.nota; cap.olor = med.olor; if (med.senales) cap.senales = med.senales; if (typeof med.aburrimiento === "number") cap.aburrimiento = med.aburrimiento; if (typeof med.dispersion === "number") cap.dispersion = med.dispersion;
+    cap.nota = med.nota; cap.olor = med.olor; if (med.senales) cap.senales = med.senales; if (typeof med.aburrimiento === "number") cap.aburrimiento = med.aburrimiento; if (typeof med.dispersion === "number") cap.dispersion = med.dispersion; if (typeof med.sinCambio === "boolean") cap.sinCambio = med.sinCambio; if (med.cambio) cap.cambio = med.cambio;
     cap.hashMedido = hashTexto(cap.texto);
     guardarEstado();
     registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» (calidad máxima, ronda " + ronda + "): Lector 0 confirmado " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100 (" + med.n + " mediciones).");
@@ -3493,12 +3499,12 @@ async function pasadaRevisionCalidad(l, indice, motor){
   }
   if (!cerrado){
     if (typeof cap.nota === "number" && mejor.texto !== cap.texto && puntuacionCap(cap) < mejor.puntos - 50){
-      cap.texto = mejor.texto; cap.nota = mejor.nota; cap.olor = mejor.olor; cap.notaC = mejor.notaC; cap.fallosC = mejor.fallosC; cap.aburrimiento = mejor.aburrimiento; cap.dispersion = mejor.dispersion;
+      cap.texto = mejor.texto; cap.nota = mejor.nota; cap.olor = mejor.olor; cap.notaC = mejor.notaC; cap.fallosC = mejor.fallosC; cap.aburrimiento = mejor.aburrimiento; cap.dispersion = mejor.dispersion; cap.sinCambio = mejor.sinCambio; cap.cambio = mejor.cambio;
       cap.hashMedido = hashTexto(cap.texto);
       registroAnadir("↩ El protocolo dejaba el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» peor que antes: he vuelto a la mejor versión.");
     }
     if (!l.protegido){
-      cap.marcadoMetodo = (motivoMarca || "no entra en los números tras 4 rondas del protocolo completo") + (cap.senales ? " · Señales del Lector 0: " + cap.senales : "") + (typeof cap.aburrimiento === "number" && cap.aburrimiento >= 7 ? " · Y aburre: " + cap.aburrimiento + "/10." : "");
+      cap.marcadoMetodo = (motivoMarca || "no entra en los números tras 4 rondas del protocolo completo") + (cap.senales ? " · Señales del Lector 0: " + cap.senales : "") + (typeof cap.aburrimiento === "number" && cap.aburrimiento >= 7 ? " · Y aburre: " + cap.aburrimiento + "/10." : "") + (cap.sinCambio ? " · Y no cambia nada: las lectoras no ven qué mueve (adorno)." : "");
       cap.marcadoEn = Date.now();
       guardarEstado();
       registroAnadir("📌 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: " + cap.marcadoMetodo + ". Queda marcado y sigo con el siguiente.");
@@ -3531,7 +3537,7 @@ async function medirSoloLector0(l, indice, motor, juez){
     "\n\nTAREA: Actúa SOLO como Lector 0 de este capítulo. No lo reescribas ni lo corrijas: mídelo.\n" +
     textoTarea("__lector0", DEF_LECTOR0, l, indice) + ANCLAS_LECTOR0 + (typeof juez === "number" ? "\n\nJUEZ DE ESTA MEDICIÓN — " + JUECES_LECTOR0[juez % JUECES_LECTOR0.length] : "") +
     "\nABURRIMIENTO: de 0 a 10, el punto en que una lectora real deja el capítulo en la mesilla: 0 es «no puede parar de leer» y 10 es «lo deja en la página dos». Se mide aparte de la nota: un capítulo puede estar bien escrito y aburrir, y eso también es un fallo." +
-    "\n\nResponde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nABURRIMIENTO: Z/10";
+    "\n\nResponde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nABURRIMIENTO: Z/10\nCAMBIO: qué ha cambiado al final del capítulo (poder, información o una relación); si no cambia nada, escribe solo «NADA»";
   var resp = await chatLM([
     { role: "system", content: SISTEMA_BASE },
     { role: "user", content: encargo }
@@ -3971,6 +3977,9 @@ async function generarPlanReparacion(l){
     var mal = capituloFlojo(c) || !!c.marcadoMetodo || (typeof c.aburrimiento === "number" && c.aburrimiento >= 7);
     if (mal) flojos.push("Capítulo " + (i + 1) + " («" + (c.titulo || "") + "»): nota " + (typeof c.nota === "number" ? c.nota : "?") + "/5, olor " + (typeof c.olor === "number" ? c.olor : "?") + "/100" + (typeof c.aburrimiento === "number" ? ", aburrimiento " + c.aburrimiento + "/10" : "") + (c.marcadoMetodo ? ", marcado: " + c.marcadoMetodo : ""));
   });
+  (l.capitulos || []).forEach(function(c, i){
+    if (palabras(c.texto) && c.sinCambio && !capituloFlojo(c) && !c.marcadoMetodo) flojos.push("Capítulo " + (i + 1) + " («" + (c.titulo || "") + "»): las lectoras dicen que NO CAMBIA NADA — es adorno, y el adorno se corta o se le da un cambio de verdad.");
+  });
   var discrepan = [];
   (l.capitulos || []).forEach(function(c, i){
     if (palabras(c.texto) && typeof c.dispersion === "number" && c.dispersion >= 2) discrepan.push("Capítulo " + (i + 1) + " («" + (c.titulo || "") + "»): las lectoras se reparten " + c.dispersion + " puntos de nota entre la que más y la que menos le da.");
@@ -4033,7 +4042,7 @@ async function pasadaRevision(l, indice, motor){
   }
   if (cap.marcadoMetodo) return;
   if (estado.modoCalidad){ await pasadaRevisionCalidad(l, indice, motor); return; }
-  var mejor = { texto: cap.texto, nota: (typeof cap.nota === "number" ? cap.nota : null), olor: cap.olor, notaC: cap.notaC, fallosC: cap.fallosC, aburrimiento: (typeof cap.aburrimiento === "number" ? cap.aburrimiento : null), dispersion: (typeof cap.dispersion === "number" ? cap.dispersion : null),
+  var mejor = { texto: cap.texto, nota: (typeof cap.nota === "number" ? cap.nota : null), olor: cap.olor, notaC: cap.notaC, fallosC: cap.fallosC, aburrimiento: (typeof cap.aburrimiento === "number" ? cap.aburrimiento : null), dispersion: (typeof cap.dispersion === "number" ? cap.dispersion : null), sinCambio: !!cap.sinCambio, cambio: cap.cambio || null,
                 puntos: (typeof cap.nota === "number" ? puntuacionCap(cap) : -Infinity) };
   var ronda = 0, cerrado = false, motivoMarca = "";
   while (ronda < 2 && !cerrado){
@@ -4114,12 +4123,12 @@ async function pasadaRevision(l, indice, motor){
   }
   if (!cerrado){
     if (typeof cap.nota === "number" && mejor.texto !== cap.texto && puntuacionCap(cap) < mejor.puntos - 50){
-      cap.texto = mejor.texto; cap.nota = mejor.nota; cap.olor = mejor.olor; cap.notaC = mejor.notaC; cap.fallosC = mejor.fallosC; cap.aburrimiento = mejor.aburrimiento; cap.dispersion = mejor.dispersion;
+      cap.texto = mejor.texto; cap.nota = mejor.nota; cap.olor = mejor.olor; cap.notaC = mejor.notaC; cap.fallosC = mejor.fallosC; cap.aburrimiento = mejor.aburrimiento; cap.dispersion = mejor.dispersion; cap.sinCambio = mejor.sinCambio; cap.cambio = mejor.cambio;
       cap.hashMedido = hashTexto(cap.texto);
       registroAnadir("↩ El arreglo dejaba el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» peor que antes: he vuelto a la versión anterior, que era mejor.");
     }
     if (!l.protegido){
-      cap.marcadoMetodo = (motivoMarca || "no entra en los números tras 2 rondas") + (cap.senales ? " · Señales del Lector 0: " + cap.senales : "") + (typeof cap.aburrimiento === "number" && cap.aburrimiento >= 7 ? " · Y aburre: " + cap.aburrimiento + "/10." : ""); cap.marcadoEn = Date.now();
+      cap.marcadoMetodo = (motivoMarca || "no entra en los números tras 2 rondas") + (cap.senales ? " · Señales del Lector 0: " + cap.senales : "") + (typeof cap.aburrimiento === "number" && cap.aburrimiento >= 7 ? " · Y aburre: " + cap.aburrimiento + "/10." : "") + (cap.sinCambio ? " · Y no cambia nada: las lectoras no ven qué mueve (adorno)." : ""); cap.marcadoEn = Date.now();
       guardarEstado();
       registroAnadir("📌 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: no entra en los números tras 2 rondas: " + cap.marcadoMetodo + ". Queda marcado y sigo con el siguiente.");
     }
@@ -4564,6 +4573,55 @@ function revisarDesdeElPrincipio(){
           hacerPrimero(l, "revisar");
           lanzarCarriles();
         }
+        pintarSiVisible();
+      } },
+      { texto: "Cancelar", clase: "btn" }
+    ]);
+}
+/* ================================================================
+   v108 · REHACER UN LIBRO ENTERO (orden de David del 2026-12-31:
+   «pon también la opción de rehacer libro entero, estoy viendo
+   que lo que ya hay tiene mucho olor y poca puntuación»). Cuando
+   un libro nació con un protocolo viejo, parchearlo capítulo a
+   capítulo no basta: se vacían los capítulos y se reescriben desde
+   cero con todo lo de ahora. Se quedan la ficha y el material de
+   creación; antes de tocar nada se guarda una copia horaria, así
+   que el rehacer tiene vuelta atrás.
+   ================================================================ */
+function rehacerLibroEntero(l){
+  var viejos = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0; }).length;
+  l.capitulos = (l.capitulos || []).map(function(c, i){
+    var nc = capituloVacio(i + 1);
+    nc.titulo = c.titulo || nc.titulo;
+    return nc;
+  });
+  l.resumenSpoiler = ""; l.mapaCoherencia = ""; l.planReparacion = ""; l.veredictoFinal = ""; l.contraportada = "";
+  l.hechosVivos = []; l.ampliacionesMinimo = 0; l.minimoAvisado = false; l.revisionFinal = false;
+  delete l.transformarPendiente; delete l.transformarOrden;
+  return viejos;
+}
+function rehacerLibroFlow(){
+  var escritos = (estado.libros || []).filter(function(l){ return (l.capitulos || []).some(function(c){ return palabras(c.texto) > 0; }); });
+  if (!escritos.length){
+    mostrarModal("Nada que rehacer", "<p>Todavía no hay ningún libro con capítulos escritos.</p>", [{ texto: "Vale", clase: "btn-principal" }]);
+    return;
+  }
+  var opciones = escritos.map(function(l){ return "<option value=\"" + l.id + "\">«" + esc(l.titulo || "Sin título") + "»</option>"; }).join("");
+  mostrarModal("🔁 Rehacer un libro entero",
+    "<p><b>Esto borra el texto de los capítulos y los reescribe desde cero</b> con todo el protocolo de ahora —la voz y los ejemplos, el destello, la idea afinada, la memoria viva, el cambio por capítulo— y después los revisa enteros con el método completo. Es la salida para un libro que nació con mucho olor y poca puntuación: parchearlo ya no basta.</p>" +
+    "<p>Se quedan la ficha y todo el material de creación que el libro ya tenga (premisa, personajes, biblia, cronología, investigación, escaleta, diálogo, estilo y la carátula); lo que le falte se crea antes de escribir, como siempre. Y <b>antes de tocar nada guardo una copia de seguridad</b> en las copias horarias: si el resultado no te gusta, en 💾 Guardar puedes volver a como estaba.</p>" +
+    "<p><label>¿Qué libro rehago entero?</label><br><select id=\"sel-rehacer-libro\" style=\"width:100%\">" + opciones + "</select></p>",
+    [
+      { texto: "🔁 Rehacerlo entero", clase: "btn-principal", accion: function(){
+        var sel = $("sel-rehacer-libro");
+        var l = escritos.find(function(x){ return sel && x.id === sel.value; });
+        if (!l) return;
+        try { hacerCopiaHoraria(true); } catch (e) {}
+        var n = rehacerLibroEntero(l);
+        guardarEstado();
+        registroAnadir("🔁 Rehaciendo «" + (l.titulo || "Sin título") + "» ENTERO (orden de David): copia de seguridad guardada en las copias horarias y " + n + " capítulos vaciados; se reescriben desde cero con el protocolo de ahora y luego se revisan enteros. La ficha y el material de creación se quedan.");
+        hacerPrimero(l, "escribir");
+        lanzarCarriles();
         pintarSiVisible();
       } },
       { texto: "Cancelar", clase: "btn" }
@@ -7127,6 +7185,7 @@ function init(){
   });
   $("btn-como-va").addEventListener("click", abrirComoVa);
   $("btn-revisar-desde").addEventListener("click", revisarDesdeElPrincipio);
+  $("btn-rehacer-libro").addEventListener("click", rehacerLibroFlow);
   $("btn-modo-calidad").addEventListener("click", function(){
     estado.modoCalidad = !estado.modoCalidad;
     guardarEstado();
