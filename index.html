@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v93-2026-12-31">
+<meta name="maquina-version" content="limpia-v95-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v93</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v95</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -286,6 +286,7 @@
     <div class="fila">
       <button class="btn" id="btn-revisar-todo">🔍 Revisar y arreglar todo este libro (Lector 0 + anti IA + Corrector)</button>
       <button class="btn" id="btn-revisar-desde">↺ Revisar desde el principio…</button>
+      <button class="btn" id="btn-modo-calidad">🐢 Calidad máxima (como iris): apagada</button>
       <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar y arreglar TODO lo que falta (Ollama escanea, LM Studio arregla)</button>
     </div>
     <div id="mensaje-rev"></div>
@@ -508,6 +509,23 @@
         <button class="btn" id="btn-libro-resumen-generar">✨ Que lo haga Iris</button>
         <button class="btn btn-principal" id="btn-libro-resumen-guardar">💾 Guardar el resumen</button>
       </div>
+    </div>
+    <div class="panel">
+      <h3>🗺 Mapa de coherencia (solo para ti)</h3>
+      <p class="ayuda">El dictamen del libro entero: la línea de tiempo, los eventos que se repiten o se contradicen, las voces que se mezclan y los arcos que no se cierran, cada uno con su capítulo. Es el mapa que destapó lo de «El rito de la piel», hecho por la propia Máquina.</p>
+      <textarea id="libro-pag-mapa" rows="10"></textarea>
+      <div class="fila">
+        <button class="btn" id="btn-libro-mapa-generar">✨ Que lo haga Iris</button>
+        <button class="btn btn-principal" id="btn-libro-mapa-guardar">💾 Guardar el mapa</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>🔁 Repeticiones y bucles (sin IA: lo caza el programa solo)</h3>
+      <p class="ayuda">Párrafos enteros repetidos, frases que se repiten en bucle dentro de un capítulo y títulos duplicados. No gasta ni una llamada a los motores: es contar, y contar no falla.</p>
+      <div class="fila">
+        <button class="btn" id="btn-libro-bucles">🔁 Buscar repeticiones en este libro</button>
+      </div>
+      <div id="libro-bucles-resultado"></div>
     </div>
     <div class="panel">
       <h3>📚 Capítulos (toca Abrir para leerlo o corregirlo)</h3>
@@ -1167,6 +1185,7 @@ var estado = null;
 function estadoVacio(){
   return {
     libros: [],
+    modoCalidad: false,
     libroAbiertoId: null,
     pestana: "biblioteca",
     pasoActual: "idea",
@@ -3131,6 +3150,281 @@ function encargoMetodoIris(l, indice){
     "- Ninguna sustitución sin mejora clara: ante la duda, se deja como está.\n" +
     "\nResponde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, con la cirugía aplicada; o tal cual si no necesita ningún cambio)\n=== FIN ===";
 }
+/* ================================================================
+   PROTOCOLO COMPLETO «COMO IRIS» (modo Calidad maxima, v95)
+   Lo que iris hace a mano, paso a paso y sin prisa: primero el mapa
+   del libro, despues, por capitulo: medir confirmado (la mediana de
+   tres jueces), arreglar en una llamada dedicada (sin juzgar a la
+   vez) y corregir en otra llamada dedicada. Hasta 4 rondas por
+   capitulo, quedandose siempre con la mejor version medida.
+   ================================================================ */
+var mapaIntentadoCalidad = {};
+async function medirConfirmado(l, indice, motor){
+  var notas = [], olores = [], senales = "";
+  for (var k = 0; k < 3; k++){
+    try {
+      var r = await medirSoloLector0(l, indice, motor);
+      if (typeof r.nota === "number"){ notas.push(r.nota); if (typeof r.olor === "number") olores.push(r.olor); if (!senales && r.senales) senales = r.senales; }
+    } catch (eM) {}
+  }
+  if (!notas.length) return null;
+  return { nota: mediana(notas), olor: olores.length ? Math.round(mediana(olores)) : null, senales: senales, n: notas.length };
+}
+async function pasadaCorrectorSolo(l, indice, motor){
+  var cap = l.capitulos[indice];
+  var encargo = fichaLibro(l) + "\n\nBIBLIA:\n" + (l.biblia || "").slice(0, 1500) +
+    "\n\n=== CAPÍTULO A CORREGIR (" + (indice + 1) + ") ===\n" + cap.texto +
+    "\n\nTAREA: Actúa SOLO como Corrector de este capítulo: ortografía, puntuación, gramática y las reglas finas de la casa. No cambies el estilo, ni las escenas, ni una sola idea: corrige solo lo que esté mal.\n" +
+    textoTarea("__corrector", DEF_CORRECTOR, l, indice) +
+    "\n\nResponde EXACTAMENTE con este formato:\nNOTA_CORRECTOR: X/5\nFALLOS: N\n=== CAPÍTULO CORREGIDO ===\n(el capítulo entero corregido; si no tiene ningún fallo, devuélvelo tal cual)\n=== FIN ===";
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_BASE },
+    { role: "user", content: encargo }
+  ], 4096, { motor: motor, pedir: "la corrección del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  return parsearCorrector(resp);
+}
+function encargoArregloCalidad(l, indice, senales){
+  var cap = l.capitulos[indice];
+  var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var anterior = "";
+  if (indice > 0 && l.capitulos[indice - 1] && palabras(l.capitulos[indice - 1].texto)){
+    anterior = "\n\nFINAL DEL CAPÍTULO ANTERIOR (para la continuidad):\n" + String(l.capitulos[indice - 1].texto).slice(-800);
+  }
+  var mapa = l.mapaCoherencia ? "\n\nMAPA DE COHERENCIA DEL LIBRO (lo que no hay que romper, y lo que ya cojea):\n" + String(l.mapaCoherencia).slice(0, 1500) : "";
+  return "CONTEXTO DEL LIBRO\n" + fichaLibro(l) +
+    "\n\nBIBLIA:\n" + (l.biblia || "").slice(0, 2000) +
+    "\n\nESCALETA:\n" + (l.escaleta || "").slice(0, 2000) +
+    mapa + anterior +
+    "\n\n" + bloqueConstitucion() + bloqueErroresHumanos() +
+    "\n\n=== CAPÍTULO A ARREGLAR (" + f.singular + " " + (indice + 1) + ") ===\n" + cap.texto +
+    "\n\nTAREA — EL ARREGLO, como lo haría iris: este capítulo ha salido flojo en el Lector 0" + (senales ? " (señales: " + senales + ")" : "") + ". Arréglalo con cirugía:\n" +
+    "- Los hechos, la trama, las escenas, los nombres y el canon NO se tocan.\n" +
+    "- Cambia como máximo UNA frase de cada cinco, y solo donde quite olor a IA, despierte una escena dormida o dé fuerza al cierre.\n" +
+    "- Nada de reescribir el capítulo entero ni de inventar escenas nuevas.\n\n" +
+    "Responde EXACTAMENTE con este formato:\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, con el arreglo aplicado)\n=== FIN ===";
+}
+async function pasadaRevisionCalidad(l, indice, motor){
+  var cap = l.capitulos[indice];
+  if (!l.mapaCoherencia && !mapaIntentadoCalidad[l.id]){
+    mapaIntentadoCalidad[l.id] = true;
+    try { await generarMapaCoherencia(l); }
+    catch (eMap) { registroAnadir("🗺 El mapa de coherencia de «" + (l.titulo || "Sin título") + "» no ha podido salir ahora: reviso sin él esta vez."); }
+  }
+  var mejor = { texto: cap.texto, nota: (typeof cap.nota === "number" ? cap.nota : null), olor: cap.olor, notaC: cap.notaC, fallosC: cap.fallosC,
+                puntos: (typeof cap.nota === "number" ? puntuacionCap(cap) : -Infinity) };
+  var cerrado = false, motivoMarca = "";
+  for (var ronda = 1; ronda <= 4 && !cerrado; ronda++){
+    var med = null;
+    try { med = await medirConfirmado(l, indice, motor); } catch (eMed) { med = null; }
+    if (!med){
+      registroAnadir("La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha fallado: el motor no ha contestado. Lo dejo sin marcar, para otro momento.");
+      return;
+    }
+    cap.nota = med.nota; cap.olor = med.olor; if (med.senales) cap.senales = med.senales;
+    cap.hashMedido = hashTexto(cap.texto);
+    guardarEstado();
+    registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» (calidad máxima, ronda " + ronda + "): Lector 0 confirmado " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100 (" + med.n + " mediciones).");
+    if (!capituloFlojo(cap)){
+      try {
+        var rc = await pasadaCorrectorSolo(l, indice, motor);
+        if (typeof rc.nota === "number"){ cap.notaC = rc.nota; cap.fallosC = rc.fallos; }
+        if (rc.corregido && palabras(rc.corregido) > 200 && conservacionTexto(cap.texto, rc.corregido) >= 0.97 && palabras(rc.corregido) >= palabras(cap.texto) * 0.85){
+          cap.texto = rc.corregido; cap.hashMedido = hashTexto(cap.texto);
+        }
+      } catch (eCor) {}
+      guardarEstado();
+      if (correctorLimpio(cap)) registroAnadir("✓ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: entra en los números con el protocolo completo (medición confirmada + corrector).");
+      else if (typeof cap.notaC === "number") registroAnadir("✓ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: entra en Lector 0 confirmado; el Corrector aún marca " + (typeof cap.fallosC === "number" ? cap.fallosC : "?") + " fallo(s), que quedan anotados.");
+      else registroAnadir("✓ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: entra en Lector 0 confirmado (el Corrector no ha podido pasar esta vez).");
+      delete cap.flojo;
+      guardarEstado();
+      cerrado = true;
+      break;
+    }
+    if (l.protegido){
+      registroAnadir("🛡 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: flojo en la medición confirmada, pero el libro está PROTEGIDO: no lo toco. La nota queda anotada para que decidas tú.");
+      cerrado = true;
+      break;
+    }
+    if (ronda >= 4){
+      motivoMarca = "no entra en los números tras 4 rondas del protocolo completo (Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100)";
+      break;
+    }
+    var respArr;
+    try {
+      respArr = await chatLM([
+        { role: "system", content: SISTEMA_ESCRITORA },
+        { role: "user", content: encargoArregloCalidad(l, indice, cap.senales) }
+      ], 8192, { motor: motor, pedir: "el arreglo del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    } catch (eArr) {
+      registroAnadir("El arreglo del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha fallado: el motor no ha contestado. Lo dejo sin marcar, para otro momento.");
+      return;
+    }
+    var nuevo = parsearRevision(respArr).revisado;
+    if (!nuevo || palabras(nuevo) <= 200 || palabras(nuevo) < palabras(cap.texto) * 0.6){
+      motivoMarca = "el arreglo ha salido vacío o muy corto";
+      break;
+    }
+    var cons = conservacionTexto(cap.texto, nuevo);
+    if (cons < 0.8){
+      motivoMarca = "el arreglo cambiaba más de una frase de cada cinco (se conservaba el " + Math.round(cons * 100) + "% del texto): no lo he aplicado";
+      break;
+    }
+    cap.texto = nuevo;
+    cap.parcial = false;
+    guardarEstado();
+    registroAnadir("✂ Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: arreglo aplicado (se conserva el " + Math.round(cons * 100) + "%). Vuelvo a medir.");
+  }
+  if (!cerrado){
+    if (typeof cap.nota === "number" && mejor.texto !== cap.texto && puntuacionCap(cap) < mejor.puntos - 50){
+      cap.texto = mejor.texto; cap.nota = mejor.nota; cap.olor = mejor.olor; cap.notaC = mejor.notaC; cap.fallosC = mejor.fallosC;
+      cap.hashMedido = hashTexto(cap.texto);
+      registroAnadir("↩ El protocolo dejaba el capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» peor que antes: he vuelto a la mejor versión.");
+    }
+    if (!l.protegido){
+      cap.marcadoMetodo = motivoMarca || "no entra en los números tras 4 rondas del protocolo completo";
+      cap.marcadoEn = Date.now();
+      guardarEstado();
+      registroAnadir("📌 Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: " + cap.marcadoMetodo + ". Queda marcado y sigo con el siguiente.");
+    }
+  }
+  sesion.capsRevisados++;
+  sesion.palabrasRevisadas += palabras(cap.texto);
+  if (tareaCont && tareaCont.tarea === "revisar") tareaCont.capsHechos++;
+  guardarEstado();
+}
+function pintarModoCalidad(){
+  var b = $("btn-modo-calidad");
+  if (!b) return;
+  b.textContent = estado.modoCalidad ? "🐢 Calidad máxima (como iris): ENCENDIDA" : "🐢 Calidad máxima (como iris): apagada";
+}
+var ANCLAS_LECTOR0 = "\n\nCALIBRACIÓN DE LA ESCALA (para no pasarte ni quedarte corto):\n- Un texto FLOJO suena así: repite las mismas frases, cuenta en vez de mostrar, los diálogos no dicen nada y el capítulo no hace avanzar nada. Eso es un 1,5/5 con olor 85/100.\n- Un texto BUENO suena así: cada escena mueve algo, el diálogo tiene intención, hay detalle concreto y el capítulo cierra con ganas de seguir. Eso es un 4,5/5 con olor 15/100.\n- La mayoría de los capítulos honestos están entre el 3 y el 4. El 0 y el 5 casi no existen: úsalos solo si estás seguro de verdad.";
+async function medirSoloLector0(l, indice, motor){
+  var cap = l.capitulos[indice];
+  var encargo = fichaLibro(l) + "\n\n=== CAPÍTULO A MEDIR (" + (indice + 1) + ") ===\n" + cap.texto +
+    "\n\nTAREA: Actúa SOLO como Lector 0 de este capítulo. No lo reescribas ni lo corrijas: mídelo.\n" +
+    textoTarea("__lector0", DEF_LECTOR0, l, indice) + ANCLAS_LECTOR0 +
+    "\n\nResponde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)";
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_BASE },
+    { role: "user", content: encargo }
+  ], 1024, { motor: motor, pedir: "la medición confirmada del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  return parsearRevision(resp);
+}
+function mediana(nums){
+  var a = nums.slice().sort(function(x, y){ return x - y; });
+  var m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+function medicionExtrema(r){
+  if (!r || typeof r.nota !== "number" || typeof r.olor !== "number") return false;
+  if (r.nota <= 0.5 && r.olor >= 90) return true;
+  if (r.nota >= 4.8 && r.olor >= 60) return true;
+  if (r.nota <= 1 && r.olor <= 10) return true;
+  return false;
+}
+/* ---------- Detector de repeticiones y bucles (sin IA: solo codigo) ----------
+   Lo que en «El rito de la piel» se vio a ojo leyendo: parrafos enteros
+   repetidos, la misma frase decenas de veces y titulos duplicados. Esto
+   lo caza el programa solo, sin gastar ni una llamada a los motores. */
+function normalizarTrozo(t){
+  return String(t || "").toLowerCase().replace(/[^a-záéíóúüñ0-9 ]+/gi, " ").replace(/\s+/g, " ").trim();
+}
+function detectarRepeticiones(l){
+  var parrafos = {};
+  var frasesPorCap = [];
+  (l.capitulos || []).forEach(function(c, i){
+    var texto = String(c.texto || "");
+    texto.split(/\n+/).forEach(function(p){
+      var np = normalizarTrozo(p);
+      if (palabras(np) < 6) return;
+      if (!parrafos[np]) parrafos[np] = { veces: 0, caps: {}, muestra: p.trim().slice(0, 110) };
+      parrafos[np].veces++; parrafos[np].caps[i + 1] = true;
+    });
+    var frases = {};
+    texto.split(/[.!?…]+/).forEach(function(s){
+      var ns = normalizarTrozo(s);
+      if (palabras(ns) < 5) return;
+      frases[ns] = (frases[ns] || 0) + 1;
+    });
+    var top = null;
+    Object.keys(frases).forEach(function(k){ if (!top || frases[k] > frases[top]) top = k; });
+    if (top && frases[top] >= 4) frasesPorCap.push({ cap: i + 1, veces: frases[top], frase: top.slice(0, 110) });
+  });
+  var listaP = Object.keys(parrafos).map(function(k){ return parrafos[k]; }).filter(function(x){ return x.veces >= 2; });
+  listaP.forEach(function(x){ x.capitulos = Object.keys(x.caps).map(Number); });
+  listaP.sort(function(a, b){ return b.veces - a.veces; });
+  var titulos = {};
+  (l.capitulos || []).forEach(function(c, i){
+    var nt = normalizarTrozo(c.titulo || "");
+    if (!nt) return;
+    (titulos[nt] = titulos[nt] || []).push(i + 1);
+  });
+  var titulosRep = Object.keys(titulos).filter(function(k){ return titulos[k].length >= 2; }).map(function(k){ return { titulo: k, capitulos: titulos[k] }; });
+  return { parrafos: listaP.slice(0, 12), frases: frasesPorCap, titulos: titulosRep };
+}
+function pintarBucles(l){
+  var caja = $("libro-bucles-resultado");
+  if (!caja) return;
+  var r = detectarRepeticiones(l);
+  var total = r.parrafos.length + r.frases.length + r.titulos.length;
+  if (!total){
+    caja.innerHTML = "<p><b>Sin bucles:</b> no he encontrado párrafos repetidos, frases en bucle ni títulos duplicados en este libro.</p>";
+    registroAnadir("🔁 «" + (l.titulo || "Sin título") + "»: el detector de repeticiones no ha encontrado bucles.");
+    return;
+  }
+  var h = "<p><b>Lo que he encontrado:</b></p>";
+  r.parrafos.forEach(function(x){
+    h += "<p>📄 Un párrafo se repite <b>" + x.veces + " veces</b> (capítulos " + x.capitulos.join(", ") + "): «" + esc(x.muestra) + "…»</p>";
+  });
+  r.frases.forEach(function(x){
+    h += "<p>🔂 En el capítulo " + x.cap + ", una frase se repite <b>" + x.veces + " veces</b>: «" + esc(x.frase) + "…»</p>";
+  });
+  r.titulos.forEach(function(x){
+    h += "<p>🏷 El título «" + esc(x.titulo) + "» se repite en los capítulos " + x.capitulos.join(", ") + ".</p>";
+  });
+  caja.innerHTML = h;
+  registroAnadir("🔁 «" + (l.titulo || "Sin título") + "»: el detector ha encontrado " + r.parrafos.length + " párrafo(s) repetidos, " + r.frases.length + " frase(s) en bucle y " + r.titulos.length + " título(s) duplicados.");
+}
+/* ---------- Mapa de coherencia automatico ----------
+   El mapa que iris hizo a mano con «El rito de la piel», hecho por la
+   propia Maquina: una tarjeta por capitulo (resumen, narrador y tiempo)
+   y un dictamen final con las contradicciones localizadas. */
+async function tarjetaCapituloMapa(l, indice, motor){
+  var c = l.capitulos[indice];
+  var texto = String(c.texto || "");
+  var trozo = texto.length > 10000 ? (texto.slice(0, 5000) + "\n[…]\n" + texto.slice(-5000)) : texto;
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_BASE },
+    { role: "user", content: "Libro: «" + (l.titulo || "Sin título") + "». Capítulo " + (indice + 1) + (c.titulo ? " («" + c.titulo + "»)" : "") + ".\n\nTEXTO DEL CAPÍTULO:\n" + trozo + "\n\nTAREA: rellena la TARJETA de este capítulo, solo con hechos del texto, sin inventar nada. Devuelve EXACTAMENTE este formato:\nRESUMEN: qué pasa, en 3 a 5 líneas, con spoilers.\nNARRADOR: quién narra el capítulo y en qué persona (primera o tercera); si la voz cambia dentro del capítulo, dilo.\nTIEMPO: si la historia avanza, se queda en el mismo momento o vuelve atrás, y qué momento es (la víspera, el día del rito, después…).\nHECHO CLAVE: el hecho que queda cambiado al cerrar el capítulo (o «ninguno»)." }
+  ], 640, { motor: motor, pedir: "la tarjeta del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  return String(resp || "").trim();
+}
+async function generarMapaCoherencia(l){
+  var indices = [];
+  (l.capitulos || []).forEach(function(c, i){ if ((c.texto || "").trim()) indices.push(i); });
+  if (!indices.length) throw new Error("Este libro aún no tiene capítulos escritos: no hay nada que mapear.");
+  var tarjetas = [];
+  for (var k = 0; k < indices.length; k++){
+    var i = indices[k];
+    registroAnadir("🗺 Mapa de coherencia de «" + (l.titulo || "Sin título") + "»: capítulo " + (i + 1) + " de " + l.capitulos.length + "…");
+    var t = "";
+    try { t = await tarjetaCapituloMapa(l, i, "ollama"); }
+    catch (e1) { t = await tarjetaCapituloMapa(l, i, "bionic"); }
+    if (!t) throw new Error("El capítulo " + (i + 1) + " no se ha podido mapear: ningún motor ha contestado.");
+    tarjetas.push("=== CAPÍTULO " + (i + 1) + " ===\n" + t);
+  }
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_ESCRITORA },
+    { role: "user", content: fichaLibro(l) + "\n\nTARJETAS DE LOS CAPÍTULOS, EN ORDEN:\n" + tarjetas.join("\n\n") + "\n\nTAREA: Escribe el MAPA DE COHERENCIA de esta novela, solo desde las tarjetas de arriba, sin inventar nada. Es un dictamen privado para el autor, con estos apartados:\nLÍNEA DE TIEMPO: el orden real de los hechos, capítulo a capítulo, en pocas líneas.\nEVENTOS REPETIDOS O CONTRADICTORIOS: cada hecho que ocurre más de una vez de formas distintas, o que un capítulo deshace lo que otro hizo, con los números de capítulo.\nVOCES: capítulos donde el narrador cambia o se mezcla.\nARCOS SIN CERRAR: hilos que se abren y no llegan a ninguna parte.\nVEREDICTO: en dos o tres frases, si la historia se sostiene o qué hay que reparar primero.\nSi un apartado sale limpio, dilo en una línea: no rellenes." }
+  ], 2048, { motor: "bionic", pedir: "el mapa de coherencia de «" + (l.titulo || "Sin título") + "»" });
+  var s = String(resp || "").trim();
+  if (!s || palabras(s) < 80) throw new Error("El mapa ha salido vacío o muy corto; no lo guardo.");
+  l.mapaCoherencia = s;
+  guardarEstado();
+  registroAnadir("🗺 Mapa de coherencia de «" + (l.titulo || "Sin título") + "» guardado en su ficha (" + palabras(s) + " palabras).");
+  return true;
+}
 async function pasadaRevision(l, indice, motor){
   var cap = l.capitulos[indice];
   if (!cap || !palabras(cap.texto)) return;
@@ -3140,6 +3434,7 @@ async function pasadaRevision(l, indice, motor){
     delete cap.medicionDudosa; delete cap.marcadoMetodo; delete cap.marcadoEn; delete cap.recienArreglado;
   }
   if (cap.marcadoMetodo) return;
+  if (estado.modoCalidad){ await pasadaRevisionCalidad(l, indice, motor); return; }
   var mejor = { texto: cap.texto, nota: (typeof cap.nota === "number" ? cap.nota : null), olor: cap.olor, notaC: cap.notaC, fallosC: cap.fallosC,
                 puntos: (typeof cap.nota === "number" ? puntuacionCap(cap) : -Infinity) };
   var ronda = 0, cerrado = false, motivoMarca = "";
@@ -3161,12 +3456,25 @@ async function pasadaRevision(l, indice, motor){
       motivoMarca = "el motor no ha dado los números de la revisión";
       break;
     }
-    if (medicionSospechosa(resp, rRev)){
-      cap.medicionDudosa = true;
-      guardarEstado();
-      registroAnadir("⚠ La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido rara (ronda " + ronda + " del método iris): no aplico ningún arreglo a ciegas.");
-      motivoMarca = "la medición sale no fiable";
-      continue;
+    if (medicionSospechosa(resp, rRev) || medicionExtrema(rRev)){
+      var notasC = [rRev.nota], oloresC = (typeof rRev.olor === "number" ? [rRev.olor] : []);
+      for (var km = 0; km < 2; km++){
+        try {
+          var rm = await medirSoloLector0(l, indice, motor);
+          if (typeof rm.nota === "number"){ notasC.push(rm.nota); if (typeof rm.olor === "number") oloresC.push(rm.olor); }
+        } catch (eM) {}
+      }
+      if (notasC.length >= 2){
+        rRev.nota = mediana(notasC);
+        if (oloresC.length) rRev.olor = Math.round(mediana(oloresC));
+        registroAnadir("🎯 La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido rara: la he confirmado con " + notasC.length + " mediciones y me quedo con la del medio (Lector 0 " + fmtNota(rRev.nota) + "/5, olor " + (typeof rRev.olor === "number" ? Math.round(rRev.olor) : "?") + "/100).");
+      } else {
+        cap.medicionDudosa = true;
+        guardarEstado();
+        registroAnadir("⚠ La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha salido rara (ronda " + ronda + " del método iris) y no se ha podido confirmar: no aplico ningún arreglo a ciegas.");
+        motivoMarca = "la medición sale no fiable";
+        continue;
+      }
     }
     delete cap.medicionDudosa;
     if (typeof rRev.nota === "number"){ cap.nota = rRev.nota; cap.olor = rRev.olor; }
@@ -4224,6 +4532,7 @@ function pintarLibro(){
   if (chkTit) chkTit.checked = !!l.portadaSinTitulo;
   $("libro-pag-sinopsis").value = l.sinopsis || "";
   $("libro-pag-resumen").value = l.resumenSpoiler || "";
+  $("libro-pag-mapa").value = l.mapaCoherencia || "";
   $("libro-pag-prompt").value = l.promptCaratula || generarPromptCaratula(l);
   var ordTa = $("libro-orden"); if (ordTa && document.activeElement !== ordTa) ordTa.value = l.transformarOrden || "";
   var protE = $("libro-protegido-estado");
@@ -6034,6 +6343,25 @@ function init(){
     guardarEstado();
     aviso($("mensaje-libro"), "ok", "<p><b>Resumen guardado.</b></p>");
   });
+  cable("btn-libro-mapa-generar", "click", async function(){
+    var l = libroActual(); if (!l) return;
+    var b = $("btn-libro-mapa-generar");
+    b.disabled = true; b.textContent = "Mapeando la novela entera…";
+    try { await generarMapaCoherencia(l); }
+    catch (e) { aviso($("mensaje-libro"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
+    b.disabled = false; b.textContent = "✨ Que lo haga Iris";
+    pintarLibro();
+  });
+  cable("btn-libro-mapa-guardar", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.mapaCoherencia = $("libro-pag-mapa").value;
+    guardarEstado();
+    aviso($("mensaje-libro"), "ok", "<p><b>Mapa guardado.</b></p>");
+  });
+  cable("btn-libro-bucles", "click", function(){
+    var l = libroActual(); if (!l) return;
+    pintarBucles(l);
+  });
   cable("btn-libro-epub", "click", function(){
     var l = libroActual(); if (!l) return;
     if (!(l.capitulos || []).some(function(cp){ return palabras(cp.texto) > 0; })){ mostrarModal("Todavía no hay texto", "<p>Este libro aún no tiene capítulos escritos: no hay nada que descargar.</p>", [{ texto: "Vale", clase: "btn-principal" }]); return; }
@@ -6061,6 +6389,13 @@ function init(){
   });
   $("btn-como-va").addEventListener("click", abrirComoVa);
   $("btn-revisar-desde").addEventListener("click", revisarDesdeElPrincipio);
+  $("btn-modo-calidad").addEventListener("click", function(){
+    estado.modoCalidad = !estado.modoCalidad;
+    guardarEstado();
+    pintarModoCalidad();
+    registroAnadir(estado.modoCalidad ? "🐢 Calidad máxima ENCENDIDA: la revisión pasa al protocolo completo de iris (mapa del libro, medición confirmada por tres jueces, arreglo y corrector en llamadas separadas, hasta 4 rondas por capítulo). Tardará lo que tarde." : "🐢 Calidad máxima apagada: la revisión vuelve al método de siempre.");
+  });
+  pintarModoCalidad();
   $("btn-pausar-todo").addEventListener("click", pausarTodo);
   $("btn-rescatar").addEventListener("click", function(){ rescatarManual(); });
   $("btn-motores-guardar").addEventListener("click", function(){
