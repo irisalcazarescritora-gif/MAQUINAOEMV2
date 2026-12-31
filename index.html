@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v110-2026-12-31">
+<meta name="maquina-version" content="limpia-v111-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v110</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v111</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -130,6 +130,7 @@
   <button data-pestana="revision">🔍 Revisión<span class="mini">Lector 0</span></button>
   <button data-pestana="biblioteca">📚 Biblioteca<span class="mini">todos tus libros</span></button>
   <button data-pestana="chat">💬 Chat<span class="mini">habla con tu libro</span></button>
+  <button data-pestana="ideas">💡 Ideas<span class="mini">novelas y cuentos</span></button>
   <button data-pestana="prompts">✍️ Prompts<span class="mini">todos, y se pueden tocar</span></button>
   <button data-pestana="guardar">💾 Guardar<span class="mini">copias y seguridad</span></button>
   <button data-pestana="motores">🔧 Motores<span class="mini">configurar</span></button>
@@ -577,6 +578,22 @@
       </div>
       <div id="mensaje-libro"></div>
     </div>
+  </section>
+  <section class="pantalla" id="scr-ideas">
+    <h2>💡 Ideas de novelas y cuentos</h2>
+    <p>Elige el género, el subgénero, la temática y el tono, di qué quieres —una novela, un cuento, o lo que se te ocurra en la casilla libre— y la Máquina te trae ideas con el oficio de la casa: cada una con su pregunta que duele y su precio. Las ideas se quedan guardadas aquí, y la que te guste se convierte en libro con un toque.</p>
+    <div class="panel">
+      <p><label>Género (puedes marcar varios, con Ctrl o tocando)</label><br><select id="ideas-generos" multiple size="6" style="width:100%"></select></p>
+      <p><label>Subgénero (sale de los géneros que marques)</label><br><select id="ideas-subgeneros" multiple size="6" style="width:100%"></select></p>
+      <p><label>Temática</label><br><select id="ideas-tematicas" multiple size="5" style="width:100%"></select></p>
+      <p><label>Tono</label><br><select id="ideas-tono" style="width:100%"></select></p>
+      <p><label>¿Qué quieres?</label><br><select id="ideas-formato" style="width:100%"></select></p>
+      <p><label>¿Otra cosa? Escríbela aquí y manda sobre la lista</label><br><input type="text" id="ideas-libre" style="width:100%" placeholder="Por ejemplo: una saga de tres cuentos que se cruzan, una novela corta para regalar en Navidad…"></p>
+      <p><label>¿Cuántas ideas?</label><br><select id="ideas-cantidad" style="width:100%"><option value="3">3 ideas</option><option value="5" selected>5 ideas</option><option value="8">8 ideas</option></select></p>
+      <div class="fila"><button class="btn btn-principal" id="btn-ideas-generar">💡 Dame ideas</button></div>
+      <div id="mensaje-ideas"></div>
+    </div>
+    <div id="ideas-lista"></div>
   </section>
   <section class="pantalla" id="scr-chat">
     <h2>💬 Chat del libro</h2>
@@ -1236,6 +1253,7 @@ var estado = null;
 function estadoVacio(){
   return {
     libros: [],
+    ideasGeneradas: [],
     modoCalidad: true,
     _v97: true,
     libroAbiertoId: null,
@@ -1447,10 +1465,142 @@ function irPestana(clave){
   if (clave === "revision") pintarRevision();
   if (clave === "biblioteca") pintarBiblioteca();
   if (clave === "chat") pintarChat();
+  if (clave === "ideas") pintarIdeas();
   if (clave === "prompts") pintarPrompts();
   if (clave === "registro"){ pintarReporte(); pintarDescargasRegistro(); }
   guardarEstado();
   window.scrollTo(0, 0);
+}
+
+/* ================================================================
+   v111 · LA PESTAÑA DE IDEAS (orden de David del 2026-12-31:
+   «quiero una pestaña que pueda seleccionar género, subgénero,
+   temática, tono y me dé ideas de novelas o cuentos o lo que
+   pida»). Las ideas nacen dentro de las reglas de las categorías
+   elegidas —viajan sus prompts— y con la esencia de la casa: cada
+   una es una pregunta que duele, no una anécdota. Se guardan en
+   el estado; la que guste se convierte en libro con un toque, con
+   su ficha ya puesta (géneros, temáticas, tono y formato).
+   ================================================================ */
+var ideasPintadas = false, generandoIdeas = false;
+function seleccionDe(sel){ return Array.prototype.slice.call(sel.selectedOptions || []).map(function(op){ return op.value; }); }
+function pintarSubgenerosIdeas(){
+  var selG = $("ideas-generos"), selS = $("ideas-subgeneros");
+  if (!selG || !selS) return;
+  var elegidos = seleccionDe(selG), subs = [];
+  elegidos.forEach(function(g){ (SUBGENEROS[g] || []).forEach(function(x){ if (subs.indexOf(x) < 0) subs.push(x); }); });
+  if (!subs.length) Object.keys(SUBGENEROS).forEach(function(g){ (SUBGENEROS[g] || []).forEach(function(x){ if (subs.indexOf(x) < 0) subs.push(x); }); });
+  var antes = seleccionDe(selS);
+  selS.innerHTML = "";
+  subs.forEach(function(x){
+    var op = document.createElement("option");
+    op.value = x; op.textContent = x;
+    if (antes.indexOf(x) >= 0) op.selected = true;
+    selS.appendChild(op);
+  });
+}
+function pintarIdeas(){
+  if (!ideasPintadas){
+    ideasPintadas = true;
+    var selG = $("ideas-generos");
+    GENEROS.forEach(function(g){ var op = document.createElement("option"); op.value = g; op.textContent = g; selG.appendChild(op); });
+    selG.addEventListener("change", pintarSubgenerosIdeas);
+    pintarSubgenerosIdeas();
+    var selT = $("ideas-tematicas");
+    TEMATICAS.forEach(function(t){ var op = document.createElement("option"); op.value = t; op.textContent = t; selT.appendChild(op); });
+    var selTono = $("ideas-tono");
+    var opN = document.createElement("option"); opN.value = ""; opN.textContent = "El que salga de las ideas"; selTono.appendChild(opN);
+    NIVELES_TONO.forEach(function(n){ var op = document.createElement("option"); op.value = n.valor; op.textContent = n.etiqueta + " — " + n.detalle; selTono.appendChild(op); });
+    var selF = $("ideas-formato");
+    Object.keys(FORMATOS).forEach(function(k){ var op = document.createElement("option"); op.value = k; op.textContent = FORMATOS[k].nombre; selF.appendChild(op); });
+  }
+  pintarListaIdeas();
+}
+function encargoIdeas(sel){
+  var partes = ["Eres iris diseñando ideas de libros con el oficio de la casa. Nada de ideas bonitas ni de anécdotas: cada idea es una pregunta que duele — un protagonista obligado a elegir entre dos pérdidas, con un precio claro si gana. Si puede resolverlo sin cambiar, no es idea."];
+  partes.push("LO PEDIDO: " + sel.cantidad + " ideas de " + (sel.libre || sel.formatoNombre) + ", todas distintas entre sí: otro protagonista, otro mundo o otra herida en cada una.");
+  if (sel.generos.length) partes.push("GÉNEROS: " + sel.generos.join(", ") + ".");
+  if (sel.subgeneros.length) partes.push("SUBGÉNEROS: " + sel.subgeneros.join(", ") + ".");
+  if (sel.tematicas.length) partes.push("TEMÁTICAS: " + sel.tematicas.join(", ") + ".");
+  if (sel.tono) partes.push("TONO: " + sel.tono + ".");
+  var prompts = [];
+  sel.generos.concat(sel.subgeneros).concat(sel.tematicas).forEach(function(n){
+    var p = "";
+    try { p = promptDeCategoria(n) || ""; } catch (e) { p = ""; }
+    if (p) prompts.push("— " + n + ": " + p);
+  });
+  if (prompts.length) partes.push("LAS REGLAS DE ESAS CATEGORÍAS (las ideas nacen dentro de ellas):\n" + prompts.join("\n").slice(0, 4000));
+  partes.push(PROTOCOLO_IRIS);
+  partes.push("FORMATO EXACTO de cada idea, y nada antes ni después de las ideas:\n=== IDEA ===\nTÍTULO: el título\nGANCHO: una frase que obligue a seguir leyendo\nPREMISA: cuatro a seis líneas — quién es el protagonista, qué quiere, qué se lo impide, qué pierde si llega tarde y la pregunta que duele\nPOR QUÉ FUNCIONA: una o dos líneas, sin humo de marketing\n=== FIN ===");
+  return partes.join("\n\n");
+}
+function parsearIdeas(texto){
+  var out = [];
+  String(texto || "").split("=== IDEA ===").slice(1).forEach(function(b){
+    var fin = b.indexOf("=== FIN ===");
+    if (fin >= 0) b = b.slice(0, fin);
+    function campo(nombre){
+      var m = b.match(new RegExp(nombre + ":\\s*([\\s\\S]*?)(?=\\n[A-ZÁÉÍÓÚÑ ]{3,}:|$)"));
+      return m ? m[1].trim() : "";
+    }
+    var titulo = campo("TÍTULO"), gancho = campo("GANCHO"), premisa = campo("PREMISA"), porque = campo("POR QUÉ FUNCIONA");
+    if (titulo || premisa) out.push({ titulo: titulo || "Sin título", gancho: gancho, premisa: premisa, porque: porque });
+  });
+  return out;
+}
+async function generarIdeas(){
+  if (generandoIdeas) return;
+  generandoIdeas = true;
+  var btn = $("btn-ideas-generar");
+  if (btn) btn.disabled = true;
+  aviso($("mensaje-ideas"), "", "<p>Estoy pensando las ideas con el motor de escribir (LM Studio). Puede tardar un poco: piensa despacio, como iris.</p>");
+  try {
+    var sel = {
+      generos: seleccionDe($("ideas-generos")), subgeneros: seleccionDe($("ideas-subgeneros")), tematicas: seleccionDe($("ideas-tematicas")),
+      tono: $("ideas-tono").value || "", formato: $("ideas-formato").value || "novela",
+      libre: ($("ideas-libre").value || "").trim(), cantidad: parseInt($("ideas-cantidad").value, 10) || 5
+    };
+    sel.formatoNombre = (FORMATOS[sel.formato] || {}).nombre || "Novela";
+    var resp = await chatLM([{ role: "system", content: SISTEMA_ESCRITORA }, { role: "user", content: encargoIdeas(sel) }], 3072, { temperatura: 0.9 });
+    var ideas = parsearIdeas(resp);
+    if (!ideas.length) throw new Error("sin ideas");
+    var ahora = Date.now();
+    ideas.forEach(function(id){ id.fecha = ahora; id.generos = sel.generos; id.subgeneros = sel.subgeneros; id.tematicas = sel.tematicas; id.tonoSexual = sel.tono; id.formato = sel.formato; });
+    estado.ideasGeneradas = ideas.concat(estado.ideasGeneradas || []).slice(0, 40);
+    guardarEstado();
+    registroAnadir("💡 " + ideas.length + " ideas nuevas en la pestaña de Ideas (" + (sel.libre || sel.formatoNombre) + (sel.generos.length ? " · " + sel.generos.join(", ") : "") + ").");
+    aviso($("mensaje-ideas"), "ok", "<p><b>" + ideas.length + " ideas traídas.</b> Están aquí debajo, guardadas. La que te guste se convierte en libro con un toque.</p>");
+  } catch (e) {
+    aviso($("mensaje-ideas"), "error", "<p>El motor no ha traído las ideas ahora. Mira en 🔧 Motores que LM Studio esté encendido y con el modelo cargado, y toca otra vez.</p>");
+  }
+  generandoIdeas = false;
+  if (btn) btn.disabled = false;
+  pintarListaIdeas();
+}
+function pintarListaIdeas(){
+  var z = $("ideas-lista");
+  if (!z) return;
+  var ideas = estado.ideasGeneradas || [];
+  if (!ideas.length){ z.innerHTML = "<p>Todavía no hay ideas guardadas. Elige arriba lo que quieras y toca «💡 Dame ideas».</p>"; return; }
+  z.innerHTML = ideas.map(function(id, i){
+    var meta = [ (id.generos || []).join(", "), (id.subgeneros || []).join(", "), (id.tematicas || []).join(", ") ].filter(Boolean).join(" · ");
+    return "<div class=\"panel\"><h3>💡 «" + esc(id.titulo) + "»</h3>" +
+      (id.gancho ? "<p><b>" + esc(id.gancho) + "</b></p>" : "") +
+      "<p>" + esc(id.premisa) + "</p>" +
+      (id.porque ? "<p><i>Por qué funciona: " + esc(id.porque) + "</i></p>" : "") +
+      (meta ? "<p>" + esc(meta) + "</p>" : "") +
+      "<div class=\"fila\"><button class=\"btn btn-principal\" data-crear-idea=\"" + i + "\">📚 Crear el libro con esta idea</button><button class=\"btn\" data-borrar-idea=\"" + i + "\">🗑 Descartar</button></div></div>";
+  }).join("");
+  z.querySelectorAll("[data-crear-idea]").forEach(function(b){ b.addEventListener("click", function(){ crearLibroDesdeIdea(parseInt(b.getAttribute("data-crear-idea"), 10)); }); });
+  z.querySelectorAll("[data-borrar-idea]").forEach(function(b){ b.addEventListener("click", function(){ var i2 = parseInt(b.getAttribute("data-borrar-idea"), 10); (estado.ideasGeneradas || []).splice(i2, 1); guardarEstado(); pintarListaIdeas(); }); });
+}
+function crearLibroDesdeIdea(i){
+  var id = (estado.ideasGeneradas || [])[i];
+  if (!id) return;
+  var textoIdea = (id.gancho ? id.gancho + "\n\n" : "") + (id.premisa || "");
+  var l = crearLibroDesde({ titulo: id.titulo, idea: textoIdea, formato: id.formato || "novela", generos: id.generos || [], subgeneros: id.subgeneros || [], tematicas: id.tematicas || [], tonoSexual: id.tonoSexual || "" });
+  registroAnadir("💡 Libro creado desde una idea de la pestaña: «" + (l.titulo || "Sin título") + "». La idea va en su ficha tal cual salió, y la afinada llegará sola al crear la premisa.");
+  irPestana("crear");
 }
 
 /* ---------- El reporte en sencillo (pestaña Registro) ----------
@@ -6979,6 +7129,7 @@ function init(){
   });
   $("btn-cap-guardar").addEventListener("click", guardarCapitulo);
   $("btn-cap-quitar-mano").addEventListener("click", quitarMarcaDeDavid);
+  $("btn-ideas-generar").addEventListener("click", generarIdeas);
   $("btn-cap-escribir").addEventListener("click", async function(){
     var l = libroActual(); if (!l) return;
     this.disabled = true;
