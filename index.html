@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v123-2026-12-31">
+<meta name="maquina-version" content="limpia-v124-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v123</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v124</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -1730,14 +1730,14 @@ function pintarPanelTrabajo(){
   if (estado.pausaTotal && estado.prioridad){
     var tA2 = trabajoPorMotor.bionic, tB2 = trabajoPorMotor.ollama;
     pa.innerHTML = "<b>LM Studio:</b> " + esc(tA2 ? (tA2.texto + " · lleva " + fmtDuracion(Date.now() - tA2.desde)) : "🟢 con tu libro prioritario");
-    pb.innerHTML = "<b>Segundo carril:</b> 🟢 con tu libro prioritario, en LM Studio";
+    pb.innerHTML = "<b>Segundo carril:</b> apagado por tu orden";
   } else if (estado.pausaTotal){
     pa.innerHTML = "<b>LM Studio:</b> ⏸ pausado por tu orden";
-    pb.innerHTML = "<b>Segundo carril:</b> ⏸ pausado por tu orden";
+    pb.innerHTML = "<b>Segundo carril:</b> apagado por tu orden";
   } else {
     var tA = trabajoPorMotor.bionic, tB = trabajoPorMotor.ollama;
     pa.innerHTML = "<b>LM Studio:</b> " + esc(tA ? (tA.texto + " · lleva " + fmtDuracion(Date.now() - tA.desde)) : (haciendoAhora.A || (corriendoCarril.A ? "trabajando…" : "en espera")));
-    pb.innerHTML = "<b>Segundo carril:</b> " + esc(haciendoAhora.B || (corriendoCarril.B ? "trabajando en LM Studio…" : "en espera"));
+    pb.innerHTML = "<b>Segundo carril:</b> apagado por tu orden";
   }
   var pe = $("pt-escribir"), pr = $("pt-revisar");
   if (tareaCont && tareaCont.tarea === "escribir"){
@@ -1785,13 +1785,13 @@ function pintarCartelTrabajo(){
   if (estado.pausaTotal && estado.prioridad){
     var esAP = estado.prioridad.tarea === "escribir";
     lineaA = "LM Studio: " + (lm ? "🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "🟢 con tu libro prioritario");
-    lineaB = "Segundo carril: 🟢 con tu libro prioritario, en LM Studio";
+    lineaB = "Segundo carril: apagado por tu orden (un solo carril, una tarea cada vez)";
   } else if (estado.pausaTotal){
     lineaA = "LM Studio: ⏸ pausado";
-    lineaB = "Segundo carril: ⏸ pausado";
+    lineaB = "Segundo carril: apagado por tu orden (un solo carril)";
   } else {
     lineaA = lm ? "LM Studio: 🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "LM Studio: ⚪ en espera";
-    lineaB = corriendoCarril.B ? "Segundo carril: 🟢 trabajando en LM Studio" : "Segundo carril: ⚪ en espera";
+    lineaB = "Segundo carril: apagado por tu orden (un solo carril, una tarea cada vez)";
   }
   var html = (txt ? esc(txt) + "<br>" : "") + lineaA + "<br>" + lineaB;
   if (el.innerHTML !== html) el.innerHTML = html;
@@ -5030,6 +5030,13 @@ function lanzarCarriles(){
 }
 async function ejecutarCarril(carril, tareaForzada){
   if (corriendoCarril[carril]) return;
+  /* v124 · UN SOLO CARRIL (orden de David del 2026-12-31): con un único
+     motor, el segundo carril solo servía para encolar peticiones dentro
+     de LM Studio hasta que morían por tiempo agotado —la escaleta de un
+     libro murió tras 15 minutos esperando a que la medición de otro
+     acabase—. El carril B no arranca nunca: una tarea cada vez, en
+     orden, y ninguna petición espera dentro del motor a que otra acabe. */
+  if (carril === "B") return;
   if (MOTOR_CARRIL[carril] === "ollama" && estado.motores.ollamaPausado) return;
   var tarea = tareaForzada || tareaDeCarril(carril);
   if (!tarea) return;
@@ -7351,17 +7358,16 @@ function guardianTick(){
   if (estado.prioridad && !bloqueoGuardian && ahora - ultimoRelancePrioridad > 60000 && !trabajoActual){
     var relanzo = false;
     if (!corriendoCarril.A){ ejecutarCarril("A"); relanzo = true; }
-    if (!corriendoCarril.B){ ejecutarCarril("B"); relanzo = true; }
     if (relanzo){
       ultimoRelancePrioridad = ahora;
       registroAnadir("🌙 El guardián ha visto un motor parado con tu prioridad puesta: lo relanzo con tu libro.");
     }
-    if ((!corriendoCarril.A || !corriendoCarril.B) && avisoLibrePara !== estado.prioridad.libroId){
+    if (!corriendoCarril.A && avisoLibrePara !== estado.prioridad.libroId){
       var otrosE = estado.libros.filter(function(x){ return x.id !== estado.prioridad.libroId && !crearHecho(x); }).length;
       var otrosR = estado.libros.filter(function(x){ return x.id !== estado.prioridad.libroId && crearHecho(x) && !revisarHecho(x); }).length;
       if (otrosE + otrosR > 0){
         avisoLibrePara = estado.prioridad.libroId;
-        registroAnadir("💡 Con la prioridad puesta, un motor queda libre a ratos, y fuera esperan " + otrosE + " libro(s) por escribir y " + otrosR + " por revisar. Los dos motores ya van juntos a tu libro, un capítulo cada uno; si quieres que el que se libere se ponga también con lo demás, toca «Reanudar todo» y se repartirán todo el trabajo.");
+        registroAnadir("💡 Con la prioridad puesta, el único carril va a tu libro, y fuera esperan " + otrosE + " libro(s) por escribir y " + otrosR + " por revisar. Si quieres que la Máquina se ponga también con lo demás, toca «Reanudar todo» y se repartirá todo el trabajo por el mismo carril.");
       }
     }
   }
@@ -7378,11 +7384,6 @@ function guardianTick(){
       ultimoRelanceA = ahora;
       registroAnadir("🌙 El guardián ha visto a LM Studio parado con trabajo esperando: lo relanzo.");
       ejecutarCarril("A");
-    }
-    if (!corriendoCarril.B && ahora - ultimoRelanceB > 60000){
-      ultimoRelanceB = ahora;
-      registroAnadir("🌙 El guardián ha visto el segundo carril parado con trabajo esperando: lo relanzo.");
-      ejecutarCarril("B");
     }
   }
   pintarVigilia();
