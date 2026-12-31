@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v92-2026-12-31">
+<meta name="maquina-version" content="limpia-v93-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v92</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v93</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -2194,6 +2194,7 @@ var motorTrabajando = { bionic: false, ollama: false };
    necesitan se paran en vez de dar vueltas pidiendo a una pared, y el
    guardián lo sondea cada minuto hasta que vuelve. */
 var fallosMotorSeguidos = { bionic: 0, ollama: 0 };
+var ultimaRespuestaMotor = { bionic: 0, ollama: 0 };
 var motorCaido = { bionic: false, ollama: false };
 var ultimaSondaMotor = { bionic: 0, ollama: 0 };
 /* ---------- v89 · Vigilante de modelos cargados ----------
@@ -2236,6 +2237,7 @@ async function comprobarSaludMotores(forzar){
         else nuevo = cargados.length ? "ok" : "sin-modelo";
       }
     } catch (eS) { nuevo = "sin-respuesta"; }
+    if (nuevo === "sin-modelo" && ahora - (ultimaRespuestaMotor[motor] || 0) < 90000) nuevo = "ok";
     saludMotores[motor] = nuevo;
     if (nuevo === "sin-modelo" && !caidoPorSinModelo[motor]){
       caidoPorSinModelo[motor] = true;
@@ -2313,6 +2315,7 @@ async function cargarModeloLM(){
   }
 }
 function motorHaContestado(motor){
+  ultimaRespuestaMotor[motor] = Date.now();
   fallosMotorSeguidos[motor] = 0;
   if (motorCaido[motor]){
     motorCaido[motor] = false;
@@ -2348,7 +2351,7 @@ async function modelosDetallados(motor){
       if (r1.ok){
         var j1 = await r1.json();
         var lista1 = (j1.data || j1.models || []).map(function(m){
-          return { id: m.key || m.id, cargado: m.state === "loaded" || m.loaded === true };
+          return { id: m.key || m.id, cargado: !!(m.state === "loaded" || m.loaded === true || (m.loaded_instances && m.loaded_instances.length > 0) || (m.instances && m.instances.length > 0)) };
         }).filter(function(m){ return m.id; });
         if (lista1.length) return lista1;
       }
