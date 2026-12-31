@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v95-2026-12-31">
+<meta name="maquina-version" content="limpia-v96-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v95</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v96</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -2343,7 +2343,11 @@ function motorHaContestado(motor){
   }
 }
 function motorHaFallado(motor, e){
-  if (e && (e.abortado || e.name === "AbortError")) return;
+  /* v96: un tiempo agotado por el propio temporizador de chatLM SI cuenta
+     para el freno (llega marcado con tiempoAgotado); los cortes de David
+     y los AbortError ajenos, no. */
+  if (e && e.tiempoAgotado){ /* cuenta como fallo */ }
+  else if (e && (e.abortado || e.name === "AbortError")) return;
   fallosMotorSeguidos[motor] = (fallosMotorSeguidos[motor] || 0) + 1;
   if (fallosMotorSeguidos[motor] >= 3 && !motorCaido[motor]){
     motorCaido[motor] = true;
@@ -2479,9 +2483,10 @@ async function chatLM(mensajes, maxTokens, opciones){
   opciones = opciones || {};
   var motor = opciones.motor || "bionic";
   var pedir = opciones.pedir || "una pieza";
-  var minutosLimite = (maxTokens && maxTokens >= 4096) ? 15 : (opciones && opciones.motor === "ollama") ? 15 : 8;
+  var minutosLimite = (opciones && opciones.minutos) ? opciones.minutos : (maxTokens && maxTokens >= 4096) ? 15 : (opciones && opciones.motor === "ollama") ? 15 : 8;
   var ctrl = new AbortController();
-  var temporizador = setTimeout(function(){ ctrl.abort(); }, minutosLimite * 60 * 1000);
+  var tiempoAgotado = false;
+  var temporizador = setTimeout(function(){ tiempoAgotado = true; ctrl.abort(); }, minutosLimite * 60 * 1000);
   motorTrabajando[motor] = true;
   var controlador = ("AbortController" in window) ? new AbortController() : null;
   if (controlador) controladores[motor] = controlador;
@@ -2491,6 +2496,14 @@ async function chatLM(mensajes, maxTokens, opciones){
   registroAnadir("Pidiendo " + pedir + " a " + (motor === "bionic" ? "LM Studio" : "Ollama") + "…");
   try {
     var modelo = await resolverModelo(motor);
+    /* v96: los Qwen3 «piensan» en voz alta antes de responder y se comen
+       el tiempo de la pieza sin dar el formato pedido; su interruptor
+       suave es /no_think al final del ultimo mensaje. */
+    if (/qwen3/i.test(modelo || "")){
+      mensajes = mensajes.map(function(m, i){
+        return (i === mensajes.length - 1) ? { role: m.role, content: String(m.content || "") + "\n\n/no_think" } : m;
+      });
+    }
     var resp = await fetch(baseMotor(motor) + "/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2534,11 +2547,22 @@ async function chatLM(mensajes, maxTokens, opciones){
     registroAnadir("Recibido " + pedir + " (" + fmtNum(palabras(salida)) + " palabras).");
     return salida;
   } catch (e) {
-    motorHaFallado(motor, e);
-    if (e && e.name === "AbortError"){
+    if (e && e.name === "AbortError" && tiempoAgotado){
+      /* v96: el corte lo hizo mi temporizador: cuenta para el freno de
+         motor caido, para que un motor que no da abasto no haga dar
+         vueltas a la Maquina durante horas (paso el 2026-12-31: 160
+         minutos de mediciones muertas a los 8 minutos, sin cerrar
+         ni un capitulo, porque el freno ignoraba los AbortError). */
+      motorHaFallado(motor, { tiempoAgotado: true });
       var err = new Error("El motor ha tardado más de " + minutosLimite + " minutos en " + pedir + ": lo dejo por imposible en esta pasada.");
       err.timeoutAgotado = true;
       throw err;
+    }
+    motorHaFallado(motor, e);
+    if (e && e.name === "AbortError"){
+      var err2 = new Error("El motor ha tardado más de " + minutosLimite + " minutos en " + pedir + ": lo dejo por imposible en esta pasada.");
+      err2.timeoutAgotado = true;
+      throw err2;
     }
     throw e;
   } finally {
@@ -3162,10 +3186,16 @@ var mapaIntentadoCalidad = {};
 async function medirConfirmado(l, indice, motor){
   var notas = [], olores = [], senales = "";
   for (var k = 0; k < 3; k++){
+    if (k > 0 && motorCaido[motor]) break;
     try {
       var r = await medirSoloLector0(l, indice, motor);
       if (typeof r.nota === "number"){ notas.push(r.nota); if (typeof r.olor === "number") olores.push(r.olor); if (!senales && r.senales) senales = r.senales; }
-    } catch (eM) {}
+    } catch (eM) {
+      /* v96: si el motor agoto el tiempo, insistir dos veces mas solo
+         quema mas tiempo: se devuelve lo que haya (o nada) y el
+         capitulo se reintentara cuando el motor respire. */
+      if (eM && eM.timeoutAgotado) break;
+    }
   }
   if (!notas.length) return null;
   return { nota: mediana(notas), olor: olores.length ? Math.round(mediana(olores)) : null, senales: senales, n: notas.length };
@@ -3308,7 +3338,7 @@ async function medirSoloLector0(l, indice, motor){
   var resp = await chatLM([
     { role: "system", content: SISTEMA_BASE },
     { role: "user", content: encargo }
-  ], 1024, { motor: motor, pedir: "la medición confirmada del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  ], 1024, { motor: motor, minutos: 15, pedir: "la medición confirmada del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   return parsearRevision(resp);
 }
 function mediana(nums){
