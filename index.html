@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v103-2026-12-31">
+<meta name="maquina-version" content="limpia-v104-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v103</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v104</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -3802,6 +3802,28 @@ function planDelCapitulo(l, indice){
    capítulos y la única cosa que haría antes de publicarlo.
    ================================================================ */
 var generandoVeredicto = false;
+/* ================================================================
+   v104 · LOS BORDES DEL LIBRO: iris juzga un libro también por su
+   primera frase —el escaparate— y por su última —el cierre—, y
+   comprueba que el final escrito sea el que la premisa definió y
+   que la sinopsis no prometa lo que el libro no da. El veredicto
+   recibe esos cuatro textos tal cual, sin resumir.
+   ================================================================ */
+function primeraFrase(l){
+  var caps = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0; });
+  if (!caps.length) return "";
+  var t = String(caps[0].texto).trim();
+  var m = t.match(/^[^.!?…]+[.!?…]+/);
+  return (m ? m[0] : t.slice(0, 200)).trim().slice(0, 220);
+}
+function ultimaFrase(l){
+  var caps = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0; });
+  if (!caps.length) return "";
+  var t = String(caps[caps.length - 1].texto).trim();
+  var partes = t.match(/[^.!?…]+[.!?…]+["»)]?\s*/g);
+  if (!partes || !partes.length) return t.slice(-200);
+  return partes[partes.length - 1].trim().slice(0, 220);
+}
 async function generarVeredictoFinal(l){
   if (generandoVeredicto || !l) return;
   generandoVeredicto = true;
@@ -3817,10 +3839,17 @@ async function generarVeredictoFinal(l){
       "\n\nRADIOGRAFÍA DEL ESTILO:\n" + radiografiaTexto(l) +
       "\n\nLAS NOTAS, CAPÍTULO A CAPÍTULO:\n" + notas.join("\n") +
       (bloqueGenero(l) ? "\n\nLO QUE SU GÉNERO PROMETE (di en el veredicto si el libro lo cumple o lo traiciona):\n" + String(bloqueGenero(l)).slice(0, 1500) : "") +
-      "\n\nTAREA — LA RELECTURA FINAL. Ya has revisado este libro capítulo a capítulo; ahora lo relees ENTERO, como lectora, y dictaminas en diez líneas como mucho:\n" +
+      (primeraFrase(l) ? "\n\nLA PRIMERA FRASE DEL LIBRO (el escaparate):\n«" + primeraFrase(l) + "»" : "") +
+      (ultimaFrase(l) ? "\n\nLA ÚLTIMA FRASE DEL LIBRO (el cierre):\n«" + ultimaFrase(l) + "»" : "") +
+      (l.premisa ? "\n\nLA PREMISA, CON EL FINAL QUE DEFINIÓ:\n" + String(l.premisa).slice(0, 1800) : "") +
+      "\n\nEL FINAL DEL ÚLTIMO CAPÍTULO, TAL CUAL TERMINA:\n" + (function(){ var cs = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0; }); return cs.length ? String(cs[cs.length - 1].texto).slice(-1200) : "(sin capítulos)"; })() +
+      (l.sinopsis ? "\n\nLA SINOPSIS QUE LO VENDE:\n" + String(l.sinopsis).slice(0, 1200) : "") +
+      "\n\nTAREA — LA RELECTURA FINAL. Ya has revisado este libro capítulo a capítulo; ahora lo relees ENTERO, como lectora, y dictaminas en doce líneas como mucho:\n" +
       "1) ¿ESTÁ PARA PUBLICAR? Sí, no o casi, y por qué, en dos líneas y sin consuelo: la nota honesta de iris, no la que el autor quiere oír.\n" +
       "2) LO QUE EL TRABAJO POR CAPÍTULOS NO PUDO VER: el ritmo del conjunto, lo que sobra o falta en el arco entero.\n" +
-      "3) LA ÚNICA COSA que harías antes de publicarlo, si solo pudieras hacer una.";
+      "3) LA ÚNICA COSA que harías antes de publicarlo, si solo pudieras hacer una.\n" +
+      "4) LA PRIMERA FRASE: ¿entra o echa? Y LA ÚLTIMA: ¿cierra con imagen o se desinfla?\n" +
+      "5) EL FINAL: ¿es el que la premisa definió? Si cambió, ¿a mejor o a traición? ¿Y la sinopsis promete lo que el libro da, o vende humo?";
     var resp = await chatLM([
       { role: "system", content: SISTEMA_ESCRITORA },
       { role: "user", content: encargo }
