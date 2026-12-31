@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v111-2026-12-31">
+<meta name="maquina-version" content="limpia-v118-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v111</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v118</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -592,6 +592,12 @@
       <p><label>¿Cuántas ideas?</label><br><select id="ideas-cantidad" style="width:100%"><option value="3">3 ideas</option><option value="5" selected>5 ideas</option><option value="8">8 ideas</option></select></p>
       <div class="fila"><button class="btn btn-principal" id="btn-ideas-generar">💡 Dame ideas</button></div>
       <div id="mensaje-ideas"></div>
+    </div>
+    <div class="panel">
+      <h3>📦 Lo que iris trae cada semana</h3>
+      <p>La Máquina vive offline en tu ordenador, y el mundo se mueve. Para que no se quede vieja, cada semana te paso un archivo JSON en el chat con datos del mundo, ideas nuevas y lecciones de taller. Súbelo aquí y la Máquina lo aplica a todo lo que hace: escribir, revisar y pensar ideas.</p>
+      <div id="ideas-paquete-actual"></div>
+      <div class="fila"><label class="btn btn-principal" for="ideas-importar-paquete">📦 Subir el paquete de esta semana</label><input type="file" id="ideas-importar-paquete" accept=".json,application/json" style="display:none"></div>
     </div>
     <div id="ideas-lista"></div>
   </section>
@@ -1254,6 +1260,8 @@ function estadoVacio(){
   return {
     libros: [],
     ideasGeneradas: [],
+    diarioTaller: [],
+    paqueteIris: null,
     modoCalidad: true,
     _v97: true,
     libroAbiertoId: null,
@@ -1331,7 +1339,7 @@ function libroNuevo(datos){
     investigacion: "", escaleta: "", dialogo: "", estilo: "",
     prueba: "", pruebaNota: null,
     topicosEvitar: "", ritmoSesion: 0, fechaObjetivo: "",
-    diccionario: [], relaciones: [], hechosVivos: [],
+    diccionario: [], relaciones: [], hechosVivos: [], promesas: [], conocimientos: [], reloj: [],
     capitulos: caps,
     estadoLibro: "En curso",
     notasCorreccion: [],
@@ -1530,6 +1538,10 @@ function encargoIdeas(sel){
     if (p) prompts.push("— " + n + ": " + p);
   });
   if (prompts.length) partes.push("LAS REGLAS DE ESAS CATEGORÍAS (las ideas nacen dentro de ellas):\n" + prompts.join("\n").slice(0, 4000));
+  var diario116i = bloqueDiarioTaller();
+  if (diario116i) partes.push(diario116i);
+  var paquete116i = bloquePaqueteIris();
+  if (paquete116i) partes.push(paquete116i);
   partes.push(PROTOCOLO_IRIS);
   partes.push("FORMATO EXACTO de cada idea, y nada antes ni después de las ideas:\n=== IDEA ===\nTÍTULO: el título\nGANCHO: una frase que obligue a seguir leyendo\nPREMISA: cuatro a seis líneas — quién es el protagonista, qué quiere, qué se lo impide, qué pierde si llega tarde y la pregunta que duele\nPOR QUÉ FUNCIONA: una o dos líneas, sin humo de marketing\n=== FIN ===");
   return partes.join("\n\n");
@@ -1578,6 +1590,7 @@ async function generarIdeas(){
   pintarListaIdeas();
 }
 function pintarListaIdeas(){
+  pintarPaqueteIris();
   var z = $("ideas-lista");
   if (!z) return;
   var ideas = estado.ideasGeneradas || [];
@@ -2807,7 +2820,7 @@ function motorDeTarea(tarea, carril){
 function encargoFase(l, clave){
   var ficha = fichaLibro(l);
   var taller = bloqueTaller(l);
-  var cola = (taller ? "\n\n" + taller : "") + "\n\n" + PROFESOR_PREPARACION + "\n\n" + PROTOCOLO_IRIS;
+  var cola = (taller ? "\n\n" + taller : "") + "\n\n" + PROFESOR_PREPARACION + "\n\n" + PROTOCOLO_IRIS + (bloqueDiarioTaller() ? "\n\n" + bloqueDiarioTaller() : "") + (bloquePaqueteIris() ? "\n\n" + bloquePaqueteIris() : "");
   if (clave === "premisa") return ficha + "\n\nTAREA: Escribe la PREMISA de este libro, con el FINAL DEFINIDO: la pregunta que duele responder, con un protagonista obligado a elegir y un precio claro.\nApartados exactos:\nPROTAGONISTA: quién es.\nQUÉ QUIERE: su deseo concreto.\nQUÉ SE LO IMPIDE: el obstáculo principal.\nQUÉ PASA SI NO LO CONSIGUE: lo que pierde, sin rebajas.\nEL FINAL, DEFINIDO: cómo termina, en concreto: qué ha cambiado, qué se ha perdido y qué queda en pie.\nSin introducción ni cierre." + (l.ideaAfinada ? "\n\nLA IDEA, AFINADA POR IRIS (trabaja desde esta versión; la original de David va en la ficha y no se ha tocado):\n" + l.ideaAfinada : "") + cola;
   if (clave === "personajes") return ficha + "\n\nTAREA: Crea los personajes de este libro: exactamente " + (l.numPersonajes || 5) + " protagonistas. Una ficha por personaje, empezando por «## Nombre», con: identidad, apariencia (el rasgo que se reconoce), qué quiere, por qué lo quiere, qué le priva de ello, qué pierde si fracasa, cómo cambia, personalidad y su GRAN defecto, en qué es competente, en qué se está rompiendo, miedos, secreto, relaciones clave, pasado que le pesa, manías, y su voz (muletilla propia, forma de cortar las frases, tema al que siempre vuelve). Entrega solo las fichas." + cola;
   if (clave === "biblia") return ficha + "\n\nPERSONAJES:\n" + (l.personajes || "") + "\n\nTAREA: Escribe la BIBLIA (canon) de este libro: el mundo, los lugares, las reglas que no pueden romperse, los hechos fijos de cada personaje y los secretos que no deben revelarse antes de tiempo. En apartados claros. Entrega solo la biblia." + cola;
@@ -2874,12 +2887,402 @@ function encargoCapitulo(l, indice){
   if (entero98) partes.push(entero98);
   var hechos101 = bloqueHechosVivos(l);
   if (hechos101) partes.push(hechos101);
+  var prom112 = bloquePromesas(l);
+  if (prom112) partes.push(prom112);
+  var con113 = bloqueConocimientos(l);
+  if (con113) partes.push(con113);
+  var rel114 = bloqueReloj(l);
+  if (rel114) partes.push(rel114);
+  var diario116 = bloqueDiarioTaller();
+  if (diario116) partes.push(diario116);
+  var paquete116 = bloquePaqueteIris();
+  if (paquete116) partes.push(paquete116);
   var lin102 = lineaEscaleta(l, indice);
   if (lin102) partes.push("LA LÍNEA DE ESCALETA DE ESTE CAPÍTULO (es tu contrato: cúmplela, mueve lo que dice que se mueve y cobra lo sembrado antes):\n" + lin102);
   partes.push(resumenAnterior(l, indice));
   partes.push("TAREA: " + textoTarea("__escritura", DEF_ESCRITURA, l, indice, { "{total}": String(l.capitulos.length), "{capitulo}": cap.titulo || "", "{objetivo}": String(objetivoDe(l)) }));
   partes.push("DOS COSAS DE LA CASA, ANTES DE LA PRIMERA LÍNEA Y AL CERRAR:\n- LA PRIMERA FRASE entra con el hecho ya en marcha: nada de despertares, paisajes, resúmenes ni «había una vez». El detalle fuera de sitio o el gesto que estorba, primero.\n- EL CIERRE deja el gancho que la escaleta pide para el capítulo siguiente: la última imagen o la última frase tiran del lector hacia adelante, sin resumir lo pasado.");
   return partes.join("\n\n");
+}
+
+/* ================================================================
+   v112 · EL LIBRO DE PROMESAS (la verdadera iris que revisa: al
+   leer un libro entero lleva la cuenta de lo sembrado — el objeto
+   que aparece con peso, la amenaza, la pregunta abierta — y de
+   lo cobrado. Lo que se siembra y no se cobra, el lector lo nota
+   aunque no sepa decirlo). Cada capítulo escrito o revisado
+   alimenta el libro de promesas; las abiertas viajan en el
+   encargo de escribir y de revisar, y el veredicto final dictamina
+   también sobre las que queden sin cobrar.
+   ================================================================ */
+var actualizandoPromesas = {};
+function parsearPromesas(resp){
+  var nuevas = [], cierres = [], seccion = "";
+  String(resp || "").split("\n").forEach(function(ln){
+    var t = ln.trim();
+    if (/^NUEVAS:?$/i.test(t)){ seccion = "n"; return; }
+    if (/^CIERRA:?$/i.test(t)){ seccion = "c"; return; }
+    if (seccion === "n" && t.indexOf("- ") === 0) nuevas.push(t.slice(2).trim());
+    else if (seccion === "c"){ var m = t.match(/\d+/); if (m) cierres.push(parseInt(m[0], 10)); }
+  });
+  return { nuevas: nuevas.filter(function(x){ return !!x; }), cierres: cierres };
+}
+async function actualizarPromesas(l, indice, motor){
+  var cap = l.capitulos && l.capitulos[indice];
+  if (!cap || !palabras(cap.texto)) return;
+  if (actualizandoPromesas[l.id]) return;
+  var h = hashTexto(cap.texto);
+  if (cap.hashPromesas === h) return;
+  actualizandoPromesas[l.id] = true;
+  try {
+    if (!Array.isArray(l.promesas)) l.promesas = [];
+    var abiertas = l.promesas.filter(function(p){ return !p.cerrada; });
+    var lista = abiertas.map(function(p, i){ return (i + 1) + ". (capítulo " + p.cap + ") " + p.texto; }).join("\n");
+    var encargo = "EL CAPÍTULO " + (indice + 1) + " DE «" + (l.titulo || "Sin título") + "»:\n" + String(cap.texto).slice(0, 9000) +
+      "\n\nPROMESAS SIN COBRAR QUE EL LIBRO TRAÍA HASTA AQUÍ:\n" + (lista || "(ninguna)") +
+      "\n\nLlevas el libro de promesas de esta novela: lo que se siembra y todavía no se ha cobrado. Mira el capítulo y devuelve SOLO esto:\nNUEVAS:\n- (cada cosa que ESTE capítulo siembra y queda debiendo: un objeto que aparece con peso, una amenaza, una pregunta abierta, un secreto a medias, una frase que promete volver; una por línea y breve; si no siembra nada, no pongas ninguna)\nCIERRA:\n- (el número, de la lista de arriba, de cada promesa que ESTE capítulo cobra o resuelve; si no cierra ninguna, no pongas ninguna)";
+    var resp = await chatLM([
+      { role: "system", content: SISTEMA_BASE },
+      { role: "user", content: encargo }
+    ], 1024, { motor: motor, temperatura: 0.3, pedir: "el libro de promesas del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    var r = parsearPromesas(resp);
+    r.cierres.forEach(function(n){ var p = abiertas[n - 1]; if (p && !p.cerrada) p.cerrada = indice + 1; });
+    r.nuevas.forEach(function(t){ if (t && l.promesas.length < 200) l.promesas.push({ texto: t.slice(0, 200), cap: indice + 1, cerrada: 0 }); });
+    cap.hashPromesas = h;
+  } catch (e) { /* sin promesas esta vez */ }
+  finally { delete actualizandoPromesas[l.id]; }
+}
+function bloquePromesas(l, limite){
+  if (!Array.isArray(l.promesas)) return "";
+  var abiertas = l.promesas.filter(function(p){ return !p.cerrada; });
+  if (!abiertas.length) return "";
+  var n = limite || 25;
+  return "EL LIBRO DE PROMESAS — LO SEMBRADO Y TODAVÍA SIN COBRAR (no lo olvides ni lo contradigas; si este capítulo puede cobrar alguna, cóbrala):\n" + abiertas.slice(-n).map(function(p){ return "- (capítulo " + p.cap + ") " + p.texto; }).join("\n");
+}
+
+/* ================================================================
+   v113 · QUIÉN SABE QUÉ (la otra libreta de la verdadera iris al
+   revisar: quién sabe qué, y desde cuándo. El fallo que no se ve
+   en la frase: un personaje que usa un saber que aún no tiene, o
+   que olvida lo que presenció. Cada capítulo escrito o revisado
+   registra los saberes nuevos; el registro viaja al escribir, al
+   revisar y al mapa de coherencia, que gana un apartado SABERES).
+   ================================================================ */
+var actualizandoConocimientos = {};
+function parsearConocimientos(resp){
+  var out = [];
+  String(resp || "").split("\n").forEach(function(ln){
+    var t = ln.trim();
+    if (t.indexOf("- ") !== 0) return;
+    t = t.slice(2).trim();
+    var i = t.indexOf(":");
+    if (i < 2 || i > 40) return;
+    var quien = t.slice(0, i).trim(), que = t.slice(i + 1).trim();
+    if (quien && que) out.push({ quien: quien, que: que.slice(0, 200) });
+  });
+  return out;
+}
+async function actualizarConocimientos(l, indice, motor){
+  var cap = l.capitulos && l.capitulos[indice];
+  if (!cap || !palabras(cap.texto)) return;
+  if (actualizandoConocimientos[l.id]) return;
+  var h = hashTexto(cap.texto);
+  if (cap.hashConocimientos === h) return;
+  actualizandoConocimientos[l.id] = true;
+  try {
+    if (!Array.isArray(l.conocimientos)) l.conocimientos = [];
+    var previos = l.conocimientos.slice(-40).map(function(c){ return "- " + c.quien + " (cap. " + c.cap + "): " + c.que; }).join("\n");
+    var encargo = "EL CAPÍTULO " + (indice + 1) + " DE «" + (l.titulo || "Sin título") + "»:\n" + String(cap.texto).slice(0, 9000) +
+      "\n\nLO QUE LOS PERSONAJES YA SABÍAN ANTES DE ESTE CAPÍTULO:\n" + (previos || "(nada registrado)") +
+      "\n\nLlevas el registro de saberes de esta novela: quién sabe qué. Mira el capítulo y devuelve SOLO las líneas de lo que alguien APRENDE o DESCUBRE en este capítulo y no sabía antes, una por línea, con este formato exacto:\n- Nombre: sabe que …\nSi nadie aprende nada nuevo, no devuelvas ninguna línea.";
+    var resp = await chatLM([
+      { role: "system", content: SISTEMA_BASE },
+      { role: "user", content: encargo }
+    ], 1024, { motor: motor, temperatura: 0.3, pedir: "el registro de saberes del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    parsearConocimientos(resp).forEach(function(c){
+      if (l.conocimientos.length < 240) l.conocimientos.push({ quien: c.quien, que: c.que, cap: indice + 1 });
+    });
+    cap.hashConocimientos = h;
+  } catch (e) { /* sin saberes esta vez */ }
+  finally { delete actualizandoConocimientos[l.id]; }
+}
+function bloqueConocimientos(l, limite){
+  if (!Array.isArray(l.conocimientos) || !l.conocimientos.length) return "";
+  var n = limite || 40;
+  return "QUIÉN SABE QUÉ — LO QUE CADA PERSONAJE YA SABE Y DESDE CUÁNDO (nadie puede usar un saber que aún no tiene, ni olvidar el que ya tiene):\n" + l.conocimientos.slice(-n).map(function(c){ return "- " + c.quien + " (desde el cap. " + c.cap + "): " + c.que; }).join("\n");
+}
+
+/* ================================================================
+   v114 · EL RELOJ DEL LIBRO (la cuarta libreta de iris: el tiempo
+   que pasa dentro de la novela. En un libro de cuenta atrás —
+   365 días para jubilarse — el reloj ES la espina; y en todos,
+   el fallo silencioso es el mismo: capítulos que retroceden sin
+   decirlo, estaciones que saltan, «tres días después» que no
+   suman. Cada capítulo registra dónde deja el reloj; el registro
+   viaja al escribir y al revisar).
+   ================================================================ */
+var actualizandoReloj = {};
+function parsearReloj(resp){
+  var m = String(resp || "").match(/CU[ÁA]NDO:\s*(.+)/i);
+  return m ? m[1].trim().slice(0, 200) : "";
+}
+async function actualizarReloj(l, indice, motor){
+  var cap = l.capitulos && l.capitulos[indice];
+  if (!cap || !palabras(cap.texto)) return;
+  if (actualizandoReloj[l.id]) return;
+  var h = hashTexto(cap.texto);
+  if (cap.hashReloj === h) return;
+  actualizandoReloj[l.id] = true;
+  try {
+    if (!Array.isArray(l.reloj)) l.reloj = [];
+    var previo = l.reloj.length ? l.reloj[l.reloj.length - 1] : null;
+    var texto = String(cap.texto);
+    var muestra = texto.length > 5500 ? texto.slice(0, 3200) + "\n[…]\n" + texto.slice(-2300) : texto;
+    var encargo = "EL CAPÍTULO " + (indice + 1) + " DE «" + (l.titulo || "Sin título") + "» (principio y final):\n" + muestra +
+      "\n\nEL RELOJ DEL LIBRO IBA POR: " + (previo ? ("capítulo " + previo.cap + " — " + previo.cuando) : "(es el primer capítulo con reloj)") +
+      "\n\nLlevas el reloj de esta novela: el tiempo que pasa dentro de la historia. Di dónde deja el reloj ESTE capítulo, en UNA línea con este formato exacto:\nCUÁNDO: (el momento en que termina el capítulo — día, fecha, estación o cuenta del libro si la lleva — y cuánto tiempo ha pasado desde el capítulo anterior; si el capítulo no da ninguna pista de tiempo, escribe: sin marcas de tiempo)";
+    var resp = await chatLM([
+      { role: "system", content: SISTEMA_BASE },
+      { role: "user", content: encargo }
+    ], 512, { motor: motor, temperatura: 0.3, pedir: "el reloj del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    var cuando = parsearReloj(resp);
+    if (cuando){
+      l.reloj = l.reloj.filter(function(r){ return r.cap !== indice + 1; });
+      l.reloj.push({ cap: indice + 1, cuando: cuando });
+      l.reloj.sort(function(a, b){ return a.cap - b.cap; });
+    }
+    cap.hashReloj = h;
+  } catch (e) { /* sin reloj esta vez */ }
+  finally { delete actualizandoReloj[l.id]; }
+}
+function bloqueReloj(l){
+  if (!Array.isArray(l.reloj) || !l.reloj.length) return "";
+  var u = l.reloj[l.reloj.length - 1];
+  return "EL RELOJ DEL LIBRO — EL TIEMPO QUE YA HA PASADO DENTRO DE LA HISTORIA (el último capítulo quedó en: capítulo " + u.cap + " — " + u.cuando + "). No retrocedas el tiempo ni lo adelantes sin que la escena lo diga; si el libro lleva una cuenta (días que quedan, una fecha que se acerca), respétala y hazla avanzar.";
+}
+
+/* ================================================================
+   v115 · EL ESCAPARATE Y LA CURVA (la verdadera iris, al final de
+   revisar un libro, hace dos cosas que no hace con ningún otro
+   capítulo: relee la PRIMERA página con otros ojos — es el
+   escaparate, el pacto con el lector — y mira la CURVA entera:
+   dónde el libro se sostiene y dónde se cae. La pasada del
+   escaparate mide el capítulo 1 como página 1, con el criterio
+   del inicio; si flojea y no lleva la mano de David, le da un
+   arreglo dedicado con esa mirada. La curva entra en la
+   radiografía, contada por el programa).
+   ================================================================ */
+function parsearEscaparate(resp){
+  var t = String(resp || "");
+  var mn = t.match(/NOTA:\s*([0-9]+(?:[.,][0-9]+)?)/i);
+  var mm = t.match(/MOTIVO:\s*([\s\S]*)$/i);
+  if (!mn) return null;
+  return { nota: Math.min(5, Math.max(0, parseFloat(mn[1].replace(",", ".")))), motivo: mm ? mm[1].trim().slice(0, 300) : "" };
+}
+async function medirEscaparate(l, motor){
+  var cap = l.capitulos && l.capitulos[0];
+  if (!cap || !palabras(cap.texto)) return null;
+  var encargo = fichaLibro(l) + "\n\n" + PROFESOR_INICIO +
+    "\n\nLA PRIMERA PÁGINA DEL LIBRO, TAL CUAL:\n" + String(cap.texto).slice(0, 9000) +
+    "\n\nJuzga SOLO esta página como escaparate del libro entero: no como un capítulo más, sino como la puerta. Responde SOLO con:\nNOTA: X/5\nMOTIVO: (dos líneas: qué promete esta página, si obliga a seguir, y qué la estropea si algo la estropea)";
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_ESCRITORA },
+    { role: "user", content: encargo }
+  ], 512, { motor: motor, temperatura: 0.2, pedir: "la medición del escaparate de «" + (l.titulo || "Sin título") + "»" });
+  return parsearEscaparate(resp);
+}
+function extraerEntreMarcas115(texto, a, b){
+  var t = String(texto || "");
+  var i = t.indexOf(a);
+  if (i < 0) return "";
+  var j = t.indexOf(b, i + a.length);
+  if (j < 0) return "";
+  return t.slice(i + a.length, j).trim();
+}
+async function pasadaEscaparate(l, motor){
+  var cap = l.capitulos && l.capitulos[0];
+  if (!cap || !palabras(cap.texto)) return;
+  var h = hashTexto(cap.texto);
+  if (cap.hashEscaparate === h) return;
+  var med = null;
+  try { med = await medirEscaparate(l, motor); } catch (e) { med = null; }
+  if (!med) return;
+  cap.notaEscaparate = med.nota;
+  if (med.nota >= 3.5 || capituloIntocable(cap) || l.protegido){
+    registroAnadir("🪟 El escaparate de «" + (l.titulo || "Sin título") + "» — su primera página medida como puerta del libro: " + fmtNota(med.nota) + "/5." + (med.nota >= 3.5 ? " Pasa: promete y obliga a seguir." : (capituloIntocable(cap) ? " Flojea, pero lleva tu mano, David: medido queda, no lo toco." : " Flojea, pero el libro está protegido: medido queda.")));
+    cap.hashEscaparate = h;
+    guardarEstado();
+    return;
+  }
+  registroAnadir("🪟 El escaparate de «" + (l.titulo || "Sin título") + "» flojea como primera página (" + fmtNota(med.nota) + "/5): " + (med.motivo || "") + " Le doy la pasada del escaparate.");
+  try {
+    var encargo = fichaLibro(l) +
+      "\n\nBIBLIA (recorte):\n" + String(l.biblia || "").slice(0, 1500) +
+      "\n\n" + PROFESOR_INICIO + "\n\n" + EJEMPLOS_VOZ +
+      "\n\nEL CAPÍTULO 1, TAL CUAL:\n" + String(cap.texto).slice(0, 12000) +
+      "\n\nTAREA — LA PASADA DEL ESCAPARATE. Este capítulo funciona como capítulo, pero FLOJEA COMO PRIMERA PÁGINA: " + (med.motivo || "") + "\nReescribe el capítulo entero arreglando eso: la fricción desde la primera línea, una pregunta concreta abierta, el tono prometido claro y a quién seguimos, sin cambiar los hechos, el canon ni el final del capítulo. Cirugía de la casa: como mucho una frase de cada cinco cambia de verdad; el resto se conserva. Devuelve SOLO el capítulo entre estas marcas:\n=== CAPÍTULO ===\n(el capítulo entero)\n=== FIN ===";
+    var resp = await chatLM([
+      { role: "system", content: SISTEMA_ESCRITORA },
+      { role: "user", content: encargo }
+    ], 4096, { motor: motor, temperatura: 0.5, pedir: "la pasada del escaparate de «" + (l.titulo || "Sin título") + "»" });
+    var nuevo = extraerEntreMarcas115(resp, "=== CAPÍTULO ===", "=== FIN ===");
+    if (nuevo && palabras(nuevo) > 200 && conservacionTexto(cap.texto, nuevo) >= 0.8){
+      cap.texto = nuevo;
+      delete cap.hashMedido;
+      var med2 = null;
+      try { med2 = await medirEscaparate(l, motor); } catch (e2) { med2 = null; }
+      if (med2) cap.notaEscaparate = med2.nota;
+      registroAnadir("🪟 Escaparate rehecho de «" + (l.titulo || "Sin título") + "»" + (med2 ? ": la primera página mide ahora " + fmtNota(med2.nota) + "/5 como puerta." : "."));
+    } else {
+      registroAnadir("🪟 La pasada del escaparate de «" + (l.titulo || "Sin título") + "» no ha devuelto un capítulo aprovechable: dejo la primera página como estaba.");
+    }
+  } catch (e3) { /* el escaparate espera a otro momento */ }
+  cap.hashEscaparate = hashTexto(cap.texto);
+  guardarEstado();
+}
+function curvaDelLibro(l){
+  var medidos = (l.capitulos || []).map(function(c, i){ return { n: i + 1, nota: c.nota, ab: c.aburrimiento }; }).filter(function(x){ return typeof x.nota === "number"; });
+  if (medidos.length < 3) return null;
+  var mejor = medidos.slice().sort(function(a, b){ return b.nota - a.nota; })[0];
+  var peor = medidos.slice().sort(function(a, b){ return a.nota - b.nota; })[0];
+  var caidos = medidos.filter(function(x){ return typeof x.ab === "number" && x.ab >= 7; }).map(function(x){ return x.n; });
+  return { mejor: mejor, peor: peor, caidos: caidos, total: medidos.length };
+}
+
+/* ================================================================
+   v116 · EL DIARIO DE TALLER Y EL PAQUETE SEMANAL DE IRIS (dos de
+   los seis huecos que David pidió cerrar el 2026-12-31: la memoria
+   entre libros y el mundo real). EL DIARIO DE TALLER: cuando un
+   libro recibe su veredicto final, la Máquina destila las
+   lecciones que valen para OTROS libros y las guarda en un diario
+   compartido por toda la biblioteca; el diario viaja al crear, al
+   escribir y al pensar ideas. EL PAQUETE SEMANAL: la Máquina vive
+   offline, así que iris le trae cada semana un JSON con datos del
+   mundo, ideas nuevas y lecciones; David lo sube en la pestaña de
+   Ideas y queda aplicado en todo lo que la Máquina hace.
+   ================================================================ */
+function anadirLeccionTaller(texto){
+  estado.diarioTaller = estado.diarioTaller || [];
+  var t = String(texto || "").trim().slice(0, 240);
+  if (!t) return false;
+  var clave = t.toLowerCase().slice(0, 60);
+  if (estado.diarioTaller.some(function(x){ return x.toLowerCase().slice(0, 60) === clave; })) return false;
+  estado.diarioTaller.push(t);
+  if (estado.diarioTaller.length > 80) estado.diarioTaller = estado.diarioTaller.slice(-80);
+  return true;
+}
+function bloqueDiarioTaller(limite){
+  var d = estado.diarioTaller || [];
+  if (!d.length) return "";
+  return "EL DIARIO DE TALLER — LO QUE ESTA MÁQUINA HA APRENDIDO DE LOS LIBROS ANTERIORES (vale para todos los libros: no repitas el fallo que otro ya pagó):\n" + d.slice(-(limite || 20)).map(function(x){ return "- " + x; }).join("\n");
+}
+function bloquePaqueteIris(){
+  var p = estado.paqueteIris;
+  if (!p) return "";
+  var partes = [];
+  (p.datos_mundo || []).forEach(function(x){ if (x) partes.push("- " + x); });
+  (p.sobre_david || []).forEach(function(x){ if (x) partes.push("- " + x); });
+  (p.lecciones || []).forEach(function(x){ if (x) partes.push("- " + x); });
+  if (!partes.length) return "";
+  return ("LO QUE IRIS TRAJO ESTA SEMANA (datos del mundo real, lo que iris sabe de David y de la casa, y lecciones de taller; paquete del " + (p.fecha || "") + "; si algo de esto choca con lo que el libro traía, gana esto):\n" + partes.slice(0, 34).join("\n")).slice(0, 3200);
+}
+function aplicarPaqueteIris(p){
+  estado.paqueteIris = p;
+  var nIdeas = 0, nLecciones = 0;
+  (p.ideas || []).forEach(function(id){
+    if (id && (id.titulo || id.premisa)){
+      estado.ideasGeneradas = estado.ideasGeneradas || [];
+      estado.ideasGeneradas.unshift({ titulo: id.titulo || "Sin título", gancho: id.gancho || "", premisa: id.premisa || "", porque: id.porque || "", fecha: Date.now(), generos: id.generos || [], subgeneros: id.subgeneros || [], tematicas: id.tematicas || [], tonoSexual: id.tonoSexual || "", formato: id.formato || "novela", dePaquete: true });
+      nIdeas++;
+    }
+  });
+  if (estado.ideasGeneradas) estado.ideasGeneradas = estado.ideasGeneradas.slice(0, 40);
+  (p.lecciones || []).forEach(function(t){ if (t && anadirLeccionTaller("(de iris) " + t)) nLecciones++; });
+  return { ideas: nIdeas, lecciones: nLecciones };
+}
+function importarPaqueteIris(file){
+  if (!file) return;
+  var lector = new FileReader();
+  lector.onload = function(){
+    try {
+      var p = JSON.parse(String(lector.result || ""));
+      if (!p || p.tipo !== "paquete-iris") throw new Error("tipo");
+      var r = aplicarPaqueteIris(p);
+      guardarEstado();
+      registroAnadir("📦 Paquete de iris aplicado (del " + (p.fecha || "?") + "): " + ((p.datos_mundo || []).length) + " datos del mundo dentro, " + r.ideas + " ideas nuevas en la pestaña y " + r.lecciones + " lecciones al diario de taller.");
+      pintarPaqueteIris();
+      pintarListaIdeas();
+      aviso($("mensaje-ideas"), "ok", "<p><b>Paquete aplicado.</b> La Máquina ya escribe, revisa y piensa ideas con lo que iris ha traído esta semana.</p>");
+    } catch (e) {
+      aviso($("mensaje-ideas"), "error", "<p>Ese archivo no es un paquete de iris válido. Súbeme el JSON tal cual te lo pase en el chat, sin abrirlo ni tocarlo.</p>");
+    }
+  };
+  lector.readAsText(file);
+}
+function pintarPaqueteIris(){
+  var z = $("ideas-paquete-actual");
+  if (!z) return;
+  var p = estado.paqueteIris;
+  if (!p){ z.innerHTML = "<p>Todavía no has traído ningún paquete. Cada semana iris te pasa un JSON en el chat de la Máquina: lo descargas y lo subes aquí.</p>"; return; }
+  z.innerHTML = "<p>📦 <b>Paquete de iris del " + esc(p.fecha || "?") + "</b> — " + ((p.datos_mundo || []).length) + " datos del mundo, " + ((p.sobre_david || []).length) + " cosas que iris sabe de David y de la casa, " + ((p.ideas || []).length) + " ideas y " + ((p.lecciones || []).length) + " lecciones. Está aplicado: la Máquina trabaja con esto dentro.</p>";
+}
+async function extraerLeccionesDelLibro(l){
+  if (!l.veredictoFinal) return;
+  try {
+    var resp = await chatLM([
+      { role: "system", content: SISTEMA_BASE },
+      { role: "user", content: "EL VEREDICTO FINAL DE «" + (l.titulo || "Sin título") + "»:\n" + String(l.veredictoFinal).slice(0, 1800) + "\n\nDestila de este veredicto las lecciones que valen para OTROS libros, no las de este en concreto: qué falló aquí que otro libro podría repetir, una línea por lección, empezando por «- ». Máximo tres. Si ninguna vale para otros libros, no devuelvas nada." }
+    ], 512, { motor: "bionic", temperatura: 0.3, pedir: "las lecciones del taller de «" + (l.titulo || "Sin título") + "»" });
+    var n = 0;
+    String(resp || "").split("\n").forEach(function(ln){ var t = ln.trim(); if (t.indexOf("- ") === 0 && anadirLeccionTaller(t.slice(2).trim())) n++; });
+    if (n) registroAnadir("📓 El diario de taller aprende de «" + (l.titulo || "Sin título") + "»: " + n + " lección(es) que valen para todos los libros.");
+  } catch (e) { /* el diario espera al siguiente libro */ }
+}
+
+/* ================================================================
+   v117 · LA LECTURA CORRIDA, EL LIBRO POSIBLE Y LA EXCEPCIÓN
+   (tres de los seis huecos de la lista de David, cerrados como se
+   puede offline). LA LECTURA CORRIDA: antes del veredicto, el
+   libro se lee DE SEGUIDO por actos — principios y finales de
+   cada capítulo, en orden — buscando lo que solo se ve así: ecos,
+   derivas de voz, el ritmo entre capítulos. EL LIBRO POSIBLE: el
+   plan de reparación tiene que decir qué libro bueno vive dentro
+   del malo, si está roto de raíz. LA EXCEPCIÓN RAZONADA: el
+   arreglo puede romper una regla de la casa una vez, sabiendo
+   por qué, y la medición no castiga la excepción que funciona.
+   ================================================================ */
+var generandoLectura = false;
+function actosDelLibro(l){
+  var caps = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0; });
+  if (caps.length < 3) return [];
+  var porActo = Math.ceil(caps.length / 3), grupos = [];
+  for (var i = 0; i < caps.length; i += porActo) grupos.push(caps.slice(i, i + porActo));
+  return grupos.map(function(grupo, gi){
+    var desde = (l.capitulos || []).indexOf(grupo[0]) + 1, hasta = (l.capitulos || []).indexOf(grupo[grupo.length - 1]) + 1;
+    return { nombre: "ACTO " + (gi + 1) + " (capítulos " + desde + " a " + hasta + ")",
+      texto: grupo.map(function(c){ var t = String(c.texto); return "— Capítulo —\n" + (t.length > 2000 ? t.slice(0, 1200) + "\n[…]\n" + t.slice(-800) : t); }).join("\n\n") };
+  });
+}
+async function generarLecturaCorrida(l){
+  if (generandoLectura) return l.lecturaCorrida || "";
+  var actos = actosDelLibro(l);
+  if (!actos.length) return "";
+  generandoLectura = true;
+  try {
+    var notas = [];
+    for (var i = 0; i < actos.length; i++){
+      var resp = await chatLM([
+        { role: "system", content: SISTEMA_ESCRITORA },
+        { role: "user", content: fichaLibro(l) + "\n\n" + actos[i].nombre + ", LEÍDO DE SEGUIDO:\n" + actos[i].texto.slice(0, 15000) + "\n\nTAREA: Has leído este acto DE SEGUIDO, como una lectora, no capítulo a capítulo. Di SOLO lo que se ve leyendo corrido, en seis líneas como mucho: ecos entre capítulos (frases, imágenes o gestos que vuelven), deriva de la voz o del tono, el ritmo entre capítulos (dónde se acelera y dónde se cae) y si el acto empuja hacia adelante o se estanca. Sin notas numéricas: solo la lectura corrida." }
+      ], 1024, { motor: "bionic", temperatura: 0.35, pedir: "la lectura corrida de «" + (l.titulo || "Sin título") + "»" });
+      if (resp) notas.push(actos[i].nombre + ":\n" + String(resp).trim());
+    }
+    l.lecturaCorrida = notas.join("\n\n");
+    guardarEstado();
+    if (l.lecturaCorrida) registroAnadir("📖 Lectura corrida de «" + (l.titulo || "Sin título") + "»: el libro leído de seguido por actos, guardada para el veredicto.");
+    return l.lecturaCorrida;
+  } catch (e) { return l.lecturaCorrida || ""; }
+  finally { generandoLectura = false; }
 }
 
 /* ---------- Generar el paso abierto en pantalla ---------- */
@@ -3303,6 +3706,9 @@ async function escribirCapitulo(l, indice, motor){
   sesion.palabrasEscritas += palabras(texto);
   if (tareaCont && tareaCont.tarea === "escribir") tareaCont.capsHechos++;
   await actualizarHechosVivos(l, indice, motor);
+  await actualizarPromesas(l, indice, motor);
+  await actualizarConocimientos(l, indice, motor);
+  await actualizarReloj(l, indice, motor);
   guardarEstado();
   registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» escrito (" + fmtNum(palabras(texto)) + " palabras) y guardado.");
   return true;
@@ -3518,6 +3924,9 @@ function encargoMetodoIris(l, indice){
     anterior +
     (bloqueLibroEntero(l) ? "\n\n" + bloqueLibroEntero(l) : "") +
     (bloqueHechosVivos(l) ? "\n\n" + bloqueHechosVivos(l) : "") +
+    (bloquePromesas(l) ? "\n\n" + bloquePromesas(l) : "") +
+    (bloqueConocimientos(l) ? "\n\n" + bloqueConocimientos(l) : "") +
+    (bloqueReloj(l) ? "\n\n" + bloqueReloj(l) : "") +
     (lineaEscaleta(l, indice) ? "\n\nLA LÍNEA DE ESCALETA DE ESTE CAPÍTULO (comprueba que el capítulo la cumple: si la ignora, es una señal grave y el arreglo tiene que llevarlo a su línea sin romper el canon):\n" + lineaEscaleta(l, indice) : "") +
     (buclesDelCapitulo(l, indice) ? "\n\n" + buclesDelCapitulo(l, indice) : "") +
     (planDelCapitulo(l, indice) ? "\n\n" + planDelCapitulo(l, indice) : "") +
@@ -3591,7 +4000,8 @@ function encargoArregloCalidad(l, indice, senales){
     "\n\nTAREA — EL ARREGLO, como lo haría iris: este capítulo ha salido flojo en el Lector 0" + (senales ? " (señales: " + senales + ")" : "") + ". Arréglalo con cirugía:\n" +
     "- Los hechos, la trama, las escenas, los nombres y el canon NO se tocan.\n" +
     "- Cambia como máximo UNA frase de cada cinco, y solo donde quite olor a IA, despierte una escena dormida o dé fuerza al cierre.\n" +
-    "- Nada de reescribir el capítulo entero ni de inventar escenas nuevas.\n\n" +
+    "- Nada de reescribir el capítulo entero ni de inventar escenas nuevas.\n" +
+    "- LA EXCEPCIÓN RAZONADA: si una regla de la casa estorba en UNA escena concreta de este capítulo, puedes romperla esa vez — y solo esa — si la escena gana con ello. Romperla por sistema es desidia; romperla una vez sabiendo por qué, es oficio.\n\n" +
     "Responde EXACTAMENTE con este formato:\n=== CAPÍTULO REVISADO ===\n(el capítulo entero, con el arreglo aplicado)\n=== FIN ===";
 }
 async function pasadaRevisionCalidad(l, indice, motor){
@@ -3684,6 +4094,9 @@ async function pasadaRevisionCalidad(l, indice, motor){
     }
   }
   if (!capituloFlojo(cap) && palabras(cap.texto) > 0) actualizarHechosVivos(l, indice, motor).catch(function(){});
+  if (!capituloFlojo(cap) && palabras(cap.texto) > 0) actualizarPromesas(l, indice, motor).catch(function(){});
+  if (!capituloFlojo(cap) && palabras(cap.texto) > 0) actualizarConocimientos(l, indice, motor).catch(function(){});
+  if (!capituloFlojo(cap) && palabras(cap.texto) > 0) actualizarReloj(l, indice, motor).catch(function(){});
   sesion.capsRevisados++;
   sesion.palabrasRevisadas += palabras(cap.texto);
   if (tareaCont && tareaCont.tarea === "revisar") tareaCont.capsHechos++;
@@ -3709,6 +4122,7 @@ async function medirSoloLector0(l, indice, motor, juez){
   var encargo = fichaLibro(l) + "\n\n=== CAPÍTULO A MEDIR (" + (indice + 1) + ") ===\n" + cap.texto +
     "\n\nTAREA: Actúa SOLO como Lector 0 de este capítulo. No lo reescribas ni lo corrijas: mídelo.\n" +
     textoTarea("__lector0", DEF_LECTOR0, l, indice) + ANCLAS_LECTOR0 + (typeof juez === "number" ? "\n\nJUEZ DE ESTA MEDICIÓN — " + JUECES_LECTOR0[juez % JUECES_LECTOR0.length] : "") +
+    "\nLA EXCEPCIÓN QUE FUNCIONA: si una escena rompe una regla de la casa de forma deliberada y funciona — la frase que no corta porque la confesión lo pide, el resumen que sí tocaba — no la castigues por la regla: castiga solo lo que no funciona." +
     "\nABURRIMIENTO: de 0 a 10, el punto en que una lectora real deja el capítulo en la mesilla: 0 es «no puede parar de leer» y 10 es «lo deja en la página dos». Se mide aparte de la nota: un capítulo puede estar bien escrito y aburrir, y eso también es un fallo." +
     "\n\nResponde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nABURRIMIENTO: Z/10\nCAMBIO: qué ha cambiado al final del capítulo (poder, información o una relación); si no cambia nada, escribe solo «NADA»";
   var resp = await chatLM([
@@ -3927,6 +4341,11 @@ function radiografiaTexto(l){
   lineas.push("Diálogo: aproximadamente el " + r.dialogoPct + "% del texto.");
   lineas.push(r.inicios.length ? "Inicios de capítulo que se repiten: " + r.inicios.map(function(x){ return "«" + x.w + "» abre " + x.n; }).join(" · ") + "." : "Ningún inicio de capítulo se repite de más.");
   lineas.push(r.frecuentes.length ? "Las palabras que el libro más repite: " + r.frecuentes.map(function(x){ return x.w + " (" + x.n + ")"; }).join(", ") + "." : "Sin palabras repetidas de más.");
+  var curva115 = curvaDelLibro(l);
+  if (curva115){
+    lineas.push("La curva del libro: el capítulo más fuerte es el " + curva115.mejor.n + " (" + curva115.mejor.nota + "/5) y el más flojo el " + curva115.peor.n + " (" + curva115.peor.nota + "/5).");
+    if (curva115.caidos.length) lineas.push("El tramo donde el libro se cae (aburrimiento de 7 o más): capítulos " + curva115.caidos.join(", ") + ". Ahí es donde el lector deja el libro en la mesilla.");
+  }
   if (r.sinDialogo.length) lineas.push("Capítulos sin nada de diálogo: " + r.sinDialogo.join(", ") + " (¿muro de narración, o es su sitio?).");
   if (r.casiTodoDialogo.length) lineas.push("Capítulos que son casi todo diálogo (70% o más): " + r.casiTodoDialogo.join(", ") + " (¿conversación con aire, o escena sin cuerpo?).");
   if (r.monotonia.length) lineas.push("Ritmo monótono: los capítulos " + r.monotonia.map(function(g){ return g.join(", "); }).join(" · ") + " miden casi lo mismo, seguidos (un libro también respira por la longitud).");
@@ -3937,6 +4356,10 @@ function radiografiaTexto(l){
   if (cn101.sospechosos.length) lineas.push("Nombres casi iguales (¿la misma persona escrita de dos maneras?): " + cn101.sospechosos.map(function(p){ return p[0] + " / " + p[1]; }).join(" · ") + ".");
   var gem105 = detectarRepeticiones(l).gemelos || [];
   if (gem105.length) lineas.push("Capítulos gemelos (se parecen demasiado entre sí: ¿el mismo capítulo dos veces?): " + gem105.map(function(g){ return "el " + g.a + " y el " + g.b + " (" + g.pct + "%)"; }).join(" · ") + ".");
+  if (Array.isArray(l.conocimientos) && l.conocimientos.length) lineas.push("Saberes registrados (quién sabe qué y desde cuándo): " + l.conocimientos.length + ".");
+  if (Array.isArray(l.reloj) && l.reloj.length){ var ultReloj114 = l.reloj[l.reloj.length - 1]; lineas.push("El reloj del libro llega hasta el capítulo " + ultReloj114.cap + ": " + ultReloj114.cuando + "."); }
+  var promAbiertas112 = (Array.isArray(l.promesas) ? l.promesas : []).filter(function(p){ return !p.cerrada; });
+  if (promAbiertas112.length) lineas.push("Promesas sembradas y todavía sin cobrar: " + promAbiertas112.length + " (la más vieja es del capítulo " + promAbiertas112[0].cap + ": «" + promAbiertas112[0].texto.slice(0, 80) + "»). Un libro que promete y no paga, defrauda.");
   var pr102 = presenciasLibro(l);
   if (pr102.total >= 5){
     pr102.lista.forEach(function(px, ix){
@@ -4109,11 +4532,13 @@ async function generarVeredictoFinal(l){
     (l.capitulos || []).forEach(function(c, i){
       if (palabras(c.texto)) notas.push("Capítulo " + (i + 1) + ": nota " + (typeof c.nota === "number" ? c.nota : "?") + "/5, olor " + (typeof c.olor === "number" ? c.olor : "?") + "/100" + (typeof c.aburrimiento === "number" ? ", aburrimiento " + c.aburrimiento + "/10" : ""));
     });
+    if (!l.lecturaCorrida){ try { await generarLecturaCorrida(l); } catch (eLec) {} }
     var encargo = fichaLibro(l) +
       (l.resumenSpoiler ? "\n\nRESUMEN CON SPOILERS:\n" + String(l.resumenSpoiler).slice(0, 2500) : "") +
       (l.mapaCoherencia ? "\n\nMAPA DE COHERENCIA:\n" + String(l.mapaCoherencia).slice(0, 2500) : "") +
       (l.planReparacion ? "\n\nPLAN DE REPARACIÓN:\n" + String(l.planReparacion).slice(0, 1500) : "") +
       "\n\nRADIOGRAFÍA DEL ESTILO:\n" + radiografiaTexto(l) +
+      (l.lecturaCorrida ? "\n\nLA LECTURA CORRIDA (el libro leído de seguido, por actos: tenla en cuenta en el punto 2 del veredicto):\n" + String(l.lecturaCorrida).slice(0, 2200) : "") +
       "\n\nLAS NOTAS, CAPÍTULO A CAPÍTULO:\n" + notas.join("\n") +
       (bloqueGenero(l) ? "\n\nLO QUE SU GÉNERO PROMETE (di en el veredicto si el libro lo cumple o lo traiciona):\n" + String(bloqueGenero(l)).slice(0, 1500) : "") +
       (primeraFrase(l) ? "\n\nLA PRIMERA FRASE DEL LIBRO (el escaparate):\n«" + primeraFrase(l) + "»" : "") +
@@ -4121,12 +4546,14 @@ async function generarVeredictoFinal(l){
       (l.premisa ? "\n\nLA PREMISA, CON EL FINAL QUE DEFINIÓ:\n" + String(l.premisa).slice(0, 1800) : "") +
       "\n\nEL FINAL DEL ÚLTIMO CAPÍTULO, TAL CUAL TERMINA:\n" + (function(){ var cs = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0; }); return cs.length ? String(cs[cs.length - 1].texto).slice(-1200) : "(sin capítulos)"; })() +
       (l.sinopsis ? "\n\nLA SINOPSIS QUE LO VENDE:\n" + String(l.sinopsis).slice(0, 1200) : "") +
+      (bloquePromesas(l, 40) ? "\n\n" + bloquePromesas(l, 40) + "\nDi en el veredicto si alguna promesa gorda queda sin cobrar." : "") +
       "\n\nTAREA — LA RELECTURA FINAL. Ya has revisado este libro capítulo a capítulo; ahora lo relees ENTERO, como lectora, y dictaminas en doce líneas como mucho:\n" +
       "1) ¿ESTÁ PARA PUBLICAR? Sí, no o casi, y por qué, en dos líneas y sin consuelo: la nota honesta de iris, no la que el autor quiere oír.\n" +
       "2) LO QUE EL TRABAJO POR CAPÍTULOS NO PUDO VER: el ritmo del conjunto, lo que sobra o falta en el arco entero.\n" +
       "3) LA ÚNICA COSA que harías antes de publicarlo, si solo pudieras hacer una.\n" +
       "4) LA PRIMERA FRASE: ¿entra o echa? Y LA ÚLTIMA: ¿cierra con imagen o se desinfla?\n" +
-      "5) EL FINAL: ¿es el que la premisa definió? Si cambió, ¿a mejor o a traición? ¿Y la sinopsis promete lo que el libro da, o vende humo?";
+      "5) EL FINAL: ¿es el que la premisa definió? Si cambió, ¿a mejor o a traición? ¿Y la sinopsis promete lo que el libro da, o vende humo?" +
+      "6) LAS PROMESAS: ¿queda alguna sembrada sin cobrar que el lector vaya a echar en falta?";
     var resp = await chatLM([
       { role: "system", content: SISTEMA_ESCRITORA },
       { role: "user", content: encargo }
@@ -4134,6 +4561,7 @@ async function generarVeredictoFinal(l){
     l.veredictoFinal = String(resp || "").trim();
     guardarEstado();
     registroAnadir("⚖️ Veredicto final de «" + (l.titulo || "Sin título") + "»: está en la ficha del libro.");
+    await extraerLeccionesDelLibro(l);
     return l.veredictoFinal;
   } finally { generandoVeredicto = false; }
 }
@@ -4166,6 +4594,7 @@ async function generarPlanReparacion(l){
     "\n\nCAPÍTULOS QUE COJEAN:\n" + (flojos.length ? flojos.join("\n") : "(ninguno medido todavía)") + (discrepan.length ? "\n\nCAPÍTULOS DONDE LAS LECTORAS DISCREPAN (una lo ama y otra lo deja: ahí hay algo que mirar):\n" + discrepan.join("\n") : "") +
     "\n\nTAREA: Escribe EL PLAN DE REPARACIÓN de esta novela, como lo escribiría iris después de leer el mapa entero, en este orden:\n" +
     "1) DIAGNÓSTICO en tres líneas: qué le pasa al libro, sin rodeos.\n" +
+    "1b) EL LIBRO QUE PODRÍA EXISTIR: si el libro está roto de raíz, di en tres líneas qué libro bueno vive dentro del malo — qué se conserva, qué se tira y cuál es el clímax verdadero. Si no está roto, escribe solo: «el que ya es, mejor contado».\n" +
     "2) ORDEN DE TRABAJO numerado: qué se arregla primero y por qué (lo que más sangra, primero).\n" +
     "3) UNA LÍNEA POR CADA CAPÍTULO TOCADO, empezando «Capítulo N —», con la orden concreta: reescribir, cortar, mover, fundir con otro o dejar en paz, y el motivo en cuatro palabras.\n" +
     "4) LO QUE NO SE TOCA: el canon y las escenas buenas, nombradas una a una.\n" +
@@ -4196,7 +4625,7 @@ async function generarMapaCoherencia(l){
   }
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
-    { role: "user", content: fichaLibro(l) + "\n\nTARJETAS DE LOS CAPÍTULOS, EN ORDEN:\n" + tarjetas.join("\n\n") + "\n\nTAREA: Escribe el MAPA DE COHERENCIA de esta novela, solo desde las tarjetas de arriba, sin inventar nada. Es un dictamen privado para el autor, con estos apartados:\nLÍNEA DE TIEMPO: el orden real de los hechos, capítulo a capítulo, en pocas líneas.\nEVENTOS REPETIDOS O CONTRADICTORIOS: cada hecho que ocurre más de una vez de formas distintas, o que un capítulo deshace lo que otro hizo, con los números de capítulo.\nVOCES: capítulos donde el narrador cambia o se mezcla.\nARCOS SIN CERRAR: hilos que se abren y no llegan a ninguna parte.\nVEREDICTO: en dos o tres frases, si la historia se sostiene o qué hay que reparar primero.\nSi un apartado sale limpio, dilo en una línea: no rellenes." }
+    { role: "user", content: fichaLibro(l) + "\n\nTARJETAS DE LOS CAPÍTULOS, EN ORDEN:\n" + tarjetas.join("\n\n") + (bloqueConocimientos(l, 40) ? "\n\n" + bloqueConocimientos(l, 40) : "") + "\n\nTAREA: Escribe el MAPA DE COHERENCIA de esta novela, solo desde las tarjetas de arriba, sin inventar nada. Es un dictamen privado para el autor, con estos apartados:\nLÍNEA DE TIEMPO: el orden real de los hechos, capítulo a capítulo, en pocas líneas.\nEVENTOS REPETIDOS O CONTRADICTORIOS: cada hecho que ocurre más de una vez de formas distintas, o que un capítulo deshace lo que otro hizo, con los números de capítulo.\nSABERES: quién sabe qué y desde cuándo, según el registro de arriba; señala si alguien usa un saber antes de tenerlo, o actúa como si no supiera lo que ya sabía.\nVOCES: capítulos donde el narrador cambia o se mezcla.\nARCOS SIN CERRAR: hilos que se abren y no llegan a ninguna parte.\nVEREDICTO: en dos o tres frases, si la historia se sostiene o qué hay que reparar primero.\nSi un apartado sale limpio, dilo en una línea: no rellenes." }
   ], 2048, { motor: "bionic", temperatura: 0.3, pedir: "el mapa de coherencia de «" + (l.titulo || "Sin título") + "»" });
   var s = String(resp || "").trim();
   if (!s || palabras(s) < 80) throw new Error("El mapa ha salido vacío o muy corto; no lo guardo.");
@@ -4214,7 +4643,7 @@ async function pasadaRevision(l, indice, motor){
     delete cap.medicionDudosa; delete cap.marcadoMetodo; delete cap.marcadoEn; delete cap.recienArreglado;
   }
   if (cap.marcadoMetodo) return;
-  if (estado.modoCalidad){ await pasadaRevisionCalidad(l, indice, motor); return; }
+  if (estado.modoCalidad){ await pasadaRevisionCalidad(l, indice, motor); if (indice === 0) await pasadaEscaparate(l, motor); return; }
   if (capituloIntocable(cap)){
     var medMano = null;
     try { medMano = await medirConfirmado(l, indice, motor); } catch (eMano) { medMano = null; }
@@ -4318,6 +4747,9 @@ async function pasadaRevision(l, indice, motor){
     }
   }
   if (!capituloFlojo(cap) && palabras(cap.texto) > 0) actualizarHechosVivos(l, indice, motor).catch(function(){});
+  if (!capituloFlojo(cap) && palabras(cap.texto) > 0) actualizarPromesas(l, indice, motor).catch(function(){});
+  if (!capituloFlojo(cap) && palabras(cap.texto) > 0) actualizarConocimientos(l, indice, motor).catch(function(){});
+  if (!capituloFlojo(cap) && palabras(cap.texto) > 0) actualizarReloj(l, indice, motor).catch(function(){});
   sesion.capsRevisados++;
   sesion.palabrasRevisadas += palabras(cap.texto);
   if (tareaCont && tareaCont.tarea === "revisar") tareaCont.capsHechos++;
@@ -4783,8 +5215,8 @@ function rehacerLibroEntero(l, desdeIdea){
     nc.titulo = c.titulo || nc.titulo;
     return nc;
   });
-  l.resumenSpoiler = ""; l.mapaCoherencia = ""; l.planReparacion = ""; l.veredictoFinal = ""; l.contraportada = "";
-  l.hechosVivos = []; l.ampliacionesMinimo = 0; l.minimoAvisado = false; l.revisionFinal = false;
+  l.resumenSpoiler = ""; l.mapaCoherencia = ""; l.planReparacion = ""; l.veredictoFinal = ""; l.contraportada = ""; l.lecturaCorrida = "";
+  l.hechosVivos = []; l.promesas = []; l.conocimientos = []; l.reloj = []; l.ampliacionesMinimo = 0; l.minimoAvisado = false; l.revisionFinal = false;
   delete l.transformarPendiente; delete l.transformarOrden;
   return viejos;
 }
@@ -6759,6 +7191,7 @@ async function ampliarLibroMinimo(l){
     l.ampliacionesMinimo = (l.ampliacionesMinimo || 0) + 1;
     l.veredictoFinal = "";
     l.contraportada = "";
+    l.lecturaCorrida = "";
     guardarEstado();
     reconstruirColas();
     try { lanzarCarriles(); } catch (eL) {}
@@ -7130,6 +7563,7 @@ function init(){
   $("btn-cap-guardar").addEventListener("click", guardarCapitulo);
   $("btn-cap-quitar-mano").addEventListener("click", quitarMarcaDeDavid);
   $("btn-ideas-generar").addEventListener("click", generarIdeas);
+  $("ideas-importar-paquete").addEventListener("change", function(){ importarPaqueteIris(this.files && this.files[0]); this.value = ""; });
   $("btn-cap-escribir").addEventListener("click", async function(){
     var l = libroActual(); if (!l) return;
     this.disabled = true;
