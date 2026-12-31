@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v104-2026-12-31">
+<meta name="maquina-version" content="limpia-v106-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v104</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v106</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -535,6 +535,15 @@
       <div class="fila">
         <button class="btn" id="btn-libro-veredicto-generar">✨ Que lo haga Iris</button>
         <button class="btn btn-principal" id="btn-libro-veredicto-guardar">💾 Guardar el veredicto</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>📕 La contraportada (el texto que vende en Amazon)</h3>
+      <p class="ayuda">No es la sinopsis de trabajo: es el texto de venta del libro YA terminado, escrito desde el argumento real. Gancho en la primera línea, la promesa del género, ningún spoiler del final y un cierre que deje la pregunta abierta. Cuando un libro tiene su veredicto, la Máquina la escribe sola.</p>
+      <textarea id="libro-pag-contraportada" rows="8"></textarea>
+      <div class="fila">
+        <button class="btn" id="btn-libro-contraportada-generar">✨ Que la haga Iris</button>
+        <button class="btn btn-principal" id="btn-libro-contraportada-guardar">💾 Guardar la contraportada</button>
       </div>
     </div>
     <div class="panel">
@@ -2671,6 +2680,9 @@ function buclesDelCapitulo(l, indice){
     (d.titulos || []).forEach(function(t){
       if (t.capitulos && t.capitulos.indexOf(indice + 1) >= 0) lineas.push("- El título de este capítulo está repetido en los capítulos " + t.capitulos.join(", ") + ".");
     });
+    (d.gemelos || []).forEach(function(g){
+      if (g.a === indice + 1 || g.b === indice + 1) lineas.push("- Este capítulo se parece demasiado al capítulo " + (g.a === indice + 1 ? g.b : g.a) + " (" + g.pct + "% de palabras compartidas): ¿es el mismo capítulo contado dos veces? Si lo es, el arreglo tiene que fundirlos o diferenciarlos de raíz, no maquillarlos.");
+    });
     if (!lineas.length) return "";
     return "BUCLES Y REPETICIONES QUE TOCAN A ESTE CAPÍTULO (los ha contado el programa, sin IA: son hechos, no opiniones):\n" + lineas.slice(0, 6).join("\n") + "\nRomper estos bucles es parte del arreglo, sin tocar los hechos ni el canon.";
   } catch (e) { return ""; }
@@ -3576,7 +3588,32 @@ function detectarRepeticiones(l){
     (titulos[nt] = titulos[nt] || []).push(i + 1);
   });
   var titulosRep = Object.keys(titulos).filter(function(k){ return titulos[k].length >= 2; }).map(function(k){ return { titulo: k, capitulos: titulos[k] }; });
-  return { parrafos: listaP.slice(0, 12), frases: frasesPorCap, titulos: titulosRep };
+  /* v105 · CAPÍTULOS GEMELOS: dos capítulos que comparten casi
+     todas sus palabras no son dos capítulos: son el mismo contado
+     dos veces, la enfermedad que rompió «El rito de la piel». Se
+     mide con las palabras de cada uno, sin IA. */
+  var conjuntos = (l.capitulos || []).map(function(c){
+    var set = {};
+    (normalizarTrozo(c.texto || "").match(/[a-záéíóúüñ]{4,}/g) || []).forEach(function(w){ if (!PARADAS_RADIOGRAFIA[w]) set[w] = true; });
+    return set;
+  });
+  var gemelos = [];
+  for (var ga = 0; ga < conjuntos.length; ga++){
+    var ka = Object.keys(conjuntos[ga]);
+    if (ka.length < 200) continue;
+    for (var gb = ga + 1; gb < conjuntos.length; gb++){
+      var kb = conjuntos[gb];
+      var kbN = Object.keys(kb).length;
+      if (kbN < 200) continue;
+      var inter = 0;
+      ka.forEach(function(w){ if (kb[w]) inter++; });
+      var union = ka.length + kbN - inter;
+      var sim = union ? inter / union : 0;
+      if (sim >= 0.45) gemelos.push({ a: ga + 1, b: gb + 1, pct: Math.round(sim * 100) });
+    }
+  }
+  gemelos.sort(function(x, y){ return y.pct - x.pct; });
+  return { parrafos: listaP.slice(0, 12), frases: frasesPorCap, titulos: titulosRep, gemelos: gemelos.slice(0, 6) };
 }
 /* ================================================================
    v100 · LA RADIOGRAFÍA DEL ESTILO: la forma del libro, contada por
@@ -3719,6 +3756,8 @@ function radiografiaTexto(l){
   var cn101 = cazaNombres(l);
   if (cn101.desconocidos.length) lineas.push("Nombres que salen en los capítulos y NO están en los personajes ni en la biblia (¿invenciones del motor, o gente sin ficha?): " + cn101.desconocidos.map(function(x){ return x.w + " (" + x.n + ")"; }).join(", ") + ".");
   if (cn101.sospechosos.length) lineas.push("Nombres casi iguales (¿la misma persona escrita de dos maneras?): " + cn101.sospechosos.map(function(p){ return p[0] + " / " + p[1]; }).join(" · ") + ".");
+  var gem105 = detectarRepeticiones(l).gemelos || [];
+  if (gem105.length) lineas.push("Capítulos gemelos (se parecen demasiado entre sí: ¿el mismo capítulo dos veces?): " + gem105.map(function(g){ return "el " + g.a + " y el " + g.b + " (" + g.pct + "%)"; }).join(" · ") + ".");
   var pr102 = presenciasLibro(l);
   if (pr102.total >= 5){
     pr102.lista.forEach(function(px, ix){
@@ -3746,7 +3785,7 @@ function pintarBucles(l){
   var caja = $("libro-bucles-resultado");
   if (!caja) return;
   var r = detectarRepeticiones(l);
-  var total = r.parrafos.length + r.frases.length + r.titulos.length;
+  var total = r.parrafos.length + r.frases.length + r.titulos.length + (r.gemelos || []).length;
   if (!total){
     caja.innerHTML = "<p><b>Sin bucles:</b> no he encontrado párrafos repetidos, frases en bucle ni títulos duplicados en este libro.</p>";
     registroAnadir("🔁 «" + (l.titulo || "Sin título") + "»: el detector de repeticiones no ha encontrado bucles.");
@@ -3762,8 +3801,11 @@ function pintarBucles(l){
   r.titulos.forEach(function(x){
     h += "<p>🏷 El título «" + esc(x.titulo) + "» se repite en los capítulos " + x.capitulos.join(", ") + ".</p>";
   });
+  (r.gemelos || []).forEach(function(x){
+    h += "<p>👯 Los capítulos <b>" + x.a + " y " + x.b + "</b> se parecen demasiado (" + x.pct + "% de palabras compartidas): ¿el mismo capítulo contado dos veces?</p>";
+  });
   caja.innerHTML = h;
-  registroAnadir("🔁 «" + (l.titulo || "Sin título") + "»: el detector ha encontrado " + r.parrafos.length + " párrafo(s) repetidos, " + r.frases.length + " frase(s) en bucle y " + r.titulos.length + " título(s) duplicados.");
+  registroAnadir("🔁 «" + (l.titulo || "Sin título") + "»: el detector ha encontrado " + r.parrafos.length + " párrafo(s) repetidos, " + r.frases.length + " frase(s) en bucle, " + r.titulos.length + " título(s) duplicados y " + (r.gemelos || []).length + " pareja(s) de capítulos gemelos.");
 }
 /* ---------- Mapa de coherencia automatico ----------
    El mapa que iris hizo a mano con «El rito de la piel», hecho por la
@@ -3823,6 +3865,62 @@ function ultimaFrase(l){
   var partes = t.match(/[^.!?…]+[.!?…]+["»)]?\s*/g);
   if (!partes || !partes.length) return t.slice(-200);
   return partes[partes.length - 1].trim().slice(0, 220);
+}
+/* ================================================================
+   v105 · LOS TÍTULOS QUE LA ESCALETA YA DABA: si un capítulo sigue
+   con el genérico «Capítulo N», el guardián le pone el nombre que
+   su línea de escaleta ya traía. Sin motor y sin ruido: solo toca
+   los genéricos, jamás un título puesto a mano.
+   ================================================================ */
+function tituloDeEscaleta(l, indice){
+  if (!l.escaleta) return "";
+  var re = new RegExp("^\\s*" + (indice + 1) + "[.)]\\s*(.+)$", "m");
+  var m = String(l.escaleta).match(re);
+  if (!m) return "";
+  var resto = m[1].trim();
+  var corte = resto.indexOf(" — ");
+  var tit = (corte > 0 ? resto.slice(0, corte) : resto).trim();
+  if (tit.length > 70 || tit.length < 2) return "";
+  return tit;
+}
+function titulosDesdeEscaleta(l){
+  var cambiados = 0;
+  (l.capitulos || []).forEach(function(c, i){
+    var actual = String(c.titulo || "").trim();
+    if (actual && !/^Capítulo\s+\d+$/i.test(actual)) return;
+    var t = tituloDeEscaleta(l, i);
+    if (t && t !== actual){ c.titulo = t; cambiados++; }
+  });
+  return cambiados;
+}
+/* ================================================================
+   v106 · LA CONTRAPORTADA: la sinopsis de trabajo se escribe antes
+   y sirve para trabajar; el texto que VENDE se escribe al final,
+   desde el libro terminado, como hace iris: gancho en la primera
+   línea, la promesa del género, ningún spoiler del final y un
+   cierre que deja la pregunta abierta. Vive en la ficha y es el
+   texto que David pega en Amazon.
+   ================================================================ */
+var generandoContraportada = false;
+async function generarContraportada(l){
+  if (generandoContraportada || !l) return "";
+  generandoContraportada = true;
+  try {
+    var encargo = fichaLibro(l) +
+      (l.resumenSpoiler ? "\n\nEL ARGUMENTO ENTERO, CON SPOILERS (esto NO sale en la contraportada: sirve para no prometer lo que no hay):\n" + String(l.resumenSpoiler).slice(0, 2500) : "") +
+      (l.sinopsis ? "\n\nLA SINOPSIS DE TRABAJO (la contraportada no la copia: la supera):\n" + String(l.sinopsis).slice(0, 1000) : "") +
+      (primeraFrase(l) ? "\n\nLA PRIMERA FRASE DEL LIBRO:\n«" + primeraFrase(l) + "»" : "") +
+      (bloqueGenero(l) ? "\n\nLO QUE SU GÉNERO PROMETE:\n" + String(bloqueGenero(l)).slice(0, 1200) : "") +
+      "\n\nTAREA — ESCRIBE LA CONTRAPORTADA, el texto que venderá este libro en Amazon, como lo escribe iris cuando el libro ya está terminado:\n- Entre 120 y 180 palabras, en párrafos cortos.\n- La primera línea es un gancho: el hecho o la pregunta, ya en marcha; nada de «En esta novela…» ni «Sumérgete en…».\n- Promete lo que el género promete y lo que ESTE libro de verdad da; si el argumento no lo trae, no lo vendas.\n- Nada del final: ni el giro último, ni quién paga, ni si ganan o pierden. La última pregunta queda abierta.\n- Cierra con la frase que deja el libro en la mano: una imagen o una pregunta, no un resumen.\n- Voz de la casa: concreta, con su filo; sin humo de marketing («inolvidable», «te atrapará», «no podrás soltarlo» están prohibidos).\nSolo el texto de la contraportada, sin título ni firma.";
+    var resp = await chatLM([
+      { role: "system", content: SISTEMA_ESCRITORA },
+      { role: "user", content: encargo }
+    ], 1024, { motor: "bionic", temperatura: 0.65, pedir: "la contraportada de «" + (l.titulo || "Sin título") + "»" });
+    l.contraportada = String(resp || "").trim();
+    if (l.contraportada){ guardarEstado(); registroAnadir("📕 Contraportada de «" + (l.titulo || "Sin título") + "» escrita desde el libro terminado y guardada en su ficha: es el texto para Amazon."); }
+    return l.contraportada;
+  } catch (e) { return ""; }
+  finally { generandoContraportada = false; }
 }
 async function generarVeredictoFinal(l){
   if (generandoVeredicto || !l) return;
@@ -5036,6 +5134,7 @@ function pintarLibro(){
   $("libro-pag-mapa").value = l.mapaCoherencia || "";
   $("libro-pag-plan").value = l.planReparacion || "";
   $("libro-pag-veredicto").value = l.veredictoFinal || "";
+  $("libro-pag-contraportada").value = l.contraportada || "";
   $("libro-pag-prompt").value = l.promptCaratula || generarPromptCaratula(l);
   var ordTa = $("libro-orden"); if (ordTa && document.activeElement !== ordTa) ordTa.value = l.transformarOrden || "";
   var protE = $("libro-protegido-estado");
@@ -6367,6 +6466,7 @@ async function ampliarLibroMinimo(l){
     l.capsObjetivo = l.capitulos.length;
     l.ampliacionesMinimo = (l.ampliacionesMinimo || 0) + 1;
     l.veredictoFinal = "";
+    l.contraportada = "";
     guardarEstado();
     reconstruirColas();
     try { lanzarCarriles(); } catch (eL) {}
@@ -6394,6 +6494,15 @@ function guardianTick(){
       chatLM([{ role: "user", content: "hola" }], 16, { motor: m, pedir: "una comprobación de si el motor contesta" }).catch(function(){});
     }
   });
+  /* v105 · Los títulos de la escaleta: el capítulo que sigue con
+     el genérico recibe el nombre que su escaleta ya le daba. */
+  try {
+    estado.libros.forEach(function(l){
+      if (!crearHecho(l)) return;
+      var nT = titulosDesdeEscaleta(l);
+      if (nT > 0){ guardarEstado(); registroAnadir("🏷 «" + (l.titulo || "Sin título") + "»: " + nT + " capítulo(s) llevaban el título genérico y ya tienen el nombre que les daba la escaleta."); }
+    });
+  } catch (e) {}
   /* v98 · El suelo de 60.000 palabras: una novela revisada y cerrada
      que se haya quedado corta recibe capítulos nuevos. */
   if (!ampliandoMinimo && !trabajoActual){
@@ -6409,6 +6518,11 @@ function guardianTick(){
   if (!generandoVeredicto && !trabajoActual){
     var paraVerdicto = estado.libros.find(function(x){ return crearHecho(x) && revisarHecho(x) && !x.veredictoFinal && (x.formato !== "novela" || palabrasDelLibro(x) >= PALABRAS_MINIMAS_LIBRO || (x.ampliacionesMinimo || 0) >= 3); });
     if (paraVerdicto) generarVeredictoFinal(paraVerdicto);
+    else {
+      /* v106 · Con el veredicto hecho, la contraportada sale sola. */
+      var paraContra = estado.libros.find(function(x){ return crearHecho(x) && revisarHecho(x) && x.veredictoFinal && !x.contraportada; });
+      if (paraContra) generarContraportada(paraContra);
+    }
   }
   if (estado.prioridad && !bloqueoGuardian && ahora - ultimoRelancePrioridad > 60000 && !trabajoActual){
     var relanzo = false;
@@ -6962,6 +7076,21 @@ function init(){
     l.veredictoFinal = $("libro-pag-veredicto").value;
     guardarEstado();
     aviso($("mensaje-libro"), "ok", "<p><b>Veredicto guardado.</b></p>");
+  });
+  cable("btn-libro-contraportada-generar", "click", async function(){
+    var l = libroActual(); if (!l) return;
+    var b = $("btn-libro-contraportada-generar");
+    b.disabled = true; b.textContent = "Escribiendo la contraportada…";
+    try { await generarContraportada(l); }
+    catch (e) { aviso($("mensaje-libro"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
+    b.disabled = false; b.textContent = "✨ Que la haga Iris";
+    pintarLibro();
+  });
+  cable("btn-libro-contraportada-guardar", "click", function(){
+    var l = libroActual(); if (!l) return;
+    l.contraportada = $("libro-pag-contraportada").value;
+    guardarEstado();
+    aviso($("mensaje-libro"), "ok", "<p><b>Contraportada guardada.</b> Es el texto que se pega en Amazon.</p>");
   });
   cable("btn-libro-radiografia", "click", function(){
     var l = libroActual(); if (!l) return;
