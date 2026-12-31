@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v118-2026-12-31">
+<meta name="maquina-version" content="limpia-v119-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v118</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v119</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -1602,7 +1602,7 @@ function pintarListaIdeas(){
       "<p>" + esc(id.premisa) + "</p>" +
       (id.porque ? "<p><i>Por qué funciona: " + esc(id.porque) + "</i></p>" : "") +
       (meta ? "<p>" + esc(meta) + "</p>" : "") +
-      "<div class=\"fila\"><button class=\"btn btn-principal\" data-crear-idea=\"" + i + "\">📚 Crear el libro con esta idea</button><button class=\"btn\" data-borrar-idea=\"" + i + "\">🗑 Descartar</button></div></div>";
+      "<div class=\"fila\"><button class=\"btn btn-principal\" data-crear-idea=\"" + i + "\">📚 Crear el libro entero, automático</button><button class=\"btn\" data-borrar-idea=\"" + i + "\">🗑 Descartar</button></div></div>";
   }).join("");
   z.querySelectorAll("[data-crear-idea]").forEach(function(b){ b.addEventListener("click", function(){ crearLibroDesdeIdea(parseInt(b.getAttribute("data-crear-idea"), 10)); }); });
   z.querySelectorAll("[data-borrar-idea]").forEach(function(b){ b.addEventListener("click", function(){ var i2 = parseInt(b.getAttribute("data-borrar-idea"), 10); (estado.ideasGeneradas || []).splice(i2, 1); guardarEstado(); pintarListaIdeas(); }); });
@@ -1612,8 +1612,8 @@ function crearLibroDesdeIdea(i){
   if (!id) return;
   var textoIdea = (id.gancho ? id.gancho + "\n\n" : "") + (id.premisa || "");
   var l = crearLibroDesde({ titulo: id.titulo, idea: textoIdea, formato: id.formato || "novela", generos: id.generos || [], subgeneros: id.subgeneros || [], tematicas: id.tematicas || [], tonoSexual: id.tonoSexual || "" });
-  registroAnadir("💡 Libro creado desde una idea de la pestaña: «" + (l.titulo || "Sin título") + "». La idea va en su ficha tal cual salió, y la afinada llegará sola al crear la premisa.");
-  irPestana("crear");
+  registroAnadir("🚀 «" + (l.titulo || "Sin título") + "» se crea SOLO, entero y sin que toques nada: la idea afinada, la premisa, los personajes, la biblia, la investigación, la escaleta, el diálogo, el estilo, las páginas de prueba, los capítulos, la sinopsis y el prompt de la carátula. Todo queda guardado en su ficha. Puedes mirarlo trabajar en el Registro.");
+  hacerPrimero(l, "escribir");
 }
 
 /* ---------- El reporte en sencillo (pestaña Registro) ----------
