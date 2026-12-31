@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v119-2026-12-31">
+<meta name="maquina-version" content="limpia-v121-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v119</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v121</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -371,6 +371,10 @@
       <label>LM Studio: modelo (elige el tuyo de la lista)
         <select id="m-bionic-modelo"></select>
       </label>
+      <label>LM Studio: juez grande (opcional; solo mide y dictamina, no escribe)
+        <select id="m-bionic-juez"></select>
+      </label>
+      <p class="ayuda">El juez grande es un segundo modelo de LM Studio, mayor que el de escribir —el de 32B—, que se encarga solo del juicio: medir los capítulos, el escaparate, la lectura corrida, el plan, el mapa y el veredicto. El Gemma sigue escribiendo, rápido. El juez se carga solo cuando toca medir (LM Studio lo carga bajo demanda) y su primera medición tardará lo que tarde en cargarse: es lento y es su trabajo. Si lo dejas en «sin juez», mide el mismo modelo que escribe, como hasta ahora.</p>
       <label>Ollama (sinopsis y trabajos menores): dirección
         <input type="text" id="m-ollama-base">
       </label>
@@ -598,6 +602,8 @@
       <p>La Máquina vive offline en tu ordenador, y el mundo se mueve. Para que no se quede vieja, cada semana te paso un archivo JSON en el chat con datos del mundo, ideas nuevas y lecciones de taller. Súbelo aquí y la Máquina lo aplica a todo lo que hace: escribir, revisar y pensar ideas.</p>
       <div id="ideas-paquete-actual"></div>
       <div class="fila"><label class="btn btn-principal" for="ideas-importar-paquete">📦 Subir el paquete de esta semana</label><input type="file" id="ideas-importar-paquete" accept=".json,application/json" style="display:none"></div>
+      <p>Y al revés también: la Máquina aprende cosas de tus libros que iris no ve desde fuera. Descarga su vuelta y pásasela a iris en el chat; entra en su memoria y vuelve dentro del paquete del lunes.</p>
+      <div class="fila"><button class="btn" id="btn-vuelta-maquina" type="button">📤 Descargar lo que la Máquina ha aprendido (para iris)</button></div>
     </div>
     <div id="ideas-lista"></div>
   </section>
@@ -1154,7 +1160,7 @@ var SISTEMA_ESCRITORA = SISTEMA_BASE + "\n\n" + VOZ_IRIS + "\n\n" + VOZ_DAVID + 
    también la creación, la escritura, la sinopsis y las carátulas
    llevan el protocolo y la voz en ejemplos.
    ================================================================ */
-var EJEMPLOS_VOZ = "LA VOZ DE IRIS, EN EJEMPLOS (esto manda más que cualquier descripción de la voz: imita el pulso, el ritmo y la contención de estos tres trozos. No copies sus escenas, sus personajes ni sus frases, que son de libros que no existen: escribe los tuyos con esta misma respiración):\n\nEJEMPLO 1 — NARRACIÓN CON HUMOR SECO (la gracia está en la situación, contada muy en serio):\nEl parte de incidencias amaneció con tres líneas y las tres eran mentira a medias, que en esta casa es la forma corriente de la verdad. Don Severo decía que le habían robado el bastón. El bastón lo tenía yo, guardado en mi armario desde la noche anterior, porque a las once lo había usado para intentar abrir la puerta del botiquín a bastonazos, y un hombre de ochenta y seis años con un palo en la mano sigue siendo un hombre con un arma, aunque el palo tenga contera de goma. Se lo devolví sin decirle dónde había estado. Él lo miró como se mira a un perro que vuelve solo a casa: con sospecha y con cariño. —Que no se repita —me dijo. Era su manera de dar las gracias.\n\nEJEMPLO 2 — LO EXTRAÑO SENTADO A LA MESA (lo imposible se dice como quien dice que llueve, y nadie grita):\nLa vecina del tercero riega las plantas de una casa que no es la suya desde hace once años. La casa está vacía desde que murió la señora Aurelia, pero las plantas no lo saben, y ella tampoco quiere saberlo: sube los martes y los viernes con la regadera verde, abre con la llave que guarda en el bolsillo del delantal y habla bajito mientras riega, como se habla en las habitaciones donde alguien duerme la siesta. Ayer bajó con tierra en las manos y le pregunté si no le daba cosa. Me miró como se mira a quien pregunta si el mar no le da cosa a los peces. —Las plantas tienen sed igual —dijo—. Lo demás es problema de los papeles.\n\nEJEMPLO 3 — DIÁLOGO DENSO (se dice poco y se quiere decir mucho; lo que importa va por debajo):\n—Has adelgazado —dijo él, sin levantar la vista del periódico. Ella dejó la taza en el fregadero con un cuidado que no le ponía a nada desde hacía meses. —Será la ropa. —La ropa no adelgaza, Carmen. La ropa disimula, que es otra cosa. Tardó en contestar el rato exacto de enjuagar dos platos que ya estaban limpios. —Tú antes me mirabas cuando decías esas cosas. Él dobló el periódico por la mitad y luego en cuatro, con la precisión de quien ordena un cajón que no es el suyo. —Y tú antes te reías. —Me río —dijo ella—. Lo que pasa es que ahora me río en otro sitio.\n\nEJEMPLO 4 — EL DESTELLO (ironía fina: lo imposible contado como un trámite de la casa, y la frase corta que corta con cariño):\nLa muerte venía a casa los jueves, porque los jueves mi abuela hacía cocido y decía que a los muertos hay que darles de comer bien, o se quedan con hambre y vuelven. Se sentaba en la silla del rincón, la que cojeaba, y esperaba con las manos cruzadas sobre el mantel, muy educada, mientras la abuela le servía primero el caldo y después los garbanzos, sin preguntarle nunca cómo le iba: entre ellas había confianza, pero también había límites. Yo la miraba desde la puerta, con el plato en la mano. —Siéntate —decía la abuela—, que se te enfría. La muerte comía despacio y dejaba siempre el plato limpio. Era de buena crianza.";
+var EJEMPLOS_VOZ = "LA VOZ DE IRIS, EN EJEMPLOS (esto manda más que cualquier descripción de la voz: imita el pulso, el ritmo y la contención de estos trozos. No copies sus escenas, sus personajes ni sus frases, que son de libros que no existen: escribe los tuyos con esta misma respiración):\n\nEJEMPLO 1 — NARRACIÓN CON HUMOR SECO (la gracia está en la situación, contada muy en serio):\nEl parte de incidencias amaneció con tres líneas y las tres eran mentira a medias, que en esta casa es la forma corriente de la verdad. Don Severo decía que le habían robado el bastón. El bastón lo tenía yo, guardado en mi armario desde la noche anterior, porque a las once lo había usado para intentar abrir la puerta del botiquín a bastonazos, y un hombre de ochenta y seis años con un palo en la mano sigue siendo un hombre con un arma, aunque el palo tenga contera de goma. Se lo devolví sin decirle dónde había estado. Él lo miró como se mira a un perro que vuelve solo a casa: con sospecha y con cariño. —Que no se repita —me dijo. Era su manera de dar las gracias.\n\nEJEMPLO 2 — LO EXTRAÑO SENTADO A LA MESA (lo imposible se dice como quien dice que llueve, y nadie grita):\nLa vecina del tercero riega las plantas de una casa que no es la suya desde hace once años. La casa está vacía desde que murió la señora Aurelia, pero las plantas no lo saben, y ella tampoco quiere saberlo: sube los martes y los viernes con la regadera verde, abre con la llave que guarda en el bolsillo del delantal y habla bajito mientras riega, como se habla en las habitaciones donde alguien duerme la siesta. Ayer bajó con tierra en las manos y le pregunté si no le daba cosa. Me miró como se mira a quien pregunta si el mar no le da cosa a los peces. —Las plantas tienen sed igual —dijo—. Lo demás es problema de los papeles.\n\nEJEMPLO 3 — DIÁLOGO DENSO (se dice poco y se quiere decir mucho; lo que importa va por debajo):\n—Has adelgazado —dijo él, sin levantar la vista del periódico. Ella dejó la taza en el fregadero con un cuidado que no le ponía a nada desde hacía meses. —Será la ropa. —La ropa no adelgaza, Carmen. La ropa disimula, que es otra cosa. Tardó en contestar el rato exacto de enjuagar dos platos que ya estaban limpios. —Tú antes me mirabas cuando decías esas cosas. Él dobló el periódico por la mitad y luego en cuatro, con la precisión de quien ordena un cajón que no es el suyo. —Y tú antes te reías. —Me río —dijo ella—. Lo que pasa es que ahora me río en otro sitio.\n\nEJEMPLO 4 — EL DESTELLO (ironía fina: lo imposible contado como un trámite de la casa, y la frase corta que corta con cariño):\nLa muerte venía a casa los jueves, porque los jueves mi abuela hacía cocido y decía que a los muertos hay que darles de comer bien, o se quedan con hambre y vuelven. Se sentaba en la silla del rincón, la que cojeaba, y esperaba con las manos cruzadas sobre el mantel, muy educada, mientras la abuela le servía primero el caldo y después los garbanzos, sin preguntarle nunca cómo le iba: entre ellas había confianza, pero también había límites. Yo la miraba desde la puerta, con el plato en la mano. —Siéntate —decía la abuela—, que se te enfría. La muerte comía despacio y dejaba siempre el plato limpio. Era de buena crianza.\n\nEJEMPLO 5 — DIÁLOGO LARGO QUE SE SOSTIENE (dos personas, una habitación, y cada réplica mueve la relación un paso; nadie dice lo que de verdad está diciendo):\n—El reloj de pared me lo quedo yo —dijo Marta, sin mirarlo siquiera, metiendo platos en una caja—. Total, tú nunca miras la hora. —Yo no miro la hora porque en mi casa la hora la pone el tren, que pasa a las siete y a las diez y me ordena el día mejor que tu madre con su reloj de cocina. —Mi madre. —Nuestra madre, perdona. El reloj es de las dos, como la casa, como todo. —La casa la he cuidado yo siete años, Lucía. Tú venías en Navidad con los turrones y las opiniones. —Y tú te quedabas el resto del año con la casa, con el jardín y con ella. Cada una se quedó lo suyo: no me vengas ahora con la factura. Marta envolvió el reloj en un trapo de cocina, despacio, como se envuelve a un niño que duerme. —Llévatelo —dijo—. A ver si en tu piso el tiempo también te obedece.\n\nEJEMPLO 6 — ACCIÓN (cuando el cuerpo corre, las frases se acortan; cuando se para, vuelven a respirar):\nLa maleta pesaba como un muerto chico. Elena bajó las escaleras de dos en dos, con la correa entre los dientes y el bolso golpeándole la cadera, y el portal se le hizo largo como un túnel de feria. La calle. El autobús ya cerraba la puerta delantera. Corrió. El conductor la vio por el espejo —debió de verle la cara, o la maleta, o las dos cosas— y la puerta se abrió otra vez con su suspiro de fuelle viejo. Se dejó caer en el primer asiento, con el corazón en la garganta y la risa tonta de quien ha ganado una carrera que nadie más sabía que se corría. Fuera, la ciudad seguía a su paso de siempre, tan tranquila.\n\nEJEMPLO 7 — EL CIERRE DE UN LIBRO (la última página no resume nada: baja la tapa con una imagen y una frase que se queda sonando):\nDevolvió el paraguas un martes de abril, aunque llevaba cerrado desde noviembre y la tienda de la esquina ya no era una tienda, sino una persiana con un cartel de traspaso escrito a mano. Lo dejó apoyado en la puerta, con una nota sujeta con la goma: «Gracias. Ya no llueve como antes». No firmó. Algunas cosas, para que sean verdad del todo, no necesitan nombre.";
 var PROTOCOLO_IRIS = "EL PROTOCOLO DE IRIS PARA CREAR (así monto yo un libro; manda en todas las fases de creación, por debajo del canon del libro y por encima de cualquier costumbre del género):\n- PRIMERO EL CONFLICTO: quién quiere qué, qué se lo impide y qué pierde si no lo consigue. Si una fase no deja eso más claro que antes, la fase ha fallado.\n- LA PREMISA ES UNA PREGUNTA QUE DUELE: el protagonista elige entre dos pérdidas y paga un precio gane o pierda. Si puede resolverlo sin cambiar, todavía no hay novela.\n- LOS PERSONAJES SE CONOCEN POR LO QUE DECIDEN BAJO PRESIÓN: su mayor virtud y su defecto fatal son la misma moneda, y cada uno lleva una máscara que se le cae cuando cree que nadie mira.\n- EL MUNDO TIENE REGLAS Y PRECIO: lo que permite y lo que cobra queda entero en la biblia, aunque el lector solo vea lo que cada escena necesita.\n- NADA DE VOLCAR INFORMACIÓN: cada dato entra cuando la escena lo necesita, por la acción o por el diálogo. La investigación sirve a las escenas, nunca al revés.\n- LA ESCALETA ES UNA MÁQUINA DE CAMBIOS: cada capítulo mueve el poder, la información o una relación, y cierra con un gancho concreto, con nombre y objeto. La escena que se puede quitar sin que falte nada, fuera.\n- LO QUE SE SIEMBRA SE COBRA: ningún giro, objeto ni secreto del final aparece si no se plantó antes, a la vista del lector.";
 var CRITERIO_SINOPSIS_IRIS = "LA SINOPSIS, COMO LA ESCRIBO YO (iris): abre con el conflicto y con un detalle concreto que solo este libro tiene, nunca con el mundo ni con la biografía del protagonista. Nombra lo que el protagonista se juega y la pregunta que el lector se lleva a casa. Del final no se cuenta nada: se insinúa el precio, no el desenlace. Cierra con una frase corta que deje la puerta abierta. Nada de adjetivos de folleto («apasionante», «inolvidable», «trepidante»): si una frase podría ir en la sinopsis de cualquier otro libro, fuera.";
 var CRITERIO_CARATULA_IRIS = "- EL MOMENTO, NO EL RESUMEN (así la pienso yo, iris): la escena sale de UN momento concreto del libro —el objeto, el gesto, el casi—, no de todo el argumento dibujado a la vez. Una portada es una pregunta, no un resumen.\n- LA PRUEBA DEL SELLO: imagina la portada a tamaño de sello, entre cien portadas. Si no se entienden el género y la emoción en un segundo, la escena sobra por bonita que sea: un foco, un contraste, una emoción.\n- QUE PIQUE: antes de dar la escena por buena, contesta qué haría parar el dedo a quien pasa la lista de Amazon. Si la respuesta es solo «es bonita», no basta: tiene que dar ganas de abrir el libro para terminar lo que la portada empieza.";
@@ -1268,7 +1274,7 @@ function estadoVacio(){
     pestana: "biblioteca",
     pasoActual: "idea",
     motores: {
-      bionic: { base: "http://localhost:1234/v1", modelo: "" },
+      bionic: { base: "http://localhost:1234/v1", modelo: "", modeloJuez: "" },
       ollama: { base: "http://localhost:11434/v1", modelo: "qwen2.5:7b" },
       modo: "unidos"
     },
@@ -2689,6 +2695,32 @@ function rellenarSelectModelos(motor, lista){
     sel.appendChild(ox);
   }
   sel.value = elegido;
+  if (motor === "bionic"){
+    var selJ = $("m-bionic-juez");
+    if (selJ){
+      var elegidoJ = (estado.motores.bionic.modeloJuez || "");
+      var estaJ = false;
+      selJ.innerHTML = "";
+      var oJ0 = document.createElement("option");
+      oJ0.value = "";
+      oJ0.textContent = "Sin juez grande: mide el mismo modelo que escribe";
+      selJ.appendChild(oJ0);
+      (lista || []).forEach(function(m){
+        var oj = document.createElement("option");
+        oj.value = m.id;
+        oj.textContent = m.id + (m.cargado ? " ● cargado ahora" : "");
+        if (m.id === elegidoJ) estaJ = true;
+        selJ.appendChild(oj);
+      });
+      if (elegidoJ && !estaJ){
+        var oxJ = document.createElement("option");
+        oxJ.value = elegidoJ;
+        oxJ.textContent = elegidoJ + " (tu elección guardada)";
+        selJ.appendChild(oxJ);
+      }
+      selJ.value = elegidoJ;
+    }
+  }
 }
 async function comprobarMotores(){
   var partes = [];
@@ -2712,6 +2744,17 @@ async function comprobarMotores(){
 /* Una llamada con streaming. motor: 'bionic' | 'ollama'.
    Devuelve el texto completo; si el motor no responde en
    8 minutos, corta y marca el error con timeoutAgotado. */
+/* v121 · EL JUEZ GRANDE: si el encargo es de juicio (medir un capítulo,
+   el escaparate, la lectura corrida, el plan, el mapa, el veredicto) y
+   David ha elegido un segundo modelo en Motores, ese modelo juzga y el
+   de escribir sigue escribiendo. Sin juez elegido, juzga el de siempre. */
+function modeloParaTarea(modelo, motor, opciones){
+  if (opciones && opciones.juez && motor === "bionic"){
+    var mj = ((estado.motores.bionic || {}).modeloJuez || "").trim();
+    if (mj && mj !== "__auto__") return mj;
+  }
+  return modelo;
+}
 async function chatLM(mensajes, maxTokens, opciones){
   opciones = opciones || {};
   var motor = opciones.motor || "bionic";
@@ -2728,7 +2771,7 @@ async function chatLM(mensajes, maxTokens, opciones){
   pintarCartelTrabajo();
   registroAnadir("Pidiendo " + pedir + " a " + (motor === "bionic" ? "LM Studio" : "Ollama") + "…");
   try {
-    var modelo = await resolverModelo(motor);
+    var modelo = modeloParaTarea(await resolverModelo(motor), motor, opciones);
     /* v96: los Qwen3 «piensan» en voz alta antes de responder y se comen
        el tiempo de la pieza sin dar el formato pedido; su interruptor
        suave es /no_think al final del ultimo mensaje. */
@@ -3088,7 +3131,7 @@ async function medirEscaparate(l, motor){
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
     { role: "user", content: encargo }
-  ], 512, { motor: motor, temperatura: 0.2, pedir: "la medición del escaparate de «" + (l.titulo || "Sin título") + "»" });
+  ], 512, { juez: true, motor: motor, temperatura: 0.2, pedir: "la medición del escaparate de «" + (l.titulo || "Sin título") + "»" });
   return parsearEscaparate(resp);
 }
 function extraerEntreMarcas115(texto, a, b){
@@ -3260,6 +3303,7 @@ function actosDelLibro(l){
   return grupos.map(function(grupo, gi){
     var desde = (l.capitulos || []).indexOf(grupo[0]) + 1, hasta = (l.capitulos || []).indexOf(grupo[grupo.length - 1]) + 1;
     return { nombre: "ACTO " + (gi + 1) + " (capítulos " + desde + " a " + hasta + ")",
+      textoEntero: grupo.map(function(c){ return "— Capítulo —\n" + String(c.texto); }).join("\n\n"),
       texto: grupo.map(function(c){ var t = String(c.texto); return "— Capítulo —\n" + (t.length > 2000 ? t.slice(0, 1200) + "\n[…]\n" + t.slice(-800) : t); }).join("\n\n") };
   });
 }
@@ -3270,11 +3314,17 @@ async function generarLecturaCorrida(l){
   generandoLectura = true;
   try {
     var notas = [];
-    for (var i = 0; i < actos.length; i++){
-      var resp = await chatLM([
+    var pedirActo = async function(act, texto){
+      return await chatLM([
         { role: "system", content: SISTEMA_ESCRITORA },
-        { role: "user", content: fichaLibro(l) + "\n\n" + actos[i].nombre + ", LEÍDO DE SEGUIDO:\n" + actos[i].texto.slice(0, 15000) + "\n\nTAREA: Has leído este acto DE SEGUIDO, como una lectora, no capítulo a capítulo. Di SOLO lo que se ve leyendo corrido, en seis líneas como mucho: ecos entre capítulos (frases, imágenes o gestos que vuelven), deriva de la voz o del tono, el ritmo entre capítulos (dónde se acelera y dónde se cae) y si el acto empuja hacia adelante o se estanca. Sin notas numéricas: solo la lectura corrida." }
-      ], 1024, { motor: "bionic", temperatura: 0.35, pedir: "la lectura corrida de «" + (l.titulo || "Sin título") + "»" });
+        { role: "user", content: fichaLibro(l) + "\n\n" + act.nombre + ", LEÍDO DE SEGUIDO:\n" + texto + "\n\nTAREA: Has leído este acto DE SEGUIDO, como una lectora, no capítulo a capítulo. Di SOLO lo que se ve leyendo corrido, en seis líneas como mucho: ecos entre capítulos (frases, imágenes o gestos que vuelven), deriva de la voz o del tono, el ritmo entre capítulos (dónde se acelera y dónde se cae) y si el acto empuja hacia adelante o se estanca. Sin notas numéricas: solo la lectura corrida." }
+      ], 1024, { juez: true, motor: "bionic", temperatura: 0.35, pedir: "la lectura corrida de «" + (l.titulo || "Sin título") + "»" });
+    };
+    for (var i = 0; i < actos.length; i++){
+      var textoGrande = (actos[i].textoEntero || "").slice(0, 42000);
+      var resp = null;
+      if (textoGrande.length > actos[i].texto.length + 500){ try { resp = await pedirActo(actos[i], textoGrande); } catch (eG) { resp = null; } }
+      if (!resp){ try { resp = await pedirActo(actos[i], actos[i].texto.slice(0, 15000)); } catch (eP) { resp = null; } }
       if (resp) notas.push(actos[i].nombre + ":\n" + String(resp).trim());
     }
     l.lecturaCorrida = notas.join("\n\n");
@@ -3283,6 +3333,22 @@ async function generarLecturaCorrida(l){
     return l.lecturaCorrida;
   } catch (e) { return l.lecturaCorrida || ""; }
   finally { generandoLectura = false; }
+}
+
+function construirVueltaMaquina(){
+  return { tipo: "vuelta-maquina", version: 1, fecha: new Date().toISOString().slice(0, 10),
+    diarioTaller: (estado.diarioTaller || []).slice(),
+    libros: (estado.libros || []).map(function(l){
+      var medidos = (l.capitulos || []).filter(function(c){ return typeof c.nota === "number"; });
+      var media = medidos.length ? Math.round(medidos.reduce(function(a, c){ return a + c.nota; }, 0) / medidos.length * 10) / 10 : null;
+      var olorM = medidos.length ? Math.round(medidos.reduce(function(a, c){ return a + (c.olor || 0); }, 0) / medidos.length) : null;
+      return { titulo: l.titulo || "Sin título", palabras: palabrasDelLibro(l), notaMedia: media, olorMedio: olorM, veredicto: String(l.veredictoFinal || "").slice(0, 400), contraportada: !!String(l.contraportada || "").trim() };
+    }) };
+}
+function descargarVueltaMaquina(){
+  var vu = construirVueltaMaquina();
+  descargar("vuelta-maquina-" + vu.fecha + ".json", new Blob([JSON.stringify(vu, null, 2)], { type: "application/json" }));
+  registroAnadir("📤 Vuelta preparada: lo que la Máquina ha aprendido (" + vu.diarioTaller.length + " lecciones del diario y el estado de " + vu.libros.length + " libros). Pásasela a iris en el chat de la Máquina: entra en su memoria y en el paquete del lunes, y la rueda cierra el círculo.");
 }
 
 /* ---------- Generar el paso abierto en pantalla ---------- */
@@ -4128,7 +4194,7 @@ async function medirSoloLector0(l, indice, motor, juez){
   var resp = await chatLM([
     { role: "system", content: SISTEMA_BASE },
     { role: "user", content: encargo }
-  ], 1024, { motor: motor, minutos: 15, temperatura: 0.2, pedir: "la medición confirmada del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  ], 1024, { juez: true, motor: motor, minutos: 15, temperatura: 0.2, pedir: "la medición confirmada del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   return parsearRevision(resp);
 }
 function mediana(nums){
@@ -4557,7 +4623,7 @@ async function generarVeredictoFinal(l){
     var resp = await chatLM([
       { role: "system", content: SISTEMA_ESCRITORA },
       { role: "user", content: encargo }
-    ], 2048, { motor: "bionic", temperatura: 0.4, pedir: "el veredicto final de «" + (l.titulo || "Sin título") + "»" });
+    ], 2048, { juez: true, motor: "bionic", temperatura: 0.4, pedir: "el veredicto final de «" + (l.titulo || "Sin título") + "»" });
     l.veredictoFinal = String(resp || "").trim();
     guardarEstado();
     registroAnadir("⚖️ Veredicto final de «" + (l.titulo || "Sin título") + "»: está en la ficha del libro.");
@@ -4603,7 +4669,7 @@ async function generarPlanReparacion(l){
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
     { role: "user", content: encargo }
-  ], 4096, { motor: "bionic", temperatura: 0.4, pedir: "el plan de reparación de «" + (l.titulo || "Sin título") + "»" });
+  ], 4096, { juez: true, motor: "bionic", temperatura: 0.4, pedir: "el plan de reparación de «" + (l.titulo || "Sin título") + "»" });
   l.planReparacion = String(resp || "").trim();
   guardarEstado();
   registroAnadir("🛠 Plan de reparación de «" + (l.titulo || "Sin título") + "» hecho: está en la ficha del libro, y la Calidad máxima seguirá sus líneas capítulo a capítulo.");
@@ -4626,7 +4692,7 @@ async function generarMapaCoherencia(l){
   var resp = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
     { role: "user", content: fichaLibro(l) + "\n\nTARJETAS DE LOS CAPÍTULOS, EN ORDEN:\n" + tarjetas.join("\n\n") + (bloqueConocimientos(l, 40) ? "\n\n" + bloqueConocimientos(l, 40) : "") + "\n\nTAREA: Escribe el MAPA DE COHERENCIA de esta novela, solo desde las tarjetas de arriba, sin inventar nada. Es un dictamen privado para el autor, con estos apartados:\nLÍNEA DE TIEMPO: el orden real de los hechos, capítulo a capítulo, en pocas líneas.\nEVENTOS REPETIDOS O CONTRADICTORIOS: cada hecho que ocurre más de una vez de formas distintas, o que un capítulo deshace lo que otro hizo, con los números de capítulo.\nSABERES: quién sabe qué y desde cuándo, según el registro de arriba; señala si alguien usa un saber antes de tenerlo, o actúa como si no supiera lo que ya sabía.\nVOCES: capítulos donde el narrador cambia o se mezcla.\nARCOS SIN CERRAR: hilos que se abren y no llegan a ninguna parte.\nVEREDICTO: en dos o tres frases, si la historia se sostiene o qué hay que reparar primero.\nSi un apartado sale limpio, dilo en una línea: no rellenes." }
-  ], 2048, { motor: "bionic", temperatura: 0.3, pedir: "el mapa de coherencia de «" + (l.titulo || "Sin título") + "»" });
+  ], 2048, { juez: true, motor: "bionic", temperatura: 0.3, pedir: "el mapa de coherencia de «" + (l.titulo || "Sin título") + "»" });
   var s = String(resp || "").trim();
   if (!s || palabras(s) < 80) throw new Error("El mapa ha salido vacío o muy corto; no lo guardo.");
   l.mapaCoherencia = s;
@@ -7469,6 +7535,7 @@ function pintarMotores(){
   pintarSaludMotores();
   $("m-bionic-base").value = estado.motores.bionic.base;
   $("m-bionic-modelo").value = estado.motores.bionic.modelo;
+  $("m-bionic-juez").value = estado.motores.bionic.modeloJuez || "";
   $("m-ollama-base").value = estado.motores.ollama.base;
   $("m-ollama-modelo").value = estado.motores.ollama.modelo;
 }
@@ -7564,6 +7631,7 @@ function init(){
   $("btn-cap-quitar-mano").addEventListener("click", quitarMarcaDeDavid);
   $("btn-ideas-generar").addEventListener("click", generarIdeas);
   $("ideas-importar-paquete").addEventListener("change", function(){ importarPaqueteIris(this.files && this.files[0]); this.value = ""; });
+  $("btn-vuelta-maquina").addEventListener("click", descargarVueltaMaquina);
   $("btn-cap-escribir").addEventListener("click", async function(){
     var l = libroActual(); if (!l) return;
     this.disabled = true;
@@ -7874,6 +7942,7 @@ function init(){
   $("btn-motores-guardar").addEventListener("click", function(){
     estado.motores.bionic.base = $("m-bionic-base").value.trim();
     estado.motores.bionic.modelo = $("m-bionic-modelo").value.trim();
+    estado.motores.bionic.modeloJuez = $("m-bionic-juez").value.trim();
     estado.motores.ollama.base = $("m-ollama-base").value.trim();
     estado.motores.ollama.modelo = $("m-ollama-modelo").value.trim();
     estado.motores.modo = "unidos";
