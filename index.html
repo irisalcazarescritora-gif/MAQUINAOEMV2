@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v121-2026-12-31">
+<meta name="maquina-version" content="limpia-v123-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v121</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v123</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -290,7 +290,7 @@
       <button class="btn" id="btn-revisar-desde">↺ Revisar desde el principio…</button>
       <button class="btn" id="btn-rehacer-libro">🔁 Rehacer un libro entero…</button>
       <button class="btn" id="btn-modo-calidad">🐢 Calidad máxima (como iris): apagada</button>
-      <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar y arreglar TODO lo que falta (Ollama escanea, LM Studio arregla)</button>
+      <button class="btn btn-principal" id="btn-revisar-cola">🔍🔍 Revisar y arreglar TODO lo que falta (todo lo hace LM Studio)</button>
     </div>
     <div id="mensaje-rev"></div>
     <div class="fila">
@@ -364,7 +364,7 @@
     <h2>🔧 Motores</h2>
     <div class="panel">
       <h3>🔌 Motores</h3>
-      <p class="ayuda">LM Studio hace lo pesado: escribe y revisa. Ollama hace la sinopsis y los trabajos menores. LM Studio va con la tarjeta gráfica y es el rápido; Ollama va con el procesador y la memoria RAM, y es el lento. Las direcciones son las de tu ordenador.</p>
+      <p class="ayuda">LM Studio lo hace todo: escribe, revisa, la sinopsis y los trabajos menores. Va con la tarjeta gráfica. El modelo mediano escribe; el juez grande, si lo eliges abajo, mide y dictamina. La dirección es la de tu ordenador.</p>
       <label>LM Studio (escribir y revisar): dirección
         <input type="text" id="m-bionic-base">
       </label>
@@ -375,23 +375,12 @@
         <select id="m-bionic-juez"></select>
       </label>
       <p class="ayuda">El juez grande es un segundo modelo de LM Studio, mayor que el de escribir —el de 32B—, que se encarga solo del juicio: medir los capítulos, el escaparate, la lectura corrida, el plan, el mapa y el veredicto. El Gemma sigue escribiendo, rápido. El juez se carga solo cuando toca medir (LM Studio lo carga bajo demanda) y su primera medición tardará lo que tarde en cargarse: es lento y es su trabajo. Si lo dejas en «sin juez», mide el mismo modelo que escribe, como hasta ahora.</p>
-      <label>Ollama (sinopsis y trabajos menores): dirección
-        <input type="text" id="m-ollama-base">
-      </label>
-      <label>Ollama: modelo (elige el tuyo de la lista)
-        <select id="m-ollama-modelo"></select>
-      </label>
       <p id="salud-bionic">LM Studio: sin comprobar todavía</p>
-      <p id="salud-ollama">Ollama: sin comprobar todavía</p>
       <div class="fila">
         <button class="btn" id="btn-cargar-modelo">⏏ Cargar el modelo en LM Studio</button>
       </div>
       <p class="ayuda">Esto es lo mismo que enseña LM Studio en su ventana de «Instancias cargadas», pero aquí dentro: la Máquina lo mira sola cada minuto. Si LM Studio está abierto pero sin modelo, este botón se lo carga desde aquí, sin ir a LM Studio.</p>
-      <p><b>🤝 Los dos motores, siempre unidos:</b> trabajan sobre el mismo libro a la vez, sin pisarse. Al escribir, LM Studio escribe los capítulos; la revisión la hace solo LM Studio, con el método de la casa, y Ollama se encarga de la sinopsis y de los trabajos menores. No hay otros modos: así trabajan siempre.</p>
-      <div class="fila">
-        <button class="btn" id="btn-pausar-ollama">⏸ Pausar Ollama (el que tira de la RAM)</button>
-      </div>
-      <p class="ayuda">Con Ollama pausado, la RAM queda libre: LM Studio sigue escribiendo y las revisiones esperan en su lista hasta que lo reanudes.</p>
+      <p><b>🤝 Un solo motor: LM Studio.</b> Los dos carriles trabajan sobre el mismo libro a la vez, sin pisarse, y todo lo hace LM Studio: escribir, revisar, la sinopsis y los trabajos menores. El modelo mediano escribe; el juez grande, si lo has elegido, mide y dictamina.</p>
       <div class="fila">
         <button class="btn btn-principal" id="btn-motores-guardar">💾 Guardar motores</button>
         <button class="btn" id="btn-motores-comprobar">🔄 Ver los modelos de cada motor</button>
@@ -415,7 +404,7 @@
       <p><b>✒ Capítulos</b> — la lista de capítulos del libro abierto: escribir uno, escribir todos, abrir y corregir a mano.</p>
       <p><b>🔍 Revisión</b> — el Lector 0 y el Corrector: revisar este libro o todos los que falten.</p>
       <p><b>📚 Biblioteca</b> — todos tus libros por estantes (ideas, en planificación, escribiéndose, por revisar, terminados), pausar todo, las copias de seguridad y el «¿Cómo va?».</p>
-      <p><b>🔧 Motores</b> — las direcciones de LM Studio y Ollama y el modo de los dos motores.</p>
+      <p><b>🔧 Motores</b> — la dirección de LM Studio, el modelo que escribe y el juez grande.</p>
       <p><b>La banda de arriba</b> te dice siempre si la Máquina está trabajando y en qué, o si está en espera.</p>
     </div>
   </section>
@@ -672,15 +661,12 @@
         <button class="btn btn-principal" id="btn-pausar-registro">⏸ PAUSAR TODO</button>
         <button class="btn" id="btn-reanudar-registro">▶ REANUDAR TODO</button>
       </div>
-      <div class="fila">
-        <button class="btn" id="btn-pausar-ollama-registro">⏸ Pausar Ollama (el que tira de la RAM)</button>
-      </div>
-      <p class="ayuda">Pausar lo para todo en el acto: los dos motores se cortan y nada se mueve hasta que reanudes. El capítulo que esté a medias se guarda a medias y sigue por ahí al reanudar.</p>
+      <p class="ayuda">Pausar lo para todo en el acto: los dos carriles se cortan y nada se mueve hasta que reanudes. El capítulo que esté a medias se guarda a medias y sigue por ahí al reanudar.</p>
     </div>
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
   <h2 style="margin-top:0">📊 La Máquina, en vivo</h2>
   <p id="pt-ahora-a"><b>LM Studio:</b> —</p>
-  <p id="pt-ahora-b"><b>Ollama:</b> —</p>
+  <p id="pt-ahora-b"><b>Segundo carril:</b> —</p>
   <h3>✒ Escribir</h3>
   <p id="pt-escribir">—</p>
   <div class="barra"><div id="pt-barra-escribir"></div></div>
@@ -1744,14 +1730,14 @@ function pintarPanelTrabajo(){
   if (estado.pausaTotal && estado.prioridad){
     var tA2 = trabajoPorMotor.bionic, tB2 = trabajoPorMotor.ollama;
     pa.innerHTML = "<b>LM Studio:</b> " + esc(tA2 ? (tA2.texto + " · lleva " + fmtDuracion(Date.now() - tA2.desde)) : "🟢 con tu libro prioritario");
-    pb.innerHTML = "<b>Ollama:</b> " + esc(tB2 ? (tB2.texto + " · lleva " + fmtDuracion(Date.now() - tB2.desde)) : "🟢 con tu libro prioritario");
+    pb.innerHTML = "<b>Segundo carril:</b> 🟢 con tu libro prioritario, en LM Studio";
   } else if (estado.pausaTotal){
     pa.innerHTML = "<b>LM Studio:</b> ⏸ pausado por tu orden";
-    pb.innerHTML = "<b>Ollama:</b> ⏸ pausado por tu orden";
+    pb.innerHTML = "<b>Segundo carril:</b> ⏸ pausado por tu orden";
   } else {
     var tA = trabajoPorMotor.bionic, tB = trabajoPorMotor.ollama;
     pa.innerHTML = "<b>LM Studio:</b> " + esc(tA ? (tA.texto + " · lleva " + fmtDuracion(Date.now() - tA.desde)) : (haciendoAhora.A || (corriendoCarril.A ? "trabajando…" : "en espera")));
-    pb.innerHTML = "<b>Ollama:</b> " + esc(tB ? (tB.texto + " · lleva " + fmtDuracion(Date.now() - tB.desde)) : (haciendoAhora.B || (corriendoCarril.B ? "trabajando…" : "en espera")));
+    pb.innerHTML = "<b>Segundo carril:</b> " + esc(haciendoAhora.B || (corriendoCarril.B ? "trabajando en LM Studio…" : "en espera"));
   }
   var pe = $("pt-escribir"), pr = $("pt-revisar");
   if (tareaCont && tareaCont.tarea === "escribir"){
@@ -1794,49 +1780,22 @@ function pintarCartelTrabajo(){
   } else {
     txt = "";
   }
-  var lm = trabajoPorMotor.bionic, ol = trabajoPorMotor.ollama;
+  var lm = trabajoPorMotor.bionic;
   var lineaA, lineaB;
   if (estado.pausaTotal && estado.prioridad){
     var esAP = estado.prioridad.tarea === "escribir";
     lineaA = "LM Studio: " + (lm ? "🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "🟢 con tu libro prioritario");
-    lineaB = "Ollama: " + (ol ? "🟢 " + esc(ol.texto) + " · lleva " + fmtDuracion(Date.now() - ol.desde) + " en esta pieza" : "🟢 con tu libro prioritario");
+    lineaB = "Segundo carril: 🟢 con tu libro prioritario, en LM Studio";
   } else if (estado.pausaTotal){
     lineaA = "LM Studio: ⏸ pausado";
-    lineaB = "Ollama: ⏸ pausado";
+    lineaB = "Segundo carril: ⏸ pausado";
   } else {
     lineaA = lm ? "LM Studio: 🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "LM Studio: ⚪ en espera";
-    lineaB = estado.motores.ollamaPausado ? "Ollama: ⏸ pausado por ti (el de la RAM descansa)" : (ol ? "Ollama: 🟢 " + esc(ol.texto) + " · lleva " + fmtDuracion(Date.now() - ol.desde) + " en esta pieza" : "Ollama: ⚪ en espera");
+    lineaB = corriendoCarril.B ? "Segundo carril: 🟢 trabajando en LM Studio" : "Segundo carril: ⚪ en espera";
   }
   var html = (txt ? esc(txt) + "<br>" : "") + lineaA + "<br>" + lineaB;
   if (el.innerHTML !== html) el.innerHTML = html;
-  pintarBotonesPausaOllama();
 }
-function pintarBotonesPausaOllama(){
-  if (!estado) return;
-  var txt = estado.motores.ollamaPausado ? "▶ Reanudar Ollama" : "⏸ Pausar Ollama (el que tira de la RAM)";
-  ["btn-pausar-ollama", "btn-pausar-ollama-registro"].forEach(function(id){
-    var b = $(id);
-    if (b && b.textContent !== txt) b.textContent = txt;
-  });
-}
-function alternarPausaOllama(){
-  estado.motores.ollamaPausado = !estado.motores.ollamaPausado;
-  if (estado.motores.ollamaPausado){
-    pararCarril.B = true;
-    abortarMotor("ollama");
-    registroAnadir("⏸ Ollama pausado por ti: el motor que tira de la RAM descansa. LM Studio sigue escribiendo; las revisiones esperan a que lo reanudes.");
-  } else {
-    registroAnadir("▶ Ollama reanudado: vuelve a la cadena, a revisar detrás de LM Studio.");
-    reconstruirColas();
-    lanzarCarriles();
-  }
-  guardarEstado();
-  pintarBotonesPausaOllama();
-  pintarCartelTrabajo();
-  pintarMando();
-}
-
-/* ---------- Pantalla de paso (genérica) ---------- */
 function abrirPaso(clave){
   var l = libroActual(); if (!l) return;
   estado.pasoActual = clave;
@@ -2473,7 +2432,6 @@ function pintarAvisoMotores(){
   var partes = [];
   if (saludMotores.bionic === "sin-modelo") partes.push("LM STUDIO NO TIENE NINGÚN MODELO CARGADO: toca «⏏ Cargar el modelo» en la pestaña 🔧 Motores, o cárgalo en LM Studio; la Máquina seguirá sola en cuanto lo detecte.");
   else if (saludMotores.bionic === "sin-respuesta") partes.push("LM STUDIO NO CONTESTA: ¿está abierto?");
-  if (saludMotores.ollama === "sin-respuesta") partes.push("OLLAMA NO CONTESTA: ¿está abierto?");
   av.textContent = partes.length ? ("⚠ " + partes.join(" · ")) : "";
   av.style.display = partes.length ? "" : "none";
 }
@@ -2481,7 +2439,7 @@ async function comprobarSaludMotores(forzar){
   var ahora = Date.now();
   if (!forzar && ahora - ultimaSaludMotores < 60000) return;
   ultimaSaludMotores = ahora;
-  var motores = ["bionic", "ollama"];
+  var motores = ["bionic"];
   for (var k = 0; k < motores.length; k++){
     var motor = motores[k];
     var nombre = motor === "bionic" ? "LM Studio" : "Ollama";
@@ -2491,8 +2449,7 @@ async function comprobarSaludMotores(forzar){
       if (lista && lista.length){
         var cargados = lista.filter(function(m){ return m.cargado; });
         modeloCargado[motor] = cargados.length ? cargados[0].id : "";
-        if (motor === "ollama") nuevo = "ok";
-        else nuevo = cargados.length ? "ok" : "sin-modelo";
+        nuevo = cargados.length ? "ok" : "sin-modelo";
       }
     } catch (eS) { nuevo = "sin-respuesta"; }
     if (nuevo === "sin-modelo" && ahora - (ultimaRespuestaMotor[motor] || 0) < 90000) nuevo = "ok";
@@ -2516,8 +2473,8 @@ async function comprobarSaludMotores(forzar){
    lleva cargado. Y el botón de cargar el modelo sin salir de aquí:
    le pide la carga a la API de LM Studio y espera a verlo cargado. */
 function pintarSaludMotores(){
-  var sb = $("salud-bionic"), so = $("salud-ollama");
-  if (!sb || !so) return;
+  var sb = $("salud-bionic");
+  if (!sb) return;
   function linea(motor, nombre){
     var s = saludMotores[motor];
     if (s === "ok") return nombre + ": ✓ encendido" + (modeloCargado[motor] ? " · modelo cargado: " + modeloCargado[motor] : (motor === "ollama" ? " · responde bien (su modelo se despierta al pedirle)" : ""));
@@ -2526,7 +2483,6 @@ function pintarSaludMotores(){
     return nombre + ": sin comprobar todavía";
   }
   sb.textContent = linea("bionic", "LM Studio");
-  so.textContent = linea("ollama", "Ollama");
 }
 var cargandoModelo = false;
 var ESPERA_CARGA_MS = 2500;
@@ -2667,7 +2623,7 @@ async function resolverModelo(motor){
   return mejor;
 }
 function rellenarSelectModelos(motor, lista){
-  var sel = $(motor === "bionic" ? "m-bionic-modelo" : "m-ollama-modelo");
+  var sel = $("m-bionic-modelo");
   if (!sel) return;
   var elegido = estado.motores[motor].modelo || "";
   var esta = false;
@@ -2724,7 +2680,7 @@ function rellenarSelectModelos(motor, lista){
 }
 async function comprobarMotores(){
   var partes = [];
-  for (const motor of ["bionic", "ollama"]) {
+  for (const motor of ["bionic"]) {
     var nombre = motor === "bionic" ? "LM Studio" : "Ollama";
     try {
       var lista = await modelosDetallados(motor);
@@ -2940,6 +2896,8 @@ function encargoCapitulo(l, indice){
   if (diario116) partes.push(diario116);
   var paquete116 = bloquePaqueteIris();
   if (paquete116) partes.push(paquete116);
+  var brief122 = (l.capitulos && l.capitulos[indice] && l.capitulos[indice].briefing) || "";
+  if (brief122) partes.push("EL BRIEFING DE ESTE CAPÍTULO — LO QUE EL JUEZ HA PENSADO ANTES DE ESCRIBIRLO (es tu mapa de escena: síguelo sin citarlo):\n" + brief122);
   var lin102 = lineaEscaleta(l, indice);
   if (lin102) partes.push("LA LÍNEA DE ESCALETA DE ESTE CAPÍTULO (es tu contrato: cúmplela, mueve lo que dice que se mueve y cobra lo sembrado antes):\n" + lin102);
   partes.push(resumenAnterior(l, indice));
@@ -3351,6 +3309,85 @@ function descargarVueltaMaquina(){
   registroAnadir("📤 Vuelta preparada: lo que la Máquina ha aprendido (" + vu.diarioTaller.length + " lecciones del diario y el estado de " + vu.libros.length + " libros). Pásasela a iris en el chat de la Máquina: entra en su memoria y en el paquete del lunes, y la rueda cierra el círculo.");
 }
 
+/* ================================================================
+   v122 · EL CAPÍTULO SE PIENSA ANTES DE ESCRIBIRSE, Y NACE
+   RELEÍDO (el intento de cerrar la última brecha, la del cerebro
+   que escribe: iris no escribe un capítulo de una sentada — lo
+   piensa antes y lo relee después, y nadie ve su primer borrador.
+   EL BRIEFING: antes de escribir, el juez (el grande, si está
+   elegido; si no, el de escribir) piensa la escena en diez
+   líneas — conflicto, lo que se cobra, el detalle de apertura, la
+   dirección del cierre y el riesgo — y ese pensamiento viaja
+   dentro del encargo como mapa de escena. LA SEGUNDA MANO: al
+   terminar de escribir, el capítulo se mide en el acto; si nace
+   flojo, recibe un arreglo inmediato y se queda la mejor versión
+   medida. El capítulo que la casa enseña ya no es el primer
+   borrador: es el borrador releído.
+   ================================================================ */
+async function generarBriefingCapitulo(l, indice, motor){
+  var cap = l.capitulos && l.capitulos[indice];
+  if (!cap) return "";
+  if (cap.briefing) return cap.briefing;
+  var previo = indice > 0 && l.capitulos[indice - 1] && palabras(l.capitulos[indice - 1].texto) ? String(l.capitulos[indice - 1].texto).slice(-600) : "";
+  var encargo = fichaLibro(l) +
+    "\n\nBIBLIA (recorte):\n" + String(l.biblia || "").slice(0, 1200) +
+    (lineaEscaleta(l, indice) ? "\n\nLA LÍNEA DE ESCALETA DE ESTE CAPÍTULO:\n" + lineaEscaleta(l, indice) : "") +
+    (bloquePromesas(l, 12) ? "\n\n" + bloquePromesas(l, 12) : "") +
+    (bloqueReloj(l) ? "\n\n" + bloqueReloj(l) : "") +
+    (previo ? "\n\nASÍ TERMINÓ EL CAPÍTULO ANTERIOR:\n" + previo : "") +
+    "\n\nTAREA — PIENSA EL CAPÍTULO " + (indice + 1) + " ANTES DE QUE SE ESCRIBA. No escribas el capítulo: piénsalo, como hace iris antes de sentarse. En diez líneas como mucho:\n- EL CONFLICTO DE LA ESCENA: quién quiere qué y qué se lo impide.\n- LO QUE SE COBRA: qué promesa o siembra anterior paga este capítulo.\n- EL DETALLE DE APERTURA: el objeto o el gesto físico, concreto, con el que abre.\n- LA DIRECCIÓN DEL CIERRE: qué clase de golpe deja al lector obligado a seguir (la dirección, no la frase).\n- EL RIESGO: lo que haría flojo este capítulo si no se vigila.";
+  var resp = await chatLM([
+    { role: "system", content: SISTEMA_ESCRITORA },
+    { role: "user", content: encargo }
+  ], 768, { juez: true, motor: motor, temperatura: 0.4, pedir: "el briefing del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+  cap.briefing = String(resp || "").trim().slice(0, 1600);
+  return cap.briefing;
+}
+async function segundaMano(l, indice, motor){
+  var cap = l.capitulos && l.capitulos[indice];
+  if (!cap || !palabras(cap.texto) || l.protegido) return;
+  var med = null;
+  try { med = await medirConfirmado(l, indice, motor); } catch (e) { return; }
+  if (!med) return;
+  var aplicarMed = function(m){
+    cap.nota = m.nota; cap.olor = m.olor; cap.senales = m.senales || "";
+    if (typeof m.aburrimiento === "number") cap.aburrimiento = m.aburrimiento;
+    if (typeof m.dispersion === "number") cap.dispersion = m.dispersion;
+    if (typeof m.sinCambio === "boolean") cap.sinCambio = m.sinCambio;
+    if (m.cambio) cap.cambio = m.cambio;
+  };
+  aplicarMed(med);
+  if (!capituloFlojo(cap)){
+    registroAnadir("✍️ «" + (l.titulo || "Sin título") + "», capítulo " + (indice + 1) + ": nace medido (" + fmtNota(cap.nota) + "/5, olor " + cap.olor + "). La segunda mano no hace falta: así lo enseñaría iris.");
+    cap.hashMedido = hashTexto(cap.texto);
+    return;
+  }
+  registroAnadir("✍️ «" + (l.titulo || "Sin título") + "», capítulo " + (indice + 1) + ": nace flojo (" + fmtNota(cap.nota) + "/5, olor " + cap.olor + "). Le doy la segunda mano ahora, antes de que nadie lo vea: es lo que haría iris con su primer borrador.");
+  var textoOriginal = cap.texto, medOriginal = { nota: cap.nota, olor: cap.olor, senales: cap.senales, aburrimiento: cap.aburrimiento, dispersion: cap.dispersion, sinCambio: cap.sinCambio, cambio: cap.cambio };
+  var puntosAntes = puntuacionCap(cap);
+  try {
+    var resp = await chatLM([
+      { role: "system", content: SISTEMA_ESCRITORA },
+      { role: "user", content: encargoArregloCalidad(l, indice, cap.senales) }
+    ], 4096, { motor: motor, temperatura: 0.6, pedir: "la segunda mano del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
+    var nuevo = extraerEntreMarcas115(resp, "=== CAPÍTULO REVISADO ===", "=== FIN ===");
+    if (nuevo && palabras(nuevo) > 200 && conservacionTexto(textoOriginal, nuevo) >= 0.8){
+      cap.texto = nuevo;
+      var med2 = null;
+      try { med2 = await medirConfirmado(l, indice, motor); } catch (e2) { med2 = null; }
+      if (med2){
+        if (puntuacionCap({ nota: med2.nota, olor: med2.olor }) >= puntosAntes){ aplicarMed(med2); registroAnadir("✍️ Segunda mano dada: el capítulo " + (indice + 1) + " queda en " + fmtNota(cap.nota) + "/5, olor " + cap.olor + ". Este es el que se enseña."); }
+        else { cap.texto = textoOriginal; aplicarMed(medOriginal); registroAnadir("✍️ La segunda mano no mejoraba la medida: me quedo con el primer texto del capítulo " + (indice + 1) + ", como haría iris."); }
+      } else {
+        registroAnadir("✍️ Segunda mano aplicada al capítulo " + (indice + 1) + " (sin re-medición posible: queda aplicado el arreglo).");
+      }
+    } else {
+      registroAnadir("✍️ La segunda mano del capítulo " + (indice + 1) + " no ha devuelto un arreglo aprovechable: se queda el primer texto.");
+    }
+  } catch (e3) { /* la segunda mano espera a la revisión normal */ }
+  cap.hashMedido = hashTexto(cap.texto);
+}
+
 /* ---------- Generar el paso abierto en pantalla ---------- */
 var SENALES_CARATULA = {
   "gay (m/m)": { quien: "Los protagonistas son DOS HOMBRES adultos: que se note el vínculo entre ellos —miradas que se buscan, cercanía, una mano a punto de tocar la otra—, sin caricatura y sin tópicos de escaparate.", bandera: "la bandera del orgullo arcoíris" },
@@ -3752,6 +3789,7 @@ async function escribirCapitulo(l, indice, motor){
   if (falta) throw new Error("Candado: a «" + (l.titulo || "Sin título") + "» le falta " + PASOS[falta].titulo + "; no escribo capítulos sin la cadena completa.");
   var cap = l.capitulos[indice];
   var f = FORMATOS[l.formato] || FORMATOS.novela;
+  try { await generarBriefingCapitulo(l, indice, motor); } catch (eBrief) {}
   var texto = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
     { role: "user", content: encargoCapitulo(l, indice) }
@@ -3771,6 +3809,7 @@ async function escribirCapitulo(l, indice, motor){
   sesion.capsEscritos++;
   sesion.palabrasEscritas += palabras(texto);
   if (tareaCont && tareaCont.tarea === "escribir") tareaCont.capsHechos++;
+  await segundaMano(l, indice, motor);
   await actualizarHechosVivos(l, indice, motor);
   await actualizarPromesas(l, indice, motor);
   await actualizarConocimientos(l, indice, motor);
@@ -4684,7 +4723,7 @@ async function generarMapaCoherencia(l){
     var i = indices[k];
     registroAnadir("🗺 Mapa de coherencia de «" + (l.titulo || "Sin título") + "»: capítulo " + (i + 1) + " de " + l.capitulos.length + "…");
     var t = "";
-    try { t = await tarjetaCapituloMapa(l, i, "ollama"); }
+    try { t = await tarjetaCapituloMapa(l, i, "bionic"); }
     catch (e1) { t = await tarjetaCapituloMapa(l, i, "bionic"); }
     if (!t) throw new Error("El capítulo " + (i + 1) + " no se ha podido mapear: ningún motor ha contestado.");
     tarjetas.push("=== CAPÍTULO " + (i + 1) + " ===\n" + t);
@@ -4843,13 +4882,8 @@ function capituloFlojo(cap){
    no se queda sin hacer por un motor caído. (El prompt de la carátula no
    entra aquí: lo escribe la propia app en el acto, sin ningún motor.) */
 async function generarSinopsis(l, motor){
-  var m = motor || "ollama";
-  try { return await generarSinopsisCon(l, m); }
-  catch (eSin) {
-    var otro = m === "ollama" ? "bionic" : "ollama";
-    registroAnadir("La sinopsis de «" + (l.titulo || "Sin título") + "» no ha podido salir por " + (m === "ollama" ? "Ollama" : "LM Studio") + ": la pido a " + (otro === "ollama" ? "Ollama" : "LM Studio") + ".");
-    return await generarSinopsisCon(l, otro);
-  }
+  /* v123: solo queda LM Studio; la sinopsis también la hace él. */
+  return await generarSinopsisCon(l, "bionic");
 }
 async function generarSinopsisCon(l, motor){
   var encargo = fichaLibro(l) +
@@ -4897,7 +4931,7 @@ async function generarResumenSpoiler(l){
     var i = indices[k];
     registroAnadir("🕵 Resumen con spoilers de «" + (l.titulo || "Sin título") + "»: capítulo " + (i + 1) + " de " + l.capitulos.length + "…");
     var r = "";
-    try { r = await resumenCapituloParaSpoiler(l, i, "ollama"); }
+    try { r = await resumenCapituloParaSpoiler(l, i, "bionic"); }
     catch (e1) { r = await resumenCapituloParaSpoiler(l, i, "bionic"); }
     if (!r) throw new Error("El capítulo " + (i + 1) + " no se ha podido resumir: ningún motor ha contestado.");
     partes.push("Capítulo " + (i + 1) + ": " + r.replace(/\s+/g, " "));
@@ -4935,7 +4969,7 @@ async function revisionFinalLibro(l, motor){
    ================================================================ */
 var corriendoCarril = { A: false, B: false };
 var pararCarril = { A: false, B: false };
-var MOTOR_CARRIL = { A: "bionic", B: "ollama" };
+var MOTOR_CARRIL = { A: "bionic", B: "bionic" };
 var tareaGlobal = null;
 var progresoTarea = 0;
 var bloqueoGuardian = false;
@@ -4999,10 +5033,9 @@ async function ejecutarCarril(carril, tareaForzada){
   if (MOTOR_CARRIL[carril] === "ollama" && estado.motores.ollamaPausado) return;
   var tarea = tareaForzada || tareaDeCarril(carril);
   if (!tarea) return;
-  /* v87: el carril B es Ollama y no revisa nunca: la revisión es solo de
-     LM Studio (el carril A). Ollama queda libre para la sinopsis y los
-     trabajos menores. */
-  if (tarea === "revisar" && carril === "B") return;
+  /* v123: ya no hay carril de Ollama: los dos carriles son LM Studio,
+     así que el B también revisa. La orden de la v87 (la revisión la
+     hace solo LM Studio) queda cumplida entera: no hay otro motor. */
   /* v88: con el motor caído, este carril no arranca. */
   if (motorCaido[MOTOR_CARRIL[carril]]) return;
   var cola = colaDeTarea(tarea);
@@ -5131,7 +5164,7 @@ async function ejecutarCarril(carril, tareaForzada){
             reclamados[l.id + ":final"] = carril;
             try {
               if (!l.revisionFinal){ try { await revisionFinalLibro(l, motor); } catch (eF) { registroAnadir("La revisión final de «" + (l.titulo || "Sin título") + "» no se ha podido hacer ahora."); } }
-              if (!l.sinopsis){ try { await generarSinopsis(l, "ollama"); } catch (eS) {} }
+              if (!l.sinopsis){ try { await generarSinopsis(l); } catch (eS) {} }
             } finally { delete reclamados[l.id + ":final"]; }
           }
         }
@@ -6839,7 +6872,7 @@ function abrirNotasCorreccion(l){
     var b = this;
     b.disabled = true;
     b.textContent = "Escribiendo la sinopsis…";
-    generarSinopsis(l, "ollama").then(function(){
+    generarSinopsis(l).then(function(){
       if ($("t-sinopsis")) $("t-sinopsis").value = l.sinopsis || "";
       b.disabled = false;
       b.textContent = "📖 Que la escriba Iris (resumen del libro entero)";
@@ -7279,7 +7312,7 @@ function guardianTick(){
   /* v88: si un motor está caído, el guardián lo sondea cada minuto con
      un «hola» corto; en cuanto contesta, motorHaContestado lo anota y
      relanza los carriles. */
-  ["bionic", "ollama"].forEach(function(m){
+  ["bionic"].forEach(function(m){
     if (motorCaido[m] && !trabajoActual && ahora - (ultimaSondaMotor[m] || 0) > 60000){
       ultimaSondaMotor[m] = ahora;
       chatLM([{ role: "user", content: "hola" }], 16, { motor: m, pedir: "una comprobación de si el motor contesta" }).catch(function(){});
@@ -7318,7 +7351,7 @@ function guardianTick(){
   if (estado.prioridad && !bloqueoGuardian && ahora - ultimoRelancePrioridad > 60000 && !trabajoActual){
     var relanzo = false;
     if (!corriendoCarril.A){ ejecutarCarril("A"); relanzo = true; }
-    if (!corriendoCarril.B && !estado.motores.ollamaPausado){ ejecutarCarril("B"); relanzo = true; }
+    if (!corriendoCarril.B){ ejecutarCarril("B"); relanzo = true; }
     if (relanzo){
       ultimoRelancePrioridad = ahora;
       registroAnadir("🌙 El guardián ha visto un motor parado con tu prioridad puesta: lo relanzo con tu libro.");
@@ -7346,9 +7379,9 @@ function guardianTick(){
       registroAnadir("🌙 El guardián ha visto a LM Studio parado con trabajo esperando: lo relanzo.");
       ejecutarCarril("A");
     }
-    if (!corriendoCarril.B && !estado.motores.ollamaPausado && ahora - ultimoRelanceB > 60000){
+    if (!corriendoCarril.B && ahora - ultimoRelanceB > 60000){
       ultimoRelanceB = ahora;
-      registroAnadir("🌙 El guardián ha visto a Ollama parado con trabajo esperando: lo relanzo.");
+      registroAnadir("🌙 El guardián ha visto el segundo carril parado con trabajo esperando: lo relanzo.");
       ejecutarCarril("B");
     }
   }
@@ -7469,7 +7502,7 @@ async function actualizarAhora(){
    BUSCADOR (lo que no encuentras, localizado)
    ================================================================ */
 var INDICE_BUSQUEDA = [
-  { claves: "motores configurar lm studio ollama bionic direccion modelo rapido lento", titulo: "🔧 Configurar los motores", pestana: "motores" },
+  { claves: "motores configurar lm studio direccion modelo juez grande", titulo: "🔧 Configurar los motores", pestana: "motores" },
   { claves: "crear guiado nuevo libro inventa preguntas", titulo: "✨ Crear un libro nuevo, guiado", pestana: "crear" },
   { claves: "idea premisa personajes biblia investigacion escaleta dialogo estilo prueba fases mundo pasos", titulo: "📚 Los pasos del mundo del libro (subpestañas dentro de Crear)", pestana: "crear" },
   { claves: "subir libro epub ya escrito fuera", titulo: "📥 Subir un libro ya escrito (dentro de Crear)", pestana: "crear" },
@@ -7536,8 +7569,6 @@ function pintarMotores(){
   $("m-bionic-base").value = estado.motores.bionic.base;
   $("m-bionic-modelo").value = estado.motores.bionic.modelo;
   $("m-bionic-juez").value = estado.motores.bionic.modeloJuez || "";
-  $("m-ollama-base").value = estado.motores.ollama.base;
-  $("m-ollama-modelo").value = estado.motores.ollama.modelo;
 }
 function init(){
   cargarEstado();
@@ -7759,8 +7790,6 @@ function init(){
     pintarChat();
   });
   cable("chat-permiso", "change", function(){ estado.chatPermiso = this.checked; guardarEstado(); pintarChat(); });
-  cable("btn-pausar-ollama", "click", alternarPausaOllama);
-  cable("btn-pausar-ollama-registro", "click", alternarPausaOllama);
   cable("btn-mando-pausar", "click", pausarTodo);
   cable("btn-mando-seguir", "click", seguirConTodo);
   cable("btn-mando-biblioteca", "click", function(){ irPestana("biblioteca"); });
@@ -7802,7 +7831,7 @@ function init(){
     var l = libroActual(); if (!l) return;
     var b = $("btn-libro-sinopsis-generar");
     b.disabled = true; b.textContent = "Escribiendo la sinopsis…";
-    try { await generarSinopsis(l, "ollama"); }
+    try { await generarSinopsis(l); }
     catch (e) { aviso($("mensaje-libro"), "mal", "<p>" + esc(e.message || "error") + "</p>"); }
     b.disabled = false; b.textContent = "✨ Que la haga Iris";
     pintarLibro();
@@ -7943,8 +7972,6 @@ function init(){
     estado.motores.bionic.base = $("m-bionic-base").value.trim();
     estado.motores.bionic.modelo = $("m-bionic-modelo").value.trim();
     estado.motores.bionic.modeloJuez = $("m-bionic-juez").value.trim();
-    estado.motores.ollama.base = $("m-ollama-base").value.trim();
-    estado.motores.ollama.modelo = $("m-ollama-modelo").value.trim();
     estado.motores.modo = "unidos";
     guardarEstado();
     aviso($("mensaje-motores"), "ok", "<p><b>Motores guardados.</b></p>");
