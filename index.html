@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v108-2026-12-31">
+<meta name="maquina-version" content="limpia-v110-2026-12-31">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v108</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v110</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -269,6 +269,7 @@
     </label>
     <div class="fila">
       <button class="btn btn-principal" id="btn-cap-guardar">💾 Guardar</button>
+      <button class="btn" id="btn-cap-quitar-mano">✋ Quitar mi marca de este capítulo</button>
       <button class="btn" id="btn-cap-escribir">✨ Escribirlo con el motor</button>
       <button class="btn" id="btn-cap-revisar">🔍 Revisarlo (Lector 0)</button>
     </div>
@@ -1456,6 +1457,21 @@ function irPestana(clave){
    Lo que David pidió el 2026-12-30: nada de tecnicismos; «he terminado de
    escribir tantos libros, he arreglado estos, con este capítulo no puedo
    arreglarlo». Se lee del estado guardado de los libros, no del diario. */
+/* v109 · EL TERMÓMETRO DE LA BIBLIOTECA: los libros medidos,
+   ordenados de peor a mejor olor y nota, para que David vea de un
+   vistazo cuáles hay que rehacer primero. Lo cuenta el programa. */
+function termometroLibros(libros){
+  var out = [];
+  (libros || []).forEach(function(l){
+    var medidos = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0 && typeof c.nota === "number"; });
+    if (medidos.length < 2) return;
+    var nM = medidos.reduce(function(a, c){ return a + c.nota; }, 0) / medidos.length;
+    var oM = medidos.reduce(function(a, c){ return a + (c.olor || 0); }, 0) / medidos.length;
+    out.push({ titulo: l.titulo || "Sin título", nota: Math.round(nM * 10) / 10, olor: Math.round(oM), caps: medidos.length });
+  });
+  out.sort(function(a, b){ return (b.olor - a.olor) || (a.nota - b.nota); });
+  return out.filter(function(x){ return x.olor >= 40 || x.nota < 3.5; });
+}
 function pintarReporte(){
   var z = $("registro-reporte");
   if (!z || !estado) return;
@@ -1494,6 +1510,9 @@ function pintarReporte(){
   });
   var h = "<p>En total: tienes <b>" + libros.length + " libros</b>. Terminados de escribir: <b>" + nEscritos + "</b>. Revisados enteros: <b>" + nRevisados + "</b>. A medias: <b>" + nMedias + "</b>. Sin empezar: <b>" + nSin + "</b>. Capítulos escritos en total: <b>" + capsTotal + "</b>.</p>";
   h += "<h4>Libro a libro</h4>" + lineas.join("");
+  var termo109 = termometroLibros(libros);
+  h += "<h4>🌡 Los que peor huelen (para rehacer primero)</h4>";
+  h += termo109.length ? termo109.slice(0, 8).map(function(x){ return "<p>🌡 <b>«" + esc(x.titulo) + "»</b> — nota media " + x.nota + "/5 · olor medio " + x.olor + "/100 (" + x.caps + " capítulos medidos). Candidato a «🔁 Rehacer un libro entero».</p>"; }).join("") : "<p>Ningún libro medido está fuera de los números: ni olor alto ni nota baja.</p>";
   h += "<h4>Donde estoy atascado</h4>";
   h += problemas.length ? problemas.map(function(p){ return "<p>⚠ " + esc(p) + "</p>"; }).join("") : "<p>Ahora mismo no estoy atascado en ningún capítulo: lo que estaba flojo está arreglado o en marcha.</p>";
   if (nAtascados) h += "<div class=\"fila\"><button class=\"btn\" id=\"btn-limpiar-atascados\">🧹 Borrar la lista de atascados y reintentarlos</button></div><p class=\"suave\">Borrar la lista no borra ningún capítulo: solo quita la nota de «aparcado», y la Máquina vuelve a intentar esos capítulos cuando la revisión esté en marcha. Si el motor sigue fallando, se marcarán otra vez, con su motivo y su fecha.</p>";
@@ -3446,6 +3465,10 @@ async function pasadaRevisionCalidad(l, indice, motor){
     cap.hashMedido = hashTexto(cap.texto);
     guardarEstado();
     registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» (calidad máxima, ronda " + ronda + "): Lector 0 confirmado " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100 (" + med.n + " mediciones).");
+    if (capituloIntocable(cap)){
+      registroAnadir("✋ El capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» lleva tu mano, David: medido queda, y no lo toco. Si un día quieres que lo reescriba, quita tu marca en el capítulo.");
+      return;
+    }
     if (!capituloFlojo(cap)){
       try {
         var rc = await pasadaCorrectorSolo(l, indice, motor);
@@ -4042,6 +4065,17 @@ async function pasadaRevision(l, indice, motor){
   }
   if (cap.marcadoMetodo) return;
   if (estado.modoCalidad){ await pasadaRevisionCalidad(l, indice, motor); return; }
+  if (capituloIntocable(cap)){
+    var medMano = null;
+    try { medMano = await medirConfirmado(l, indice, motor); } catch (eMano) { medMano = null; }
+    if (medMano){
+      cap.nota = medMano.nota; cap.olor = medMano.olor; if (medMano.senales) cap.senales = medMano.senales; if (typeof medMano.aburrimiento === "number") cap.aburrimiento = medMano.aburrimiento; if (typeof medMano.dispersion === "number") cap.dispersion = medMano.dispersion; if (typeof medMano.sinCambio === "boolean") cap.sinCambio = medMano.sinCambio; if (medMano.cambio) cap.cambio = medMano.cambio;
+      cap.hashMedido = hashTexto(cap.texto);
+      guardarEstado();
+      registroAnadir("✋ El capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» lleva tu mano, David: medido queda (Lector 0 " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100), y no lo toco.");
+    }
+    return;
+  }
   var mejor = { texto: cap.texto, nota: (typeof cap.nota === "number" ? cap.nota : null), olor: cap.olor, notaC: cap.notaC, fallosC: cap.fallosC, aburrimiento: (typeof cap.aburrimiento === "number" ? cap.aburrimiento : null), dispersion: (typeof cap.dispersion === "number" ? cap.dispersion : null), sinCambio: !!cap.sinCambio, cambio: cap.cambio || null,
                 puntos: (typeof cap.nota === "number" ? puntuacionCap(cap) : -Infinity) };
   var ronda = 0, cerrado = false, motivoMarca = "";
@@ -4588,8 +4622,12 @@ function revisarDesdeElPrincipio(){
    creación; antes de tocar nada se guarda una copia horaria, así
    que el rehacer tiene vuelta atrás.
    ================================================================ */
-function rehacerLibroEntero(l){
+function rehacerLibroEntero(l, desdeIdea){
   var viejos = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0; }).length;
+  if (desdeIdea){
+    l.premisa = ""; l.personajes = ""; l.biblia = ""; l.cronologia = ""; l.investigacion = ""; l.escaleta = ""; l.dialogo = ""; l.estilo = ""; l.prueba = "";
+    l.ideaAfinada = ""; l.ideaAfinadaNotas = ""; l.sinopsis = "";
+  }
   l.capitulos = (l.capitulos || []).map(function(c, i){
     var nc = capituloVacio(i + 1);
     nc.titulo = c.titulo || nc.titulo;
@@ -4610,6 +4648,7 @@ function rehacerLibroFlow(){
   mostrarModal("🔁 Rehacer un libro entero",
     "<p><b>Esto borra el texto de los capítulos y los reescribe desde cero</b> con todo el protocolo de ahora —la voz y los ejemplos, el destello, la idea afinada, la memoria viva, el cambio por capítulo— y después los revisa enteros con el método completo. Es la salida para un libro que nació con mucho olor y poca puntuación: parchearlo ya no basta.</p>" +
     "<p>Se quedan la ficha y todo el material de creación que el libro ya tenga (premisa, personajes, biblia, cronología, investigación, escaleta, diálogo, estilo y la carátula); lo que le falte se crea antes de escribir, como siempre. Y <b>antes de tocar nada guardo una copia de seguridad</b> en las copias horarias: si el resultado no te gusta, en 💾 Guardar puedes volver a como estaba.</p>" +
+    "<p>Si el libro nació torcido de raíz, el segundo botón lo rehace <b>desde la idea</b>: borra también la premisa y todas las fases y lo crea todo de nuevo. Tu idea original no se toca nunca.</p>" +
     "<p><label>¿Qué libro rehago entero?</label><br><select id=\"sel-rehacer-libro\" style=\"width:100%\">" + opciones + "</select></p>",
     [
       { texto: "🔁 Rehacerlo entero", clase: "btn-principal", accion: function(){
@@ -4621,6 +4660,18 @@ function rehacerLibroFlow(){
         guardarEstado();
         registroAnadir("🔁 Rehaciendo «" + (l.titulo || "Sin título") + "» ENTERO (orden de David): copia de seguridad guardada en las copias horarias y " + n + " capítulos vaciados; se reescriben desde cero con el protocolo de ahora y luego se revisan enteros. La ficha y el material de creación se quedan.");
         hacerPrimero(l, "escribir");
+        lanzarCarriles();
+        pintarSiVisible();
+      } },
+      { texto: "🔁🔁 Rehacerlo desde la idea", clase: "btn", accion: function(){
+        var sel2 = $("sel-rehacer-libro");
+        var l2 = escritos.find(function(x){ return sel2 && x.id === sel2.value; });
+        if (!l2) return;
+        try { hacerCopiaHoraria(true); } catch (e) {}
+        var n2 = rehacerLibroEntero(l2, true);
+        guardarEstado();
+        registroAnadir("🔁🔁 Rehaciendo «" + (l2.titulo || "Sin título") + "» DESDE LA IDEA (orden de David): copia de seguridad guardada, " + n2 + " capítulos vaciados y la premisa y las fases borradas; se crea todo de nuevo desde su idea, que no se ha tocado.");
+        hacerPrimero(l2, "escribir");
         lanzarCarriles();
         pintarSiVisible();
       } },
@@ -5449,11 +5500,44 @@ function abrirCapitulo(i){
   aviso($("mensaje-cap"), "", "");
   window.scrollTo(0, 0);
 }
+/* ================================================================
+   v110 · LA MANO DE DAVID (su regla de siempre: «lo que corrija
+   a mano se respeta»). Cuando David guarda un capítulo con el
+   texto cambiado, el capítulo queda marcado como suyo: la
+   revisión lo MIDE —para que sepa cómo está— pero no lo
+   reescribe ni lo corrige. La marca se quita en el propio
+   capítulo, con su botón, cuando él diga.
+   ================================================================ */
+function capituloIntocable(cap){ return !!(cap && cap.tocadoPorDavid); }
+function marcarToqueDeDavid(c, textoNuevo){
+  if (textoNuevo !== (c.texto || "") && palabras(textoNuevo) > 0){
+    var eraNuevo = !c.tocadoPorDavid;
+    c.tocadoPorDavid = Date.now();
+    return eraNuevo;
+  }
+  return false;
+}
+function quitarMarcaDeDavid(){
+  var l = libroActual(); if (!l) return;
+  var c = l.capitulos[capituloAbierto]; if (!c) return;
+  if (c.tocadoPorDavid){
+    delete c.tocadoPorDavid;
+    guardarEstado();
+    aviso($("mensaje-cap"), "ok", "<p><b>Marca quitada.</b> La revisión ya puede reescribir este capítulo si lo necesita.</p>");
+    registroAnadir("✋ Marca de tu mano quitada del capítulo " + (capituloAbierto + 1) + " de «" + (l.titulo || "Sin título") + "»: la revisión ya puede tocarlo.");
+  } else {
+    aviso($("mensaje-cap"), "ok", "<p>Este capítulo no lleva tu marca: la revisión ya puede tocarlo.</p>");
+  }
+}
 function guardarCapitulo(){
   var l = libroActual(); if (!l) return;
   var c = l.capitulos[capituloAbierto];
   c.titulo = $("cap-titulo-input").value;
-  c.texto = $("cap-texto").value;
+  var textoNuevo110 = $("cap-texto").value;
+  if (marcarToqueDeDavid(c, textoNuevo110)){
+    registroAnadir("✋ El capítulo " + (capituloAbierto + 1) + " de «" + (l.titulo || "Sin título") + "» lleva ahora tu mano, David: la revisión lo medirá pero no lo reescribirá. La marca se quita en el propio capítulo.");
+  }
+  c.texto = textoNuevo110;
   c.parcial = false;
   guardarEstado();
   aviso($("mensaje-cap"), "ok", "<p><b>Guardado.</b></p>");
@@ -6894,6 +6978,7 @@ function init(){
     escribirTodoGlobal();
   });
   $("btn-cap-guardar").addEventListener("click", guardarCapitulo);
+  $("btn-cap-quitar-mano").addEventListener("click", quitarMarcaDeDavid);
   $("btn-cap-escribir").addEventListener("click", async function(){
     var l = libroActual(); if (!l) return;
     this.disabled = true;
