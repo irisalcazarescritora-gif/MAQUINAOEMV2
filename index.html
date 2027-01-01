@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v666-2027-01-01">
+<meta name="maquina-version" content="limpia-v667-2027-01-01">
 <title>IRIS</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -117,7 +117,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>IRIS <span id="version-titulo">· v666</span></h1>
+  <h1>IRIS <span id="version-titulo">· v667</span></h1>
   <p style="margin:2px 0 0;color:#5a5a5a">La máquina de escribir de Iris Alcázar</p>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
@@ -1904,6 +1904,7 @@ function pintarPanelTrabajo(){
   $("pt-tiempo").textContent = sesion.inicio ? ("La sesión de trabajo lleva " + fmtDuracion(Date.now() - sesion.inicio) + ".") : "";
   pintarLibroActual131();
   pintarBiblioteca126();
+  pintarAvisoMotores();
 }
 function pintarCartelTrabajo(){
   var el = $("cartel-trabajo");
@@ -2567,8 +2568,9 @@ function pintarAvisoMotores(){
   if (!av) return;
   var partes = [];
   var nombreP = nombrePrograma("bionic");
+  var trabajando667 = !!trabajoActual || (Date.now() - (ultimaRespuestaMotor.bionic || 0) < 90000);
   if (saludMotores.bionic === "sin-modelo") partes.push(nombreP.toUpperCase() + " NO TIENE NINGÚN MODELO CARGADO: la Máquina se lo está cargando sola, sin que toques nada; sigue en cuanto esté.");
-  else if (saludMotores.bionic === "sin-respuesta") partes.push(nombreP.toUpperCase() + " NO CONTESTA: ¿está abierto?");
+  else if (saludMotores.bionic === "sin-respuesta" && !trabajando667) partes.push(nombreP.toUpperCase() + " NO CONTESTA: ¿está abierto?");
   av.textContent = partes.length ? ("⚠ " + partes.join(" · ")) : "";
   av.style.display = partes.length ? "" : "none";
 }
@@ -2595,6 +2597,7 @@ async function comprobarSaludMotores(forzar){
        que no haya ninguno cargado NO es un fallo ni frena nada. */
     if (nuevo === "sin-modelo" && programaMotor(motor) === "ollama") nuevo = "ok";
     if (nuevo === "sin-modelo" && ahora - (ultimaRespuestaMotor[motor] || 0) < 90000) nuevo = "ok";
+    if (nuevo === "sin-respuesta" && ahora - (ultimaRespuestaMotor[motor] || 0) < 90000) nuevo = "ok";
     saludMotores[motor] = nuevo;
     if (nuevo === "sin-modelo" && !caidoPorSinModelo[motor]){
       caidoPorSinModelo[motor] = true;
@@ -2734,8 +2737,19 @@ function programaMotor(motor){
 function nombrePrograma(motor){
   return programaMotor(motor) === "ollama" ? "Ollama" : "LM Studio";
 }
+/* v667 · Ninguna lectura de listas puede quedarse colgada: mientras
+   el programa carga un modelo grande su API puede tardar una eternidad,
+   y una comprobación de salud atascada dejaba el cartel de aviso
+   congelado con un texto viejo (el «LM STUDIO NO CONTESTA» que David
+   vio con Ollama trabajando). A los 8 segundos se corta y se sigue. */
+async function fetchConTope(url, ms){
+  var ctrl = new AbortController();
+  var t = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, ms || 8000);
+  try { return await fetch(url, { signal: ctrl.signal }); }
+  finally { clearTimeout(t); }
+}
 async function modelosDe(motor){
-  var r = await fetch(baseMotor(motor) + "/models");
+  var r = await fetchConTope(baseMotor(motor) + "/models");
   if (!r.ok) throw new Error("HTTP " + r.status);
   var j = await r.json();
   return (j.data || []).map(function(m){ return m.id; });
@@ -2746,7 +2760,7 @@ async function modelosDetallados(motor){
     /* v125: la rama la manda el programa que sirve al motor: en modo
        Ollama se lee su propia lista (/api/tags) y sus cargados (/api/ps). */
     if (motor !== "ollama" && programaMotor(motor) !== "ollama"){
-      var r1 = await fetch(origenMotor(motor) + "/api/v1/models");
+      var r1 = await fetchConTope(origenMotor(motor) + "/api/v1/models");
       if (r1.ok){
         var j1 = await r1.json();
         var lista1 = (j1.data || j1.models || []).map(function(m){
@@ -2757,10 +2771,10 @@ async function modelosDetallados(motor){
     } else {
       var cargados = [];
       try {
-        var rp = await fetch(origenMotor(motor) + "/api/ps");
+        var rp = await fetchConTope(origenMotor(motor) + "/api/ps");
         if (rp.ok){ var jp = await rp.json(); cargados = (jp.models || []).map(function(m){ return m.name || m.model; }); }
       } catch (e) {}
-      var rt = await fetch(origenMotor(motor) + "/api/tags");
+      var rt = await fetchConTope(origenMotor(motor) + "/api/tags");
       if (rt.ok){
         var jt = await rt.json();
         var lista2 = (jt.models || []).map(function(m){
@@ -2877,6 +2891,21 @@ async function comprobarMotores(){
   }
   $("estado-motor").textContent = "Motores: " + partes.join(" · ");
   return partes;
+}
+/* v667 · Los modelos de cada motor se cargan SOLOS (orden de David:
+   «esto tendría que funcionar automáticamente, sin yo darle al botón»).
+   Al abrir la pestaña de Motores y a los pocos segundos de abrir la
+   app, la lista se trae sola; como mucho se refresca una vez por
+   minuto. El botón queda como refresco manual. */
+var ultimaCargaModelos667 = 0;
+var cargandoModelos667 = false;
+async function cargarModelosAutomatico667(forzar){
+  if (cargandoModelos667) return;
+  if (!forzar && Date.now() - ultimaCargaModelos667 < 60000) return;
+  cargandoModelos667 = true;
+  try { await comprobarMotores(); } catch (eM667) {}
+  cargandoModelos667 = false;
+  ultimaCargaModelos667 = Date.now();
 }
 /* Una llamada con streaming. motor: 'bionic' | 'ollama'.
    Devuelve el texto completo; si el motor no responde en
@@ -7790,6 +7819,7 @@ function pintarMotores(){
   $("m-bionic-base").value = estado.motores.bionic.base;
   $("m-bionic-modelo").value = estado.motores.bionic.modelo;
   $("m-bionic-juez").value = estado.motores.bionic.modeloJuez || "";
+  cargarModelosAutomatico667(false);
 }
 function init(){
   cargarEstado();
@@ -8261,6 +8291,7 @@ function init(){
   cargarCopiasHorarias().then(function(){ hacerCopiaHoraria(false); });
   setInterval(function(){ hacerCopiaHoraria(false); }, 5 * 60 * 1000);
   comprobarSaludMotores(true);
+  setTimeout(function(){ cargarModelosAutomatico667(true); }, 3500);
   setInterval(pintarMando, 4000);
   pintarMando();
   setTimeout(comprobarActualizacion, 60000);
