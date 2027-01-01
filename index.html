@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v126-2027-01-01">
+<meta name="maquina-version" content="limpia-v128-2027-01-01">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v126</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v128</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -385,7 +385,7 @@
       <div class="fila">
         <button class="btn" id="btn-cargar-modelo">⏏ Cargar el modelo</button>
       </div>
-      <p class="ayuda">Esto es lo mismo que enseña el programa en su ventana de modelos cargados, pero aquí dentro: la Máquina lo mira sola cada minuto. Si el programa está abierto pero sin modelo, este botón se lo carga desde aquí, sin salir de la Máquina. En Ollama, cargar el modelo así lo deja fijo: no se descarga solo.</p>
+      <p class="ayuda">Esto es lo mismo que enseña el programa en su ventana de modelos cargados, pero aquí dentro: la Máquina lo mira sola cada minuto. Si el programa está abierto pero sin modelo, la Máquina se lo carga sola en cuanto lo detecta, sin que toques nada; este botón queda por si quieres forzarlo tú. En Ollama, cargar el modelo así lo deja fijo: no se descarga solo.</p>
       <p><b>🤝 Un solo motor.</b> Un solo carril, una tarea cada vez, y todo lo hace el programa elegido arriba: escribir, revisar, la sinopsis y los trabajos menores. El modelo mediano escribe; el juez grande, si lo has elegido, mide y dictamina.</p>
       <div class="fila">
         <button class="btn btn-principal" id="btn-motores-guardar">💾 Guardar motores</button>
@@ -671,8 +671,7 @@
     </div>
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
   <h2 style="margin-top:0">📊 La Máquina, en vivo</h2>
-  <p id="pt-ahora-a"><b>LM Studio:</b> —</p>
-  <p id="pt-ahora-b"><b>Segundo carril:</b> —</p>
+  <p id="pt-ahora-a"><b>Motor:</b> —</p>
   <h3>✒ Escribir</h3>
   <p id="pt-escribir">—</p>
   <div class="barra"><div id="pt-barra-escribir"></div></div>
@@ -1565,7 +1564,7 @@ async function generarIdeas(){
   generandoIdeas = true;
   var btn = $("btn-ideas-generar");
   if (btn) btn.disabled = true;
-  aviso($("mensaje-ideas"), "", "<p>Estoy pensando las ideas con el motor de escribir (LM Studio). Puede tardar un poco: piensa despacio, como iris.</p>");
+  aviso($("mensaje-ideas"), "", "<p>Estoy pensando las ideas con el motor de escribir. Puede tardar un poco: piensa despacio, como iris.</p>");
   try {
     var sel = {
       generos: seleccionDe($("ideas-generos")), subgeneros: seleccionDe($("ideas-subgeneros")), tematicas: seleccionDe($("ideas-tematicas")),
@@ -1583,7 +1582,7 @@ async function generarIdeas(){
     registroAnadir("💡 " + ideas.length + " ideas nuevas en la pestaña de Ideas (" + (sel.libre || sel.formatoNombre) + (sel.generos.length ? " · " + sel.generos.join(", ") : "") + ").");
     aviso($("mensaje-ideas"), "ok", "<p><b>" + ideas.length + " ideas traídas.</b> Están aquí debajo, guardadas. La que te guste se convierte en libro con un toque.</p>");
   } catch (e) {
-    aviso($("mensaje-ideas"), "error", "<p>El motor no ha traído las ideas ahora. Mira en 🔧 Motores que LM Studio esté encendido y con el modelo cargado, y toca otra vez.</p>");
+    aviso($("mensaje-ideas"), "error", "<p>El motor no ha traído las ideas ahora. Mira en 🔧 Motores que el motor esté encendido y con el modelo cargado, y toca otra vez.</p>");
   }
   generandoIdeas = false;
   if (btn) btn.disabled = false;
@@ -1786,19 +1785,16 @@ function pintarBiblioteca126(){
 }
 function pintarPanelTrabajo(){
   if (!estado) return;
-  var pa = $("pt-ahora-a"), pb = $("pt-ahora-b");
-  if (!pa || !pb) return;
+  var pa = $("pt-ahora-a");
+  if (!pa) return;
   if (estado.pausaTotal && estado.prioridad){
     var tA2 = trabajoPorMotor.bionic, tB2 = trabajoPorMotor.ollama;
-    pa.innerHTML = "<b>LM Studio:</b> " + esc(tA2 ? (tA2.texto + " · lleva " + fmtDuracion(Date.now() - tA2.desde)) : "🟢 con tu libro prioritario");
-    pb.innerHTML = "<b>Segundo carril:</b> apagado por tu orden";
+    pa.innerHTML = "<b>" + nombrePrograma("bionic") + ":</b> " + esc(tA2 ? (tA2.texto + " · lleva " + fmtDuracion(Date.now() - tA2.desde)) : "🟢 con tu libro prioritario");
   } else if (estado.pausaTotal){
-    pa.innerHTML = "<b>LM Studio:</b> ⏸ pausado por tu orden";
-    pb.innerHTML = "<b>Segundo carril:</b> apagado por tu orden";
+    pa.innerHTML = "<b>" + nombrePrograma("bionic") + ":</b> ⏸ pausado por tu orden";
   } else {
     var tA = trabajoPorMotor.bionic, tB = trabajoPorMotor.ollama;
-    pa.innerHTML = "<b>LM Studio:</b> " + esc(tA ? (tA.texto + " · lleva " + fmtDuracion(Date.now() - tA.desde)) : (haciendoAhora.A || (corriendoCarril.A ? "trabajando…" : "en espera")));
-    pb.innerHTML = "<b>Segundo carril:</b> apagado por tu orden";
+    pa.innerHTML = "<b>" + nombrePrograma("bionic") + ":</b> " + esc(tA ? (tA.texto + " · lleva " + fmtDuracion(Date.now() - tA.desde)) : (haciendoAhora.A || (corriendoCarril.A ? "trabajando…" : "en espera")));
   }
   var pe = $("pt-escribir"), pr = $("pt-revisar");
   if (tareaCont && tareaCont.tarea === "escribir"){
@@ -1848,19 +1844,16 @@ function pintarCartelTrabajo(){
     txt = "";
   }
   var lm = trabajoPorMotor.bionic;
-  var lineaA, lineaB;
+  var lineaA;
   if (estado.pausaTotal && estado.prioridad){
     var esAP = estado.prioridad.tarea === "escribir";
-    lineaA = "LM Studio: " + (lm ? "🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "🟢 con tu libro prioritario");
-    lineaB = "Segundo carril: apagado por tu orden (un solo carril, una tarea cada vez)";
+    lineaA = nombrePrograma("bionic") + ": " + (lm ? "🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "🟢 con tu libro prioritario");
   } else if (estado.pausaTotal){
-    lineaA = "LM Studio: ⏸ pausado";
-    lineaB = "Segundo carril: apagado por tu orden (un solo carril)";
+    lineaA = nombrePrograma("bionic") + ": ⏸ pausado";
   } else {
-    lineaA = lm ? "LM Studio: 🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : "LM Studio: ⚪ en espera";
-    lineaB = "Segundo carril: apagado por tu orden (un solo carril, una tarea cada vez)";
+    lineaA = lm ? nombrePrograma("bionic") + ": 🟢 " + esc(lm.texto) + " · lleva " + fmtDuracion(Date.now() - lm.desde) + " en esta pieza" : nombrePrograma("bionic") + ": ⚪ en espera";
   }
-  var html = (txt ? esc(txt) + "<br>" : "") + lineaA + "<br>" + lineaB;
+  var html = (txt ? esc(txt) + "<br>" : "") + lineaA;
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 function abrirPaso(clave){
@@ -2498,7 +2491,7 @@ function pintarAvisoMotores(){
   if (!av) return;
   var partes = [];
   var nombreP = nombrePrograma("bionic");
-  if (saludMotores.bionic === "sin-modelo") partes.push(nombreP.toUpperCase() + " NO TIENE NINGÚN MODELO CARGADO: toca «⏏ Cargar el modelo» en la pestaña 🔧 Motores, o cárgalo en " + nombreP + "; la Máquina seguirá sola en cuanto lo detecte.");
+  if (saludMotores.bionic === "sin-modelo") partes.push(nombreP.toUpperCase() + " NO TIENE NINGÚN MODELO CARGADO: la Máquina se lo está cargando sola, sin que toques nada; sigue en cuanto esté.");
   else if (saludMotores.bionic === "sin-respuesta") partes.push(nombreP.toUpperCase() + " NO CONTESTA: ¿está abierto?");
   av.textContent = partes.length ? ("⚠ " + partes.join(" · ")) : "";
   av.style.display = partes.length ? "" : "none";
@@ -2520,6 +2513,7 @@ async function comprobarSaludMotores(forzar){
         nuevo = cargados.length ? "ok" : "sin-modelo";
       }
     } catch (eS) { nuevo = "sin-respuesta"; }
+    var sinModeloReal = (nuevo === "sin-modelo");
     /* v125: en Ollama el modelo se carga con la primera petición y,
        con el tiempo de espera fijado en «nunca», se queda cargado:
        que no haya ninguno cargado NO es un fallo ni frena nada. */
@@ -2529,12 +2523,13 @@ async function comprobarSaludMotores(forzar){
     if (nuevo === "sin-modelo" && !caidoPorSinModelo[motor]){
       caidoPorSinModelo[motor] = true;
       motorCaido[motor] = true;
-      registroAnadir("⚠ " + nombre + " está encendido pero NO tiene ningún modelo cargado: así la Máquina no puede trabajar. Carga el modelo en " + nombre + "; en cuanto lo detecte, la Máquina sigue sola.");
+      registroAnadir("⚠ " + nombre + " está encendido pero NO tiene ningún modelo cargado: se lo cargo yo solo, sin que toques nada.");
     }
     if (nuevo === "ok" && caidoPorSinModelo[motor]){
       caidoPorSinModelo[motor] = false;
       motorHaContestado(motor);
     }
+    if (sinModeloReal) cargaAutomaticaModelo(motor);
   }
   pintarAvisoMotores();
   pintarSaludMotores();
@@ -2550,11 +2545,25 @@ function pintarSaludMotores(){
   function linea(motor, nombre){
     var s = saludMotores[motor];
     if (s === "ok") return nombre + ": ✓ encendido" + (modeloCargado[motor] ? " · modelo cargado: " + modeloCargado[motor] : ((motor === "ollama" || programaMotor(motor) === "ollama") ? " · responde bien (su modelo se despierta al pedirle)" : ""));
-    if (s === "sin-modelo") return nombre + ": ⚠ encendido pero SIN modelo cargado";
+    if (s === "sin-modelo") return nombre + ": ⚠ encendido pero SIN modelo cargado (la Máquina se lo carga sola)";
     if (s === "sin-respuesta") return nombre + ": ✗ no contesta (¿está abierto?)";
     return nombre + ": sin comprobar todavía";
   }
   sb.textContent = linea("bionic", nombrePrograma("bionic"));
+}
+/* ---------- v127 · La carga del modelo es AUTOMÁTICA (orden de David) ----------
+   Si el programa contesta pero el modelo elegido no está cargado, la
+   Máquina se lo carga sola en cuanto lo detecta: nada de botones ni de
+   ir a la ventana del programa. Reintenta como mucho cada dos minutos
+   mientras siga sin cargar; el botón de Motores queda de extra manual. */
+var ultimoIntentoCargaAuto = 0;
+function cargaAutomaticaModelo(motor){
+  if (motor !== "bionic") return;
+  if (cargandoModelo) return;
+  var ahora = Date.now();
+  if (ahora - ultimoIntentoCargaAuto < 120000) return;
+  ultimoIntentoCargaAuto = ahora;
+  cargarModeloLM();
 }
 var cargandoModelo = false;
 var ESPERA_CARGA_MS = 2500;
@@ -3648,7 +3657,7 @@ async function generarPaso(){
     abrirPaso(clave);
     aviso($("mensaje-paso"), "ok", "<p><b>Generado y guardado.</b> Léelo: si algo no te gusta, corrígelo aquí mismo — lo tuyo manda — o vuelve a generar.</p>");
   } catch (e) {
-    aviso($("mensaje-paso"), "mal", "<p><b>No se ha podido generar:</b> " + esc(e.message || "error") + "</p><p>Comprueba que tu motor (LM Studio) está abierto con un modelo cargado.</p>");
+    aviso($("mensaje-paso"), "mal", "<p><b>No se ha podido generar:</b> " + esc(e.message || "error") + "</p><p>Comprueba que tu motor está abierto con un modelo cargado.</p>");
   } finally { btn.disabled = false; }
 }
 
@@ -5369,7 +5378,7 @@ function revisarDesdeElPrincipio(){
   }
   var opciones = escritos.map(function(l){ return "<option value=\"" + l.id + "\">«" + esc(l.titulo || "Sin título") + "»</option>"; }).join("");
   mostrarModal("↺ Revisar desde el principio",
-    "<p>Esto olvida las notas y las marcas de revisión y vuelve a pasar los capítulos por el método, desde el primero. El texto no se toca: solo se revisa otra vez, y solo con LM Studio.</p>" +
+    "<p>Esto olvida las notas y las marcas de revisión y vuelve a pasar los capítulos por el método, desde el primero. El texto no se toca: solo se revisa otra vez, y solo con tu motor.</p>" +
     "<p><label>¿Qué reviso desde el principio?</label><br><select id=\"sel-revisar-desde\" style=\"width:100%\">" +
     "<option value=\"todos\">Todos los libros escritos (" + escritos.length + ")</option>" + opciones + "</select></p>",
     [
@@ -5380,14 +5389,14 @@ function revisarDesdeElPrincipio(){
           var total = 0;
           escritos.forEach(function(l){ total += reiniciarRevisionLibro(l); });
           guardarEstado();
-          registroAnadir("↺ Revisión desde el principio de TODOS los libros: " + total + " capítulos vuelven a pasar por el método, solo con LM Studio.");
+          registroAnadir("↺ Revisión desde el principio de TODOS los libros: " + total + " capítulos vuelven a pasar por el método.");
           revisarTodoGlobal();
         } else {
           var l = escritos.find(function(x){ return x.id === valor; });
           if (!l) return;
           var n = reiniciarRevisionLibro(l);
           guardarEstado();
-          registroAnadir("↺ Revisión desde el principio de «" + (l.titulo || "Sin título") + "»: " + n + " capítulos vuelven a pasar por el método, solo con LM Studio.");
+          registroAnadir("↺ Revisión desde el principio de «" + (l.titulo || "Sin título") + "»: " + n + " capítulos vuelven a pasar por el método.");
           hacerPrimero(l, "revisar");
           lanzarCarriles();
         }
@@ -5921,7 +5930,7 @@ async function enviarChat(){
     if (ed) msg.edicion = ed;
     l.chat.push(msg);
   } catch (e) {
-    l.chat.push({ rol: "iris", texto: "⚠ No he podido responder: " + (e && e.message ? e.message : "el motor no contesta") + ". Comprueba que LM Studio esté abierto." });
+    l.chat.push({ rol: "iris", texto: "⚠ No he podido responder: " + (e && e.message ? e.message : "el motor no contesta") + ". Comprueba que tu motor esté abierto y con el modelo cargado." });
   }
   if (btn){ btn.disabled = false; btn.textContent = "➤ Enviar"; }
   guardarEstado();
@@ -7041,7 +7050,7 @@ function abrirComoVa(){
     var l = estado.libros.find(function(x){ return x.id === estado.prioridad.libroId; });
     if (l) lineas.push("⏩ Haciendo primero: «" + (l.titulo || "Sin título") + "» (" + estado.prioridad.tarea + ").");
   }
-  lineas.push("Carril A (LM Studio): " + (corriendoCarril.A ? "en marcha" : "parado") + " · Carril B (Ollama): " + (corriendoCarril.B ? "en marcha" : "parado") + ".");
+  lineas.push("Motor (" + nombrePrograma("bionic") + "): " + (corriendoCarril.A ? "en marcha" : "parado") + ".");
   estado.libros.filter(function(l){ return l.ritmoSesion || l.fechaObjetivo; }).forEach(function(l){
     lineas.push("Ritmo de «" + (l.titulo || "Sin título") + "»: " + (l.ritmoSesion ? l.ritmoSesion + " palabras por sesión" : "sin fijar") + (l.fechaObjetivo ? " · objetivo: " + l.fechaObjetivo : "") + ".");
   });
@@ -7478,7 +7487,7 @@ function guardianTick(){
        esperando, visto en la captura de David del 2026-12-29). */
     if (!corriendoCarril.A && ahora - ultimoRelanceA > 60000){
       ultimoRelanceA = ahora;
-      registroAnadir("🌙 El guardián ha visto a LM Studio parado con trabajo esperando: lo relanzo.");
+      registroAnadir("🌙 El guardián ha visto al motor parado con trabajo esperando: lo relanzo.");
       ejecutarCarril("A");
     }
   }
