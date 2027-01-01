@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v135-2027-01-01">
+<meta name="maquina-version" content="limpia-v136-2027-01-01">
 <title>IRIS</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -117,7 +117,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>IRIS <span id="version-titulo">· v135</span></h1>
+  <h1>IRIS <span id="version-titulo">· v136</span></h1>
   <p style="margin:2px 0 0;color:#5a5a5a">La máquina de escribir de Iris Alcázar</p>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
@@ -654,9 +654,11 @@
   <section class="pantalla" id="scr-registro">
     <h2>📟 Registro: la Máquina, en vivo, y su diario</h2>
     <div class="panel">
-      <h3>📋 Tu reporte, en sencillo</h3>
+      <h3>📋 Tu reporte, en sencillo <button class="btn" id="btn-reporte-min" type="button">— Minimizar</button></h3>
+      <div id="reporte-cuerpo">
       <div id="registro-reporte"><p class="suave">Al abrir esta pestaña te cuento qué he hecho, libro a libro.</p></div>
       <div class="fila"><button class="btn" id="btn-reporte">↻ Actualizar el reporte</button></div>
+      </div>
     </div>
     <div class="panel">
       <h3>📥 Descargar el registro</h3>
@@ -1649,6 +1651,20 @@ function mediasDelLibro(l){
   var conOlor = medidos.filter(function(c){ return typeof c.olor === "number"; });
   var oM = conOlor.length ? Math.round(conOlor.reduce(function(a, c){ return a + c.olor; }, 0) / conOlor.length) : null;
   return { nota: Math.round(nM * 10) / 10, olor: oM, caps: medidos.length };
+}
+/* v136 · El reporte se puede minimizar (lo pidió David enseñando el
+   panel): el botón de la cabecera esconde o enseña el cuerpo, y la
+   elección se recuerda en este navegador. */
+var reporteMinimizado = false;
+try { reporteMinimizado = localStorage.getItem("maquina-iris-reporte-min") === "1"; } catch (eMin136) {}
+function pintarReporteMin(){
+  var c = $("reporte-cuerpo"); if (c) c.style.display = reporteMinimizado ? "none" : "";
+  var b = $("btn-reporte-min"); if (b) b.textContent = reporteMinimizado ? "+ Ver el reporte" : "— Minimizar";
+}
+function alternarReporteMin(){
+  reporteMinimizado = !reporteMinimizado;
+  try { localStorage.setItem("maquina-iris-reporte-min", reporteMinimizado ? "1" : "0"); } catch (eMin136b) {}
+  pintarReporteMin();
 }
 function pintarReporte(){
   var z = $("registro-reporte");
@@ -7890,6 +7906,7 @@ function init(){
   });
   cable("btn-libro-volver", "click", function(){ irPestana("biblioteca"); });
   cable("btn-reporte", "click", pintarReporte);
+  cable("btn-reporte-min", "click", alternarReporteMin); pintarReporteMin();
   var zDesc = $("registro-descargas"); if (zDesc) zDesc.addEventListener("click", function(ev){ var b = ev.target.closest("[data-dia]"); if (b) descargarRegistroDia(b.getAttribute("data-dia")); });
   cable("btn-pausar-registro", "click", pausarTodo);
   cable("btn-reanudar-registro", "click", reanudarTodo);
