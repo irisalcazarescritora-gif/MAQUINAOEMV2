@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v125-2027-01-01">
+<meta name="maquina-version" content="limpia-v126-2027-01-01">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v125</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v126</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -683,6 +683,8 @@
   <p id="pt-sesion">—</p>
   <p id="pt-tokens">Tokens: 0</p>
   <p id="pt-tiempo"></p>
+  <h3>📚 La biblioteca, en números</h3>
+  <p id="pt-biblioteca">—</p>
 </aside>
     <h3>📟 El diario de la Máquina</h3>
     <div class="fila"><button class="btn" id="btn-diario-ver">📟 Ver el diario entero</button></div>
@@ -1729,6 +1731,59 @@ function fmtDuracion(ms){
 var sesion = { capsEscritos: 0, palabrasEscritas: 0, capsRevisados: 0, palabrasRevisadas: 0, tokens: 0, tokensDelMotor: false, inicio: null };
 var tareaCont = null;
 var haciendoAhora = { A: "", B: "" };
+/* ---------- Números de la biblioteca (v126, pedido de David el 2027-01-01) ---------- */
+var firmaBiblio126 = "", statsBiblio126 = null;
+function estadisticasBiblioteca(){
+  var libros = (estado && estado.libros) || [];
+  var firma = String(libros.length), i, j;
+  for (i = 0; i < libros.length; i++){
+    var cs = libros[i].capitulos || [];
+    firma += "|" + cs.length;
+    for (j = 0; j < cs.length; j++) firma += "." + String(cs[j].texto || "").length;
+  }
+  if (statsBiblio126 && firma === firmaBiblio126) return statsBiblio126;
+  var palabrasTotales = 0, capsConTexto = 0, librosConTexto = 0;
+  var termEscritos = 0, palabrasTerminados = 0, capsTerminados = 0, termDelTodo = 0;
+  libros.forEach(function(l){
+    var caps = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0; });
+    if (!caps.length) return;
+    librosConTexto++;
+    var pl = palabrasDelLibro(l);
+    palabrasTotales += pl;
+    capsConTexto += caps.length;
+    if (crearHecho(l)){
+      termEscritos++;
+      palabrasTerminados += pl;
+      capsTerminados += caps.length;
+      if (revisarHecho(l)) termDelTodo++;
+    }
+  });
+  statsBiblio126 = {
+    libros: libros.length, librosConTexto: librosConTexto,
+    palabrasTotales: palabrasTotales, capsConTexto: capsConTexto,
+    mediaCapitulo: capsConTexto ? Math.round(palabrasTotales / capsConTexto) : 0,
+    mediaLibro: librosConTexto ? Math.round(palabrasTotales / librosConTexto) : 0,
+    terminados: termEscritos, palabrasTerminados: palabrasTerminados,
+    mediaLibroTerminado: termEscritos ? Math.round(palabrasTerminados / termEscritos) : 0,
+    mediaCapituloTerminado: capsTerminados ? Math.round(palabrasTerminados / capsTerminados) : 0,
+    terminadosDelTodo: termDelTodo
+  };
+  firmaBiblio126 = firma;
+  return statsBiblio126;
+}
+function pintarBiblioteca126(){
+  var el = $("pt-biblioteca");
+  if (!el || !estado) return;
+  var s = estadisticasBiblioteca();
+  if (!s.libros){ el.textContent = "Todavía no hay libros en la biblioteca."; return; }
+  var lineas = [];
+  lineas.push("Palabras escritas en total: <b>" + fmtNum(s.palabrasTotales) + "</b> en <b>" + fmtNum(s.capsConTexto) + "</b> capítulos de <b>" + s.librosConTexto + "</b> libros con texto (de " + s.libros + " en la biblioteca).");
+  lineas.push("Media por capítulo: <b>" + fmtNum(s.mediaCapitulo) + "</b> palabras · Media por libro: <b>" + fmtNum(s.mediaLibro) + "</b> palabras.");
+  if (s.terminados) lineas.push("Libros terminados de escribir: <b>" + s.terminados + "</b>, con <b>" + fmtNum(s.palabrasTerminados) + "</b> palabras: media de <b>" + fmtNum(s.mediaLibroTerminado) + "</b> palabras por libro terminado y de <b>" + fmtNum(s.mediaCapituloTerminado) + "</b> por capítulo.");
+  else lineas.push("Libros terminados de escribir: <b>0</b> todavía.");
+  if (s.terminadosDelTodo) lineas.push("Terminados del todo, escritos y revisados: <b>" + s.terminadosDelTodo + "</b>.");
+  el.innerHTML = lineas.join("<br>");
+}
 function pintarPanelTrabajo(){
   if (!estado) return;
   var pa = $("pt-ahora-a"), pb = $("pt-ahora-b");
@@ -1770,9 +1825,15 @@ function pintarPanelTrabajo(){
     var capsMedidos = estado.libros.reduce(function(s, x){ return s + x.capitulos.filter(function(c){ return typeof c.nota === "number"; }).length; }, 0);
     $("pt-barra-revisar").style.width = (totalRev ? Math.round(capsMedidos / totalRev * 100) : 0) + "%";
   }
-  $("pt-sesion").innerHTML = "Capítulos escritos: <b>" + sesion.capsEscritos + "</b> (" + fmtNum(sesion.palabrasEscritas) + " palabras) · revisados: <b>" + sesion.capsRevisados + "</b> (" + fmtNum(sesion.palabrasRevisadas) + " palabras).";
+  var sesionTxt126 = "Capítulos escritos: <b>" + sesion.capsEscritos + "</b> (" + fmtNum(sesion.palabrasEscritas) + " palabras)";
+  if (sesion.capsEscritos) sesionTxt126 += " · media de <b>" + fmtNum(Math.round(sesion.palabrasEscritas / sesion.capsEscritos)) + "</b> por capítulo";
+  sesionTxt126 += " · revisados: <b>" + sesion.capsRevisados + "</b> (" + fmtNum(sesion.palabrasRevisadas) + " palabras)";
+  if (sesion.capsRevisados) sesionTxt126 += " · media de <b>" + fmtNum(Math.round(sesion.palabrasRevisadas / sesion.capsRevisados)) + "</b> por capítulo";
+  sesionTxt126 += ".";
+  $("pt-sesion").innerHTML = sesionTxt126;
   $("pt-tokens").innerHTML = "Tokens usados: <b>" + fmtNum(sesion.tokens) + "</b>" + (sesion.tokensDelMotor ? " (los cuenta el propio motor)" : " (aprox., calculados por la Máquina)");
   $("pt-tiempo").textContent = sesion.inicio ? ("La sesión de trabajo lleva " + fmtDuracion(Date.now() - sesion.inicio) + ".") : "";
+  pintarBiblioteca126();
 }
 function pintarCartelTrabajo(){
   var el = $("cartel-trabajo");
