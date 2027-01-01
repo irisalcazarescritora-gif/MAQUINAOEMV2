@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v124-2026-12-31">
+<meta name="maquina-version" content="limpia-v125-2027-01-01">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -116,7 +116,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v124</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v125</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -364,23 +364,29 @@
     <h2>🔧 Motores</h2>
     <div class="panel">
       <h3>🔌 Motores</h3>
-      <p class="ayuda">LM Studio lo hace todo: escribe, revisa, la sinopsis y los trabajos menores. Va con la tarjeta gráfica. El modelo mediano escribe; el juez grande, si lo eliges abajo, mide y dictamina. La dirección es la de tu ordenador.</p>
-      <label>LM Studio (escribir y revisar): dirección
+      <p class="ayuda">Un solo programa lo hace todo: escribe, revisa, la sinopsis y los trabajos menores. Va con la tarjeta gráfica. El modelo mediano escribe; el juez grande, si lo eliges abajo, mide y dictamina. Desde la v125 el programa puede ser LM Studio u Ollama: elige cuál en el primer desplegable. La dirección es la de tu ordenador.</p>
+      <label>Programa que mueve la Máquina
+        <select id="m-bionic-programa">
+          <option value="lmstudio">LM Studio</option>
+          <option value="ollama">Ollama</option>
+        </select>
+      </label>
+      <label>Dirección del programa (escribir y revisar)
         <input type="text" id="m-bionic-base">
       </label>
-      <label>LM Studio: modelo (elige el tuyo de la lista)
+      <label>Modelo (elige el tuyo de la lista)
         <select id="m-bionic-modelo"></select>
       </label>
-      <label>LM Studio: juez grande (opcional; solo mide y dictamina, no escribe)
+      <label>Juez grande (opcional; solo mide y dictamina, no escribe)
         <select id="m-bionic-juez"></select>
       </label>
-      <p class="ayuda">El juez grande es un segundo modelo de LM Studio, mayor que el de escribir —el de 32B—, que se encarga solo del juicio: medir los capítulos, el escaparate, la lectura corrida, el plan, el mapa y el veredicto. El Gemma sigue escribiendo, rápido. El juez se carga solo cuando toca medir (LM Studio lo carga bajo demanda) y su primera medición tardará lo que tarde en cargarse: es lento y es su trabajo. Si lo dejas en «sin juez», mide el mismo modelo que escribe, como hasta ahora.</p>
-      <p id="salud-bionic">LM Studio: sin comprobar todavía</p>
+      <p class="ayuda">El juez grande es un segundo modelo del mismo programa, mayor que el de escribir —el de 32B—, que se encarga solo del juicio: medir los capítulos, el escaparate, la lectura corrida, el plan, el mapa y el veredicto. El Gemma sigue escribiendo, rápido. En LM Studio el juez se carga bajo demanda cuando toca medir; en Ollama es otro modelo del mismo servidor y se carga con la primera medición. Su primera medición tardará lo que tarde en cargarse: es lento y es su trabajo. Si lo dejas en «sin juez», mide el mismo modelo que escribe, como hasta ahora.</p>
+      <p id="salud-bionic">Motor: sin comprobar todavía</p>
       <div class="fila">
-        <button class="btn" id="btn-cargar-modelo">⏏ Cargar el modelo en LM Studio</button>
+        <button class="btn" id="btn-cargar-modelo">⏏ Cargar el modelo</button>
       </div>
-      <p class="ayuda">Esto es lo mismo que enseña LM Studio en su ventana de «Instancias cargadas», pero aquí dentro: la Máquina lo mira sola cada minuto. Si LM Studio está abierto pero sin modelo, este botón se lo carga desde aquí, sin ir a LM Studio.</p>
-      <p><b>🤝 Un solo motor: LM Studio.</b> Los dos carriles trabajan sobre el mismo libro a la vez, sin pisarse, y todo lo hace LM Studio: escribir, revisar, la sinopsis y los trabajos menores. El modelo mediano escribe; el juez grande, si lo has elegido, mide y dictamina.</p>
+      <p class="ayuda">Esto es lo mismo que enseña el programa en su ventana de modelos cargados, pero aquí dentro: la Máquina lo mira sola cada minuto. Si el programa está abierto pero sin modelo, este botón se lo carga desde aquí, sin salir de la Máquina. En Ollama, cargar el modelo así lo deja fijo: no se descarga solo.</p>
+      <p><b>🤝 Un solo motor.</b> Un solo carril, una tarea cada vez, y todo lo hace el programa elegido arriba: escribir, revisar, la sinopsis y los trabajos menores. El modelo mediano escribe; el juez grande, si lo has elegido, mide y dictamina.</p>
       <div class="fila">
         <button class="btn btn-principal" id="btn-motores-guardar">💾 Guardar motores</button>
         <button class="btn" id="btn-motores-comprobar">🔄 Ver los modelos de cada motor</button>
@@ -1260,7 +1266,7 @@ function estadoVacio(){
     pestana: "biblioteca",
     pasoActual: "idea",
     motores: {
-      bionic: { base: "http://localhost:1234/v1", modelo: "", modeloJuez: "" },
+      bionic: { base: "http://localhost:1234/v1", modelo: "", modeloJuez: "", programa: "lmstudio" },
       ollama: { base: "http://localhost:11434/v1", modelo: "qwen2.5:7b" },
       modo: "unidos"
     },
@@ -2430,8 +2436,9 @@ function pintarAvisoMotores(){
   var av = $("aviso-motores");
   if (!av) return;
   var partes = [];
-  if (saludMotores.bionic === "sin-modelo") partes.push("LM STUDIO NO TIENE NINGÚN MODELO CARGADO: toca «⏏ Cargar el modelo» en la pestaña 🔧 Motores, o cárgalo en LM Studio; la Máquina seguirá sola en cuanto lo detecte.");
-  else if (saludMotores.bionic === "sin-respuesta") partes.push("LM STUDIO NO CONTESTA: ¿está abierto?");
+  var nombreP = nombrePrograma("bionic");
+  if (saludMotores.bionic === "sin-modelo") partes.push(nombreP.toUpperCase() + " NO TIENE NINGÚN MODELO CARGADO: toca «⏏ Cargar el modelo» en la pestaña 🔧 Motores, o cárgalo en " + nombreP + "; la Máquina seguirá sola en cuanto lo detecte.");
+  else if (saludMotores.bionic === "sin-respuesta") partes.push(nombreP.toUpperCase() + " NO CONTESTA: ¿está abierto?");
   av.textContent = partes.length ? ("⚠ " + partes.join(" · ")) : "";
   av.style.display = partes.length ? "" : "none";
 }
@@ -2442,7 +2449,7 @@ async function comprobarSaludMotores(forzar){
   var motores = ["bionic"];
   for (var k = 0; k < motores.length; k++){
     var motor = motores[k];
-    var nombre = motor === "bionic" ? "LM Studio" : "Ollama";
+    var nombre = motor === "bionic" ? nombrePrograma(motor) : "Ollama";
     var nuevo = "sin-respuesta";
     try {
       var lista = await modelosDetallados(motor);
@@ -2452,6 +2459,10 @@ async function comprobarSaludMotores(forzar){
         nuevo = cargados.length ? "ok" : "sin-modelo";
       }
     } catch (eS) { nuevo = "sin-respuesta"; }
+    /* v125: en Ollama el modelo se carga con la primera petición y,
+       con el tiempo de espera fijado en «nunca», se queda cargado:
+       que no haya ninguno cargado NO es un fallo ni frena nada. */
+    if (nuevo === "sin-modelo" && programaMotor(motor) === "ollama") nuevo = "ok";
     if (nuevo === "sin-modelo" && ahora - (ultimaRespuestaMotor[motor] || 0) < 90000) nuevo = "ok";
     saludMotores[motor] = nuevo;
     if (nuevo === "sin-modelo" && !caidoPorSinModelo[motor]){
@@ -2477,12 +2488,12 @@ function pintarSaludMotores(){
   if (!sb) return;
   function linea(motor, nombre){
     var s = saludMotores[motor];
-    if (s === "ok") return nombre + ": ✓ encendido" + (modeloCargado[motor] ? " · modelo cargado: " + modeloCargado[motor] : (motor === "ollama" ? " · responde bien (su modelo se despierta al pedirle)" : ""));
+    if (s === "ok") return nombre + ": ✓ encendido" + (modeloCargado[motor] ? " · modelo cargado: " + modeloCargado[motor] : ((motor === "ollama" || programaMotor(motor) === "ollama") ? " · responde bien (su modelo se despierta al pedirle)" : ""));
     if (s === "sin-modelo") return nombre + ": ⚠ encendido pero SIN modelo cargado";
     if (s === "sin-respuesta") return nombre + ": ✗ no contesta (¿está abierto?)";
     return nombre + ": sin comprobar todavía";
   }
-  sb.textContent = linea("bionic", "LM Studio");
+  sb.textContent = linea("bionic", nombrePrograma("bionic"));
 }
 var cargandoModelo = false;
 var ESPERA_CARGA_MS = 2500;
@@ -2499,18 +2510,26 @@ async function cargarModeloLM(){
       clave = mejorModelo(lista0);
     }
     if (!clave){
-      registroAnadir("⚠ No he podido cargar el modelo: LM Studio no contesta o no tiene modelos en su biblioteca. Abre LM Studio y cárgalo a mano.");
+      registroAnadir("⚠ No he podido cargar el modelo: " + nombrePrograma("bionic") + " no contesta o no tiene modelos en su biblioteca. Abre " + nombrePrograma("bionic") + " y cárgalo a mano.");
       return;
     }
-    registroAnadir("⏏ Pido a LM Studio que cargue «" + clave + "» desde la Máquina…");
-    var cargas = [{ model: clave, ttl: 86400 }, { model: clave }];
-    for (var ci = 0; ci < cargas.length; ci++){
+    registroAnadir("⏏ Pido a " + nombrePrograma("bionic") + " que cargue «" + clave + "» desde la Máquina…");
+    if (programaMotor("bionic") === "ollama"){
+      /* v125: en Ollama, cargar es pedir una generación vacía con
+         keep_alive -1: el modelo sube y se queda fijo, sin descargarse. */
       try {
-        await fetch(origenMotor("bionic") + "/api/v1/models/load", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cargas[ci]) });
-      } catch (eC) {}
-      var yaEsta = false;
-      try { var lprev = await modelosDetallados("bionic"); yaEsta = lprev.some(function(m){ return m.cargado; }); } catch (eP) {}
-      if (yaEsta) break;
+        await fetch(origenMotor("bionic") + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: clave, prompt: "", keep_alive: -1 }) });
+      } catch (eG) {}
+    } else {
+      var cargas = [{ model: clave, ttl: 86400 }, { model: clave }];
+      for (var ci = 0; ci < cargas.length; ci++){
+        try {
+          await fetch(origenMotor("bionic") + "/api/v1/models/load", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cargas[ci]) });
+        } catch (eC) {}
+        var yaEsta = false;
+        try { var lprev = await modelosDetallados("bionic"); yaEsta = lprev.some(function(m){ return m.cargado; }); } catch (eP) {}
+        if (yaEsta) break;
+      }
     }
     var cargadoOk = false;
     for (var espera = 0; espera < 16 && !cargadoOk; espera++){
@@ -2520,12 +2539,14 @@ async function cargarModeloLM(){
       } catch (eL) {}
       if (!cargadoOk) await new Promise(function(res){ setTimeout(res, ESPERA_CARGA_MS); });
     }
-    if (cargadoOk) registroAnadir("✅ LM Studio ya tiene el modelo cargado: la Máquina sigue sola.");
-    else registroAnadir("⚠ LM Studio no ha cargado el modelo desde aquí (su versión puede no dejarlo por la red). Cárgalo a mano en LM Studio: Biblioteca → el modelo → cargar.");
+    if (cargadoOk) registroAnadir("✅ " + nombrePrograma("bionic") + " ya tiene el modelo cargado: la Máquina sigue sola.");
+    else registroAnadir(programaMotor("bionic") === "ollama"
+      ? "⚠ Ollama no ha cargado el modelo desde aquí. Ábrelo tú en la ventana de Ollama (un chat con ese modelo) y la Máquina lo detecta sola."
+      : "⚠ LM Studio no ha cargado el modelo desde aquí (su versión puede no dejarlo por la red). Cárgalo a mano en LM Studio: Biblioteca → el modelo → cargar.");
     await comprobarSaludMotores(true);
   } finally {
     cargandoModelo = false;
-    if (btn){ btn.disabled = false; btn.textContent = "⏏ Cargar el modelo en LM Studio"; }
+    if (btn){ btn.disabled = false; btn.textContent = "⏏ Cargar el modelo en " + nombrePrograma("bionic"); }
   }
 }
 function motorHaContestado(motor){
@@ -2533,7 +2554,7 @@ function motorHaContestado(motor){
   fallosMotorSeguidos[motor] = 0;
   if (motorCaido[motor]){
     motorCaido[motor] = false;
-    registroAnadir("✅ " + (motor === "bionic" ? "LM Studio" : "Ollama") + " vuelve a contestar: los carriles pueden seguir.");
+    registroAnadir("✅ " + (motor === "bionic" ? nombrePrograma(motor) : "Ollama") + " vuelve a contestar: los carriles pueden seguir.");
     setTimeout(function(){ try { lanzarCarriles(); } catch (eS) {} }, 300);
   }
 }
@@ -2546,7 +2567,7 @@ function motorHaFallado(motor, e){
   fallosMotorSeguidos[motor] = (fallosMotorSeguidos[motor] || 0) + 1;
   if (fallosMotorSeguidos[motor] >= 3 && !motorCaido[motor]){
     motorCaido[motor] = true;
-    registroAnadir("⛔ " + (motor === "bionic" ? "LM Studio" : "Ollama") + " no contesta (3 fallos seguidos): paro los carriles que lo necesitan, para que no den vueltas en balde. Mira que esté abierto, con el modelo cargado y el servidor encendido; cuando vuelva a contestar, la Máquina sigue sola.");
+    registroAnadir("⛔ " + (motor === "bionic" ? nombrePrograma(motor) : "Ollama") + " no contesta (3 fallos seguidos): paro los carriles que lo necesitan, para que no den vueltas en balde. Mira que esté abierto, con el modelo cargado y el servidor encendido; cuando vuelva a contestar, la Máquina sigue sola.");
   }
 }
 var controladores = { bionic: null, ollama: null };
@@ -2555,6 +2576,18 @@ function abortarMotor(motor){
 }
 function baseMotor(motor){ return (estado.motores[motor].base || "").replace(/\/+$/, ""); }
 function origenMotor(motor){ return baseMotor(motor).replace(/\/v1$/, ""); }
+/* v125 · EL PROGRAMA DEL MOTOR: el motor de siempre (clave «bionic»)
+   lo sirve LM Studio o Ollama, a elección de David en Motores. Los
+   estados guardados sin el campo se leen como «lmstudio». En Ollama el
+   juez es otro nombre de modelo en el mismo servidor: el diseño de la
+   v121 no cambia. */
+function programaMotor(motor){
+  if (motor !== "bionic") return "ollama";
+  return ((estado.motores.bionic || {}).programa || "lmstudio");
+}
+function nombrePrograma(motor){
+  return programaMotor(motor) === "ollama" ? "Ollama" : "LM Studio";
+}
 async function modelosDe(motor){
   var r = await fetch(baseMotor(motor) + "/models");
   if (!r.ok) throw new Error("HTTP " + r.status);
@@ -2564,7 +2597,9 @@ async function modelosDe(motor){
 /* La lista de modelos con, si el motor lo dice, cuál está CARGADO ahora. */
 async function modelosDetallados(motor){
   try {
-    if (motor === "bionic"){
+    /* v125: la rama la manda el programa que sirve al motor: en modo
+       Ollama se lee su propia lista (/api/tags) y sus cargados (/api/ps). */
+    if (motor !== "ollama" && programaMotor(motor) !== "ollama"){
       var r1 = await fetch(origenMotor(motor) + "/api/v1/models");
       if (r1.ok){
         var j1 = await r1.json();
@@ -2619,7 +2654,7 @@ async function resolverModelo(motor){
   if (!lista.length) throw new Error("El motor no tiene ningún modelo cargado.");
   var mejor = mejorModelo(lista);
   resolucionAuto[motor] = mejor;
-  registroAnadir("🤖 " + (motor === "bionic" ? "LM Studio" : "Ollama") + " en automático: uso «" + mejor + "», el mejor que funciona ahora.");
+  registroAnadir("🤖 " + (motor === "bionic" ? nombrePrograma(motor) : "Ollama") + " en automático: uso «" + mejor + "», el mejor que funciona ahora.");
   return mejor;
 }
 function rellenarSelectModelos(motor, lista){
@@ -2681,7 +2716,7 @@ function rellenarSelectModelos(motor, lista){
 async function comprobarMotores(){
   var partes = [];
   for (const motor of ["bionic"]) {
-    var nombre = motor === "bionic" ? "LM Studio" : "Ollama";
+    var nombre = motor === "bionic" ? nombrePrograma(motor) : "Ollama";
     try {
       var lista = await modelosDetallados(motor);
       rellenarSelectModelos(motor, lista);
@@ -2725,7 +2760,7 @@ async function chatLM(mensajes, maxTokens, opciones){
   trabajoPorMotor[motor] = { texto: pedir, desde: Date.now() };
   trabajoActual = trabajoPorMotor[motor];
   pintarCartelTrabajo();
-  registroAnadir("Pidiendo " + pedir + " a " + (motor === "bionic" ? "LM Studio" : "Ollama") + "…");
+  registroAnadir("Pidiendo " + pedir + " a " + (motor === "bionic" ? nombrePrograma(motor) : "Ollama") + "…");
   try {
     var modelo = modeloParaTarea(await resolverModelo(motor), motor, opciones);
     /* v96: los Qwen3 «piensan» en voz alta antes de responder y se comen
@@ -5052,7 +5087,7 @@ async function ejecutarCarril(carril, tareaForzada){
   var timeoutsCarril = 0;
   var fueCortado = false;
   var motor = MOTOR_CARRIL[carril];
-  registroAnadir("Carril " + carril + " (" + (motor === "bionic" ? "LM Studio" : "Ollama") + ") se pone a " + (tarea === "escribir" ? "ESCRIBIR" : "REVISAR") + ": " + cola.librosIds.length + " libro(s) en su lista.");
+  registroAnadir("Carril " + carril + " (" + (motor === "bionic" ? nombrePrograma(motor) : "Ollama") + ") se pone a " + (tarea === "escribir" ? "ESCRIBIR" : "REVISAR") + ": " + cola.librosIds.length + " libro(s) en su lista.");
   pintarCartelTrabajo();
   try {
     for (var bi = 0; bi < cola.librosIds.length; bi++){
@@ -7567,6 +7602,10 @@ function aplicarModoMotores(nuevoModo){
 }
 function pintarMotores(){
   pintarSaludMotores();
+  var selProg = $("m-bionic-programa");
+  if (selProg) selProg.value = programaMotor("bionic");
+  var btnCarga = $("btn-cargar-modelo");
+  if (btnCarga && !cargandoModelo) btnCarga.textContent = "⏏ Cargar el modelo en " + nombrePrograma("bionic");
   $("m-bionic-base").value = estado.motores.bionic.base;
   $("m-bionic-modelo").value = estado.motores.bionic.modelo;
   $("m-bionic-juez").value = estado.motores.bionic.modeloJuez || "";
@@ -7973,8 +8012,13 @@ function init(){
     estado.motores.bionic.base = $("m-bionic-base").value.trim();
     estado.motores.bionic.modelo = $("m-bionic-modelo").value.trim();
     estado.motores.bionic.modeloJuez = $("m-bionic-juez").value.trim();
+    var selProgG = $("m-bionic-programa");
+    estado.motores.bionic.programa = (selProgG && selProgG.value === "ollama") ? "ollama" : "lmstudio";
+    if (estado.motores.bionic.programa === "ollama" && /localhost:1234/.test(estado.motores.bionic.base)) estado.motores.bionic.base = "http://localhost:11434/v1";
+    if (estado.motores.bionic.programa === "lmstudio" && /localhost:11434/.test(estado.motores.bionic.base)) estado.motores.bionic.base = "http://localhost:1234/v1";
     estado.motores.modo = "unidos";
     guardarEstado();
+    pintarMotores();
     aviso($("mensaje-motores"), "ok", "<p><b>Motores guardados.</b></p>");
   });
   $("btn-cargar-modelo").addEventListener("click", function(){ cargarModeloLM(); });
