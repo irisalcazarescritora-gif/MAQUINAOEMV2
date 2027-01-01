@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v131-2027-01-01">
-<title>Máquina de escribir de Iris</title>
+<meta name="maquina-version" content="limpia-v134-2027-01-01">
+<title>IRIS</title>
 <link rel="manifest" href="manifest.json">
 <style>
   *{ box-sizing:border-box; }
@@ -117,7 +117,8 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v131</span></h1>
+  <h1>IRIS <span id="version-titulo">· v134</span></h1>
+  <p style="margin:2px 0 0;color:#5a5a5a">La máquina de escribir de Iris Alcázar</p>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -594,8 +595,8 @@
       <div id="mensaje-ideas"></div>
     </div>
     <div class="panel">
-      <h3>📦 Lo que iris trae cada semana</h3>
-      <p>La Máquina vive offline en tu ordenador, y el mundo se mueve. Para que no se quede vieja, cada semana te paso un archivo JSON en el chat con datos del mundo, ideas nuevas y lecciones de taller. Súbelo aquí y la Máquina lo aplica a todo lo que hace: escribir, revisar y pensar ideas.</p>
+      <h3>📦 Lo que iris trae cada día</h3>
+      <p>La Máquina vive offline en tu ordenador, y el mundo se mueve. Para que no se quede vieja, cada día te paso un archivo JSON en el chat con datos del mundo, ideas nuevas y lecciones de taller. Súbelo aquí y la Máquina lo aplica a todo lo que hace: escribir, revisar y pensar ideas.</p>
       <div id="ideas-paquete-actual"></div>
       <div class="fila"><label class="btn btn-principal" for="ideas-importar-paquete">📦 Subir el paquete de esta semana</label><input type="file" id="ideas-importar-paquete" accept=".json,application/json" style="display:none"></div>
       <p>Y al revés también: la Máquina aprende cosas de tus libros que iris no ve desde fuera. Descarga su vuelta y pásasela a iris en el chat; entra en su memoria y vuelve dentro del paquete del lunes.</p>
@@ -1156,6 +1157,8 @@ var SISTEMA_ESCRITORA = SISTEMA_BASE + "\n\n" + VOZ_IRIS + "\n\n" + VOZ_DAVID + 
    llevan el protocolo y la voz en ejemplos.
    ================================================================ */
 var EJEMPLOS_VOZ = "LA VOZ DE IRIS, EN EJEMPLOS (esto manda más que cualquier descripción de la voz: imita el pulso, el ritmo y la contención de estos trozos. No copies sus escenas, sus personajes ni sus frases, que son de libros que no existen: escribe los tuyos con esta misma respiración):\n\nEJEMPLO 1 — NARRACIÓN CON HUMOR SECO (la gracia está en la situación, contada muy en serio):\nEl parte de incidencias amaneció con tres líneas y las tres eran mentira a medias, que en esta casa es la forma corriente de la verdad. Don Severo decía que le habían robado el bastón. El bastón lo tenía yo, guardado en mi armario desde la noche anterior, porque a las once lo había usado para intentar abrir la puerta del botiquín a bastonazos, y un hombre de ochenta y seis años con un palo en la mano sigue siendo un hombre con un arma, aunque el palo tenga contera de goma. Se lo devolví sin decirle dónde había estado. Él lo miró como se mira a un perro que vuelve solo a casa: con sospecha y con cariño. —Que no se repita —me dijo. Era su manera de dar las gracias.\n\nEJEMPLO 2 — LO EXTRAÑO SENTADO A LA MESA (lo imposible se dice como quien dice que llueve, y nadie grita):\nLa vecina del tercero riega las plantas de una casa que no es la suya desde hace once años. La casa está vacía desde que murió la señora Aurelia, pero las plantas no lo saben, y ella tampoco quiere saberlo: sube los martes y los viernes con la regadera verde, abre con la llave que guarda en el bolsillo del delantal y habla bajito mientras riega, como se habla en las habitaciones donde alguien duerme la siesta. Ayer bajó con tierra en las manos y le pregunté si no le daba cosa. Me miró como se mira a quien pregunta si el mar no le da cosa a los peces. —Las plantas tienen sed igual —dijo—. Lo demás es problema de los papeles.\n\nEJEMPLO 3 — DIÁLOGO DENSO (se dice poco y se quiere decir mucho; lo que importa va por debajo):\n—Has adelgazado —dijo él, sin levantar la vista del periódico. Ella dejó la taza en el fregadero con un cuidado que no le ponía a nada desde hacía meses. —Será la ropa. —La ropa no adelgaza, Carmen. La ropa disimula, que es otra cosa. Tardó en contestar el rato exacto de enjuagar dos platos que ya estaban limpios. —Tú antes me mirabas cuando decías esas cosas. Él dobló el periódico por la mitad y luego en cuatro, con la precisión de quien ordena un cajón que no es el suyo. —Y tú antes te reías. —Me río —dijo ella—. Lo que pasa es que ahora me río en otro sitio.\n\nEJEMPLO 4 — EL DESTELLO (ironía fina: lo imposible contado como un trámite de la casa, y la frase corta que corta con cariño):\nLa muerte venía a casa los jueves, porque los jueves mi abuela hacía cocido y decía que a los muertos hay que darles de comer bien, o se quedan con hambre y vuelven. Se sentaba en la silla del rincón, la que cojeaba, y esperaba con las manos cruzadas sobre el mantel, muy educada, mientras la abuela le servía primero el caldo y después los garbanzos, sin preguntarle nunca cómo le iba: entre ellas había confianza, pero también había límites. Yo la miraba desde la puerta, con el plato en la mano. —Siéntate —decía la abuela—, que se te enfría. La muerte comía despacio y dejaba siempre el plato limpio. Era de buena crianza.\n\nEJEMPLO 5 — DIÁLOGO LARGO QUE SE SOSTIENE (dos personas, una habitación, y cada réplica mueve la relación un paso; nadie dice lo que de verdad está diciendo):\n—El reloj de pared me lo quedo yo —dijo Marta, sin mirarlo siquiera, metiendo platos en una caja—. Total, tú nunca miras la hora. —Yo no miro la hora porque en mi casa la hora la pone el tren, que pasa a las siete y a las diez y me ordena el día mejor que tu madre con su reloj de cocina. —Mi madre. —Nuestra madre, perdona. El reloj es de las dos, como la casa, como todo. —La casa la he cuidado yo siete años, Lucía. Tú venías en Navidad con los turrones y las opiniones. —Y tú te quedabas el resto del año con la casa, con el jardín y con ella. Cada una se quedó lo suyo: no me vengas ahora con la factura. Marta envolvió el reloj en un trapo de cocina, despacio, como se envuelve a un niño que duerme. —Llévatelo —dijo—. A ver si en tu piso el tiempo también te obedece.\n\nEJEMPLO 6 — ACCIÓN (cuando el cuerpo corre, las frases se acortan; cuando se para, vuelven a respirar):\nLa maleta pesaba como un muerto chico. Elena bajó las escaleras de dos en dos, con la correa entre los dientes y el bolso golpeándole la cadera, y el portal se le hizo largo como un túnel de feria. La calle. El autobús ya cerraba la puerta delantera. Corrió. El conductor la vio por el espejo —debió de verle la cara, o la maleta, o las dos cosas— y la puerta se abrió otra vez con su suspiro de fuelle viejo. Se dejó caer en el primer asiento, con el corazón en la garganta y la risa tonta de quien ha ganado una carrera que nadie más sabía que se corría. Fuera, la ciudad seguía a su paso de siempre, tan tranquila.\n\nEJEMPLO 7 — EL CIERRE DE UN LIBRO (la última página no resume nada: baja la tapa con una imagen y una frase que se queda sonando):\nDevolvió el paraguas un martes de abril, aunque llevaba cerrado desde noviembre y la tienda de la esquina ya no era una tienda, sino una persiana con un cartel de traspaso escrito a mano. Lo dejó apoyado en la puerta, con una nota sujeta con la goma: «Gracias. Ya no llueve como antes». No firmó. Algunas cosas, para que sean verdad del todo, no necesitan nombre.";
+
+var EJEMPLOS_MANO_IRIS = "MI MANO DE VERDAD, EN PAREJAS (esto vale más que cualquier ejemplo inventado: son trozos de los libros de Loli ya publicados, tal como estaban y tal como los dejé yo, iris, al corregirlos en la pasada de humor. Aprende el gesto y aplícalo con palabras tuyas: NO copies estas frases en ningún libro, que ya están publicadas y repetirlas sería copiarme a mí misma):\n\nPAREJA 1 — LA FRASE CORTA QUE SE PLANTA AL FINAL (el texto ya funcionaba; la última frase lo clava):\nANTES: —Sobreviviremos al turno —dijo Loli, más para sí que para ellos—. Pero voy a necesitar las pipas de mi oficina. Las sin sal. Muchas.\nDESPUÉS: —Sobreviviremos al turno —dijo Loli, más para sí que para ellos—. Pero voy a necesitar las pipas de mi oficina. Las sin sal. Muchas. Las contaba como quien cuenta munición.\n\nPAREJA 2 — LOLI REMATANDO EN DIÁLOGO (la burocracia de la casa como humor: todo se apunta en un parte):\nANTES: —La paz de esta casa cuesta una maceta de barro —dijo Loli—. Barata, para lo que suele costar.\nDESPUÉS: —La paz de esta casa cuesta una maceta de barro —dijo Loli—. Barata, para lo que suele costar. Apúntalo en el parte, Maribel: gasto de guerra, una maceta.\n\nPAREJA 3 — LA FRASE CORTA EN MITAD DEL PÁRRAFO (entre dos frases largas, una seca que cambia el aire):\nANTES: Loli siguió hacia el patio. Necesitaba ver las cabezas contadas y un minuto de silencio, en ese orden.\nDESPUÉS: Loli siguió hacia el patio. Necesitaba ver las cabezas contadas y un minuto de silencio, en ese orden. El silencio no estaba en el inventario.\n\nPAREJA 4 — EL CHISTE EN DOS TIEMPOS (se anuncia en serio y se cobra dos frases después):\nANTES: …la que quedaba marcada si alguien la forzaba. Prueba, como en las películas, pero de verdad.\nDESPUÉS: …la que quedaba marcada si alguien la forzaba. Prueba, como en las películas, pero de verdad. Si alguien preguntaba, hacíamos lazos. Hicimos muchos lazos: la boda iba a parecer una mercería.\n\nPAREJA 5 — EL PERSONAJE POR SU MANÍA (sin un solo adjetivo: Maribel queda definida por lo que hace dos veces):\nANTES: …y mi reserva de emergencia, que es sagrada y todo el mundo lo sabe.\nDESPUÉS: …y mi reserva de emergencia, que es sagrada y todo el mundo lo sabe. Sagrada de verdad: ni Maribel la toca, y Maribel lo toca todo dos veces, una para saber y otra para confirmar.\n\nPAREJA 6 — EL REMATE COSIDO AL FINAL DE LA FRASE (no se toca nada de lo anterior; la gracia va en la cola):\nANTES: La tele de la sala se quedó en negro justo cuando saludó a la primera fila —esa tele tiene más años que don Benito y menos mantenimiento— y tres residentes se santiguaron.\nDESPUÉS: La tele de la sala se quedó en negro justo cuando saludó a la primera fila —esa tele tiene más años que don Benito y menos mantenimiento— y tres residentes se santiguaron con una sincronía que ya quisiera la gimnasia suave.\n\nPAREJA 7 — EL GAG CONTADO MUY EN SERIO (contar churros como quien pasa lista, y la frase corta que asiente):\nANTES: A media mañana, churros que nadie había pedido: la churrera del barrio debía un favor y los favores se cobran en caliente. El salón entero se levantó a la vez.\nDESPUÉS: A media mañana, churros que nadie había pedido: la churrera del barrio debía un favor y los favores se cobran en caliente. El salón entero se levantó a la vez. Hilario contó a la gente y luego los churros, dos veces, y asintió: cabía.\n\nPAREJA 8 — LA EXPECTATIVA Y EL CORTE (se levanta la escena y la frase corta la baja a tierra):\nANTES: A mí me tocó el reintegro de la participación de Maribel, cinco euros que no eran míos con un número que tampoco.\nDESPUÉS: A mí me tocó el reintegro de la participación de Maribel, cinco euros que no eran míos con un número que tampoco. La casa entera me miró como si me hubiera tocado el gordo. Eran cinco euros.";
 var PROTOCOLO_IRIS = "EL PROTOCOLO DE IRIS PARA CREAR (así monto yo un libro; manda en todas las fases de creación, por debajo del canon del libro y por encima de cualquier costumbre del género):\n- PRIMERO EL CONFLICTO: quién quiere qué, qué se lo impide y qué pierde si no lo consigue. Si una fase no deja eso más claro que antes, la fase ha fallado.\n- LA PREMISA ES UNA PREGUNTA QUE DUELE: el protagonista elige entre dos pérdidas y paga un precio gane o pierda. Si puede resolverlo sin cambiar, todavía no hay novela.\n- LOS PERSONAJES SE CONOCEN POR LO QUE DECIDEN BAJO PRESIÓN: su mayor virtud y su defecto fatal son la misma moneda, y cada uno lleva una máscara que se le cae cuando cree que nadie mira.\n- EL MUNDO TIENE REGLAS Y PRECIO: lo que permite y lo que cobra queda entero en la biblia, aunque el lector solo vea lo que cada escena necesita.\n- NADA DE VOLCAR INFORMACIÓN: cada dato entra cuando la escena lo necesita, por la acción o por el diálogo. La investigación sirve a las escenas, nunca al revés.\n- LA ESCALETA ES UNA MÁQUINA DE CAMBIOS: cada capítulo mueve el poder, la información o una relación, y cierra con un gancho concreto, con nombre y objeto. La escena que se puede quitar sin que falte nada, fuera.\n- LO QUE SE SIEMBRA SE COBRA: ningún giro, objeto ni secreto del final aparece si no se plantó antes, a la vista del lector.";
 var CRITERIO_SINOPSIS_IRIS = "LA SINOPSIS, COMO LA ESCRIBO YO (iris): abre con el conflicto y con un detalle concreto que solo este libro tiene, nunca con el mundo ni con la biografía del protagonista. Nombra lo que el protagonista se juega y la pregunta que el lector se lleva a casa. Del final no se cuenta nada: se insinúa el precio, no el desenlace. Cierra con una frase corta que deje la puerta abierta. Nada de adjetivos de folleto («apasionante», «inolvidable», «trepidante»): si una frase podría ir en la sinopsis de cualquier otro libro, fuera.";
 var CRITERIO_CARATULA_IRIS = "- EL MOMENTO, NO EL RESUMEN (así la pienso yo, iris): la escena sale de UN momento concreto del libro —el objeto, el gesto, el casi—, no de todo el argumento dibujado a la vez. Una portada es una pregunta, no un resumen.\n- LA PRUEBA DEL SELLO: imagina la portada a tamaño de sello, entre cien portadas. Si no se entienden el género y la emoción en un segundo, la escena sobra por bonita que sea: un foco, un contraste, una emoción.\n- QUE PIQUE: antes de dar la escena por buena, contesta qué haría parar el dedo a quien pasa la lista de Amazon. Si la respuesta es solo «es bonita», no basta: tiene que dar ganas de abrir el libro para terminar lo que la portada empieza.";
@@ -3040,6 +3043,7 @@ function encargoCapitulo(l, indice){
   partes.push(bloqueErroresHumanos());
   if (l.prueba) partes.push("PÁGINAS DE PRUEBA DE TONO (la voz aprobada de este libro: escribe con este mismo tono y ritmo):\n" + l.prueba);
   partes.push(EJEMPLOS_VOZ);
+  partes.push(EJEMPLOS_MANO_IRIS);
   partes.push("ANTES DE ENTREGAR EL CAPÍTULO, PÁSATE ESTA GUÍA ENTERA SOBRE LO QUE HAS ESCRITO Y CORRIGE LO QUE CACE, SIN CONTARLO NI EXPLICARLO:\n" + GUIA_8_PASOS);
   partes.push(PROFESOR_CAPITULO + (indice === 0 ? "\n\n" + PROFESOR_INICIO : ""));
   partes.push("CANON QUE MANDA:\nBIBLIA:\n" + (l.biblia || "") + "\n\nESCALETA:\n" + (l.escaleta || "") + (l.cronologia ? "\n\nCRONOLOGÍA:\n" + l.cronologia : ""));
@@ -3440,9 +3444,11 @@ async function generarLecturaCorrida(l){
       ], 1024, { juez: true, motor: "bionic", temperatura: 0.35, pedir: "la lectura corrida de «" + (l.titulo || "Sin título") + "»" });
     };
     for (var i = 0; i < actos.length; i++){
+      var textoEnorme = (actos[i].textoEntero || "").slice(0, 90000);
       var textoGrande = (actos[i].textoEntero || "").slice(0, 42000);
       var resp = null;
-      if (textoGrande.length > actos[i].texto.length + 500){ try { resp = await pedirActo(actos[i], textoGrande); } catch (eG) { resp = null; } }
+      if (textoEnorme.length > textoGrande.length + 500){ try { resp = await pedirActo(actos[i], textoEnorme); } catch (eE) { resp = null; } }
+      if (!resp && textoGrande.length > actos[i].texto.length + 500){ try { resp = await pedirActo(actos[i], textoGrande); } catch (eG) { resp = null; } }
       if (!resp){ try { resp = await pedirActo(actos[i], actos[i].texto.slice(0, 15000)); } catch (eP) { resp = null; } }
       if (resp) notas.push(actos[i].nombre + ":\n" + String(resp).trim());
     }
@@ -3513,6 +3519,7 @@ async function segundaMano(l, indice, motor){
   var aplicarMed = function(m){
     cap.nota = m.nota; cap.olor = m.olor; cap.senales = m.senales || "";
     if (typeof m.aburrimiento === "number") cap.aburrimiento = m.aburrimiento;
+    if (typeof m.filo === "number") cap.filo = m.filo;
     if (typeof m.dispersion === "number") cap.dispersion = m.dispersion;
     if (typeof m.sinCambio === "boolean") cap.sinCambio = m.sinCambio;
     if (m.cambio) cap.cambio = m.cambio;
@@ -4004,7 +4011,10 @@ function parsearRevision(texto){
   var cambio = null;
   var mC = t.match(/CAMBIO:\s*(.+)/i);
   if (mC) cambio = mC[1].trim().slice(0, 140);
-  return { nota: nota, olor: olor, revisado: revisado, senales: senales, aburrimiento: aburrimiento, cambio: cambio };
+  var filo = null;
+  var mF = t.match(/FILO:\s*([0-9]+(?:[.,]\d+)?)/i);
+  if (mF) filo = Math.max(0, Math.min(10, parseFloat(mF[1].replace(",", "."))));
+  return { nota: nota, olor: olor, revisado: revisado, senales: senales, aburrimiento: aburrimiento, cambio: cambio, filo: filo };
 }
 function parsearCorrector(texto){
   var t = String(texto || "");
@@ -4083,7 +4093,7 @@ async function pasadaTransformarCapitulo(l, indice, motor){
   try {
     resp = await chatLM([
       { role: "system", content: SISTEMA_ESCRITORA },
-      { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + bloqueErroresHumanos() + "\n\n" + EJEMPLOS_VOZ + "\n\nLA ORDEN DE DAVID PARA ESTE LIBRO:\n«" + l.transformarOrden + "»\n\nTAREA: aplica la orden de David a este capítulo SIN reescribirlo. Devuélvelo CASI PALABRA POR PALABRA, idéntico al original, tocando SOLO los momentos concretos donde entra la orden: una réplica, una reacción, un detalle, un remate. Como mucho puede cambiar una frase de cada cinco; todas las demás quedan exactamente iguales, en el mismo orden y con las mismas palabras. Los hechos, los personajes, los nombres y lo que pasa en cada escena no se tocan, y el tamaño queda parecido (no lo acortes). Si un trozo ya cumple la orden o ya funciona, no lo toques. Devuelve SOLO el capítulo, entre estas dos líneas exactas:\n=== CAPÍTULO REESCRIBIDO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
+      { role: "user", content: "CONTEXTO DEL LIBRO\n" + fichaLibro(l) + "\n\n" + bloqueTaller(l) + "\n\n" + bloqueConstitucion() + bloqueErroresHumanos() + "\n\n" + EJEMPLOS_VOZ + "\n\n" + EJEMPLOS_MANO_IRIS + "\n\nLA ORDEN DE DAVID PARA ESTE LIBRO:\n«" + l.transformarOrden + "»\n\nTAREA: aplica la orden de David a este capítulo SIN reescribirlo. Devuélvelo CASI PALABRA POR PALABRA, idéntico al original, tocando SOLO los momentos concretos donde entra la orden: una réplica, una reacción, un detalle, un remate. Como mucho puede cambiar una frase de cada cinco; todas las demás quedan exactamente iguales, en el mismo orden y con las mismas palabras. Los hechos, los personajes, los nombres y lo que pasa en cada escena no se tocan, y el tamaño queda parecido (no lo acortes). Si un trozo ya cumple la orden o ya funciona, no lo toques. Devuelve SOLO el capítulo, entre estas dos líneas exactas:\n=== CAPÍTULO REESCRIBIDO ===\n(el capítulo entero, reescrito)\n=== FIN ===\n\nEL CAPÍTULO:\n" + cap.texto }
     ], 8192, { motor: motor, temperatura: 0.5, pedir: "la transformación del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»" });
   } catch (eT) {
     registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "»: la transformación ha fallado (" + (eT && eT.message ? eT.message : "error") + "); lo dejo como estaba y lo reintento en la siguiente pasada.");
@@ -4199,7 +4209,7 @@ function encargoMetodoIris(l, indice){
     (buclesDelCapitulo(l, indice) ? "\n\n" + buclesDelCapitulo(l, indice) : "") +
     (planDelCapitulo(l, indice) ? "\n\n" + planDelCapitulo(l, indice) : "") +
     "\n\n" + bloqueConstitucion() + bloqueErroresHumanos() +
-    "\n\n" + EJEMPLOS_VOZ + "\n\n=== CAPÍTULO A REVISAR (" + f.singular + " " + (indice + 1) + ") ===\n" + cap.texto +
+    "\n\n" + EJEMPLOS_VOZ + "\n\n" + EJEMPLOS_MANO_IRIS + "\n\n=== CAPÍTULO A REVISAR (" + f.singular + " " + (indice + 1) + ") ===\n" + cap.texto +
     "\n\nTAREA — EL MÉTODO IRIS: UNA SOLA PASADA QUE MIDE, SEÑALA Y ARREGLA.\n\n" +
     textoTarea("__lector0", DEF_LECTOR0, l, indice) +
     "\n\nY A LA VEZ, EL CORRECTOR:\n" + textoTarea("__corrector", DEF_CORRECTOR, l, indice) +
@@ -4220,12 +4230,12 @@ function encargoMetodoIris(l, indice){
    ================================================================ */
 var mapaIntentadoCalidad = {};
 async function medirConfirmado(l, indice, motor){
-  var notas = [], olores = [], senales = "", aburrimientos = [], cambios = [];
+  var notas = [], olores = [], senales = "", aburrimientos = [], cambios = [], filos = [];
   for (var k = 0; k < 3; k++){
     if (k > 0 && motorCaido[motor]) break;
     try {
       var r = await medirSoloLector0(l, indice, motor, k);
-      if (typeof r.nota === "number"){ notas.push(r.nota); if (typeof r.olor === "number") olores.push(r.olor); if (typeof r.aburrimiento === "number") aburrimientos.push(r.aburrimiento); if (r.cambio) cambios.push(r.cambio); if (!senales && r.senales) senales = r.senales; }
+      if (typeof r.nota === "number"){ notas.push(r.nota); if (typeof r.olor === "number") olores.push(r.olor); if (typeof r.aburrimiento === "number") aburrimientos.push(r.aburrimiento); if (typeof r.filo === "number") filos.push(r.filo); if (r.cambio) cambios.push(r.cambio); if (!senales && r.senales) senales = r.senales; }
     } catch (eM) {
       /* v96: si el motor agoto el tiempo, insistir dos veces mas solo
          quema mas tiempo: se devuelve lo que haya (o nada) y el
@@ -4236,7 +4246,7 @@ async function medirConfirmado(l, indice, motor){
   if (!notas.length) return null;
   var nadas = cambios.filter(function(x){ return /^(nada|ninguno|ningún|no cambia)/i.test(x); }).length;
   var primerCambio = cambios.filter(function(x){ return !/^(nada|ninguno|ningún|no cambia)/i.test(x); })[0] || cambios[0] || null;
-  return { nota: mediana(notas), olor: olores.length ? Math.round(mediana(olores)) : null, senales: senales, aburrimiento: aburrimientos.length ? mediana(aburrimientos) : null, dispersion: notas.length ? Math.round((Math.max.apply(null, notas) - Math.min.apply(null, notas)) * 10) / 10 : 0, cambio: primerCambio, sinCambio: nadas >= 2, n: notas.length };
+  return { nota: mediana(notas), olor: olores.length ? Math.round(mediana(olores)) : null, senales: senales, aburrimiento: aburrimientos.length ? mediana(aburrimientos) : null, dispersion: notas.length ? Math.round((Math.max.apply(null, notas) - Math.min.apply(null, notas)) * 10) / 10 : 0, cambio: primerCambio, sinCambio: nadas >= 2, filo: filos.length ? mediana(filos) : null, n: notas.length };
 }
 async function pasadaCorrectorSolo(l, indice, motor){
   var cap = l.capitulos[indice];
@@ -4259,12 +4269,15 @@ function encargoArregloCalidad(l, indice, senales){
     anterior = "\n\nFINAL DEL CAPÍTULO ANTERIOR (para la continuidad):\n" + String(l.capitulos[indice - 1].texto).slice(-800);
   }
   var mapa = l.mapaCoherencia ? "\n\nMAPA DE COHERENCIA DEL LIBRO (lo que no hay que romper, y lo que ya cojea):\n" + String(l.mapaCoherencia).slice(0, 1500) : "";
+  var mv134 = medidasDeVozCapitulo(cap.texto);
+  var vozNum134 = mv134 ? "\n\nLA VOZ DE ESTE CAPÍTULO, EN NÚMEROS (medido por el programa, sin IA): frase media de " + mv134.media + " palabras (la medida de la casa: de 20 a 27); frases cortas, de seis palabras o menos: el " + mv134.cortasPct + " % (la casa: una de cada 8-10, el 10-12 %); exclamaciones: " + mv134.exclamaciones + " (la casa: casi ninguna). Si tu media sale corta, cose frases con comas en vez de cortarlas; si faltan cortas, planta una donde el texto respire; si sobran exclamaciones, quítalas." : "";
+  var filo134 = (typeof cap.filo === "number" && cap.filo <= 4) ? "\n\nA ESTE CAPÍTULO LE FALTA FILO (las lectoras le dan " + cap.filo + "/10): busca UN golpe más —una frase que se atreva, un remate seco, un detalle que muerda— sin forzar, sin chistes pegados y sin tocar el canon. Un golpe bien puesto vale más que cinco tibios." : "";
   return "CONTEXTO DEL LIBRO\n" + fichaLibro(l) +
     "\n\nBIBLIA:\n" + (l.biblia || "").slice(0, 2000) +
     "\n\nESCALETA:\n" + (l.escaleta || "").slice(0, 2000) +
     mapa + anterior +
     "\n\n" + bloqueConstitucion() + bloqueErroresHumanos() +
-    (buclesDelCapitulo(l, indice) ? "\n\n" + buclesDelCapitulo(l, indice) : "") + (planDelCapitulo(l, indice) ? "\n\n" + planDelCapitulo(l, indice) : "") + (lineaEscaleta(l, indice) ? "\n\nLA LÍNEA DE ESCALETA DE ESTE CAPÍTULO (comprueba que el capítulo la cumple: si la ignora, el arreglo tiene que llevarlo a su línea sin romper el canon):\n" + lineaEscaleta(l, indice) : "") + "\n\n" + EJEMPLOS_VOZ + "\n\n=== CAPÍTULO A ARREGLAR (" + f.singular + " " + (indice + 1) + ") ===\n" + cap.texto +
+    (buclesDelCapitulo(l, indice) ? "\n\n" + buclesDelCapitulo(l, indice) : "") + (planDelCapitulo(l, indice) ? "\n\n" + planDelCapitulo(l, indice) : "") + (lineaEscaleta(l, indice) ? "\n\nLA LÍNEA DE ESCALETA DE ESTE CAPÍTULO (comprueba que el capítulo la cumple: si la ignora, el arreglo tiene que llevarlo a su línea sin romper el canon):\n" + lineaEscaleta(l, indice) : "") + "\n\n" + EJEMPLOS_VOZ + "\n\n" + EJEMPLOS_MANO_IRIS + "\n\n=== CAPÍTULO A ARREGLAR (" + f.singular + " " + (indice + 1) + ") ===\n" + cap.texto + vozNum134 + filo134 +
     "\n\nTAREA — EL ARREGLO, como lo haría iris: este capítulo ha salido flojo en el Lector 0" + (senales ? " (señales: " + senales + ")" : "") + ". Arréglalo con cirugía:\n" +
     "- Los hechos, la trama, las escenas, los nombres y el canon NO se tocan.\n" +
     "- Cambia como máximo UNA frase de cada cinco, y solo donde quite olor a IA, despierte una escena dormida o dé fuerza al cierre.\n" +
@@ -4289,7 +4302,7 @@ async function pasadaRevisionCalidad(l, indice, motor){
       registroAnadir("La medición del capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» ha fallado: el motor no ha contestado. Lo dejo sin marcar, para otro momento.");
       return;
     }
-    cap.nota = med.nota; cap.olor = med.olor; if (med.senales) cap.senales = med.senales; if (typeof med.aburrimiento === "number") cap.aburrimiento = med.aburrimiento; if (typeof med.dispersion === "number") cap.dispersion = med.dispersion; if (typeof med.sinCambio === "boolean") cap.sinCambio = med.sinCambio; if (med.cambio) cap.cambio = med.cambio;
+    cap.nota = med.nota; cap.olor = med.olor; if (med.senales) cap.senales = med.senales; if (typeof med.aburrimiento === "number") cap.aburrimiento = med.aburrimiento; if (typeof med.filo === "number") cap.filo = med.filo; if (typeof med.dispersion === "number") cap.dispersion = med.dispersion; if (typeof med.sinCambio === "boolean") cap.sinCambio = med.sinCambio; if (med.cambio) cap.cambio = med.cambio;
     cap.hashMedido = hashTexto(cap.texto);
     guardarEstado();
     registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» (calidad máxima, ronda " + ronda + "): Lector 0 confirmado " + fmtNota(cap.nota) + "/5, olor " + (typeof cap.olor === "number" ? Math.round(cap.olor) : "?") + "/100 (" + med.n + " mediciones).");
@@ -4392,7 +4405,8 @@ async function medirSoloLector0(l, indice, motor, juez){
     textoTarea("__lector0", DEF_LECTOR0, l, indice) + ANCLAS_LECTOR0 + (typeof juez === "number" ? "\n\nJUEZ DE ESTA MEDICIÓN — " + JUECES_LECTOR0[juez % JUECES_LECTOR0.length] : "") +
     "\nLA EXCEPCIÓN QUE FUNCIONA: si una escena rompe una regla de la casa de forma deliberada y funciona — la frase que no corta porque la confesión lo pide, el resumen que sí tocaba — no la castigues por la regla: castiga solo lo que no funciona." +
     "\nABURRIMIENTO: de 0 a 10, el punto en que una lectora real deja el capítulo en la mesilla: 0 es «no puede parar de leer» y 10 es «lo deja en la página dos». Se mide aparte de la nota: un capítulo puede estar bien escrito y aburrir, y eso también es un fallo." +
-    "\n\nResponde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nABURRIMIENTO: Z/10\nCAMBIO: qué ha cambiado al final del capítulo (poder, información o una relación); si no cambia nada, escribe solo «NADA»";
+    "\nFILO: de 0 a 10, cuánto muerde el capítulo: el humor con filo, la frase que se atreve, el riesgo bien puesto. 0 es inofensivo y plano; 10, cada página tiene un golpe. Se mide aparte de la nota y del aburrimiento: un capítulo puede estar bien escrito, no aburrir y aun así no tener ningún filo." +
+    "\n\nResponde EXACTAMENTE con este formato:\nNOTA: X/5\nOLOR: Y/100\nSEÑALES: las señales de IA que encuentres, en una línea (o «ninguna»)\nABURRIMIENTO: Z/10\nFILO: W/10\nCAMBIO: qué ha cambiado al final del capítulo (poder, información o una relación); si no cambia nada, escribe solo «NADA»";
   var resp = await chatLM([
     { role: "system", content: SISTEMA_BASE },
     { role: "user", content: encargo }
@@ -4599,12 +4613,28 @@ function presenciasLibro(l){
   });
   return { total: caps.length, lista: lista };
 }
+/* v134 · La voz de un capítulo, en números y sin IA: frase media,
+   porcentaje de frases cortas y exclamaciones, con el mismo corte de
+   frases que usa la radiografía. Los números concretos son lo único
+   que un motor pequeño sigue de verdad: no «escribe con frases más
+   largas», sino «tu media es 11 y la de la casa es 20-27». */
+function medidasDeVozCapitulo(texto){
+  var t = String(texto || "");
+  if (!t.trim()) return null;
+  var frases = t.split(/[.!?…]+/).map(function(f){ return f.trim(); }).filter(function(f){ return f; });
+  if (frases.length < 5) return null;
+  var pal = 0, cortas = 0;
+  frases.forEach(function(f){ var n = palabras(f); pal += n; if (n <= 6) cortas++; });
+  return { frases: frases.length, media: Math.round((pal / frases.length) * 10) / 10, cortasPct: Math.round(cortas / frases.length * 100), exclamaciones: (t.match(/!/g) || []).length };
+}
 function radiografiaTexto(l){
   var r = radiografiaLibro(l);
   if (!r.capitulos) return "(El libro aún no tiene capítulos escritos.)";
   var lineas = [];
   lineas.push("Capítulos escritos: " + r.capitulos + " · Palabras: " + fmtNum(r.palabras) + " · Media por capítulo: " + fmtNum(Math.round(r.palabras / r.capitulos)) + " (el más corto, el " + r.corto.n + " con " + fmtNum(r.corto.p) + "; el más largo, el " + r.largo.n + " con " + fmtNum(r.largo.p) + ").");
   lineas.push("Frase media: " + r.fraseMedia + " palabras por frase (la medida de la casa: base de 20 a 27, con frases cortas que cortan).");
+  var conFilo134 = (l.capitulos || []).filter(function(c){ return typeof c.filo === "number"; });
+  if (conFilo134.length) lineas.push("Filo medio de los capítulos medidos: " + (Math.round(conFilo134.reduce(function(a, c){ return a + c.filo; }, 0) / conFilo134.length * 10) / 10) + "/10 (con filo de 4 o menos: " + conFilo134.filter(function(c){ return c.filo <= 4; }).length + ").");
   lineas.push(r.sinCorta.length ? "Capítulos SIN ni una frase corta (de 6 palabras o menos) que corte: " + r.sinCorta.join(", ") + "." : "Todos los capítulos tienen frases cortas que cortan.");
   lineas.push("Diálogo: aproximadamente el " + r.dialogoPct + "% del texto.");
   lineas.push(r.inicios.length ? "Inicios de capítulo que se repiten: " + r.inicios.map(function(x){ return "«" + x.w + "» abre " + x.n; }).join(" · ") + "." : "Ningún inicio de capítulo se repite de más.");
@@ -4843,7 +4873,7 @@ async function generarPlanReparacion(l){
   var flojos = [];
   (l.capitulos || []).forEach(function(c, i){
     if (!palabras(c.texto)) return;
-    var mal = capituloFlojo(c) || !!c.marcadoMetodo || (typeof c.aburrimiento === "number" && c.aburrimiento >= 7);
+    var mal = capituloFlojo(c) || !!c.marcadoMetodo || (typeof c.aburrimiento === "number" && c.aburrimiento >= 7) || (typeof c.filo === "number" && c.filo <= 4);
     if (mal) flojos.push("Capítulo " + (i + 1) + " («" + (c.titulo || "") + "»): nota " + (typeof c.nota === "number" ? c.nota : "?") + "/5, olor " + (typeof c.olor === "number" ? c.olor : "?") + "/100" + (typeof c.aburrimiento === "number" ? ", aburrimiento " + c.aburrimiento + "/10" : "") + (c.marcadoMetodo ? ", marcado: " + c.marcadoMetodo : ""));
   });
   (l.capitulos || []).forEach(function(c, i){
