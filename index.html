@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v128-2027-01-01">
+<meta name="maquina-version" content="limpia-v131-2027-01-01">
 <title>Máquina de escribir de Iris</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -104,6 +104,7 @@
   .vitrina-tapa{ cursor:pointer; text-align:center; }
   .vitrina-tapa:hover .cubierta, .vitrina-tapa:focus .cubierta{ outline:2px solid #6d4fc2; }
   .tarjeta-titulo{ font-weight:600; font-size:.92rem; margin:6px 0 0; overflow-wrap:anywhere; }
+  .tarjeta-medias{ font-size:.82rem; color:#5a5a5a; margin:2px 0 0; }
   .chat-msg{ border:1px solid #e0e0d9; border-radius:12px; padding:10px 14px; margin:8px 0; background:#ffffff; white-space:pre-wrap; overflow-wrap:anywhere; }
   .chat-msg.david{ background:#ece5f8; border-color:#d6c8f2; }
   .chat-msg .quien{ font-weight:700; font-size:.85rem; margin-bottom:4px; }
@@ -116,7 +117,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v128</span></h1>
+  <h1>✒ Máquina de escribir de Iris <span id="version-titulo">· v131</span></h1>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
   <p id="cartel-trabajo" style="font-size:1.2rem;font-weight:700;border:3px solid #111;border-radius:10px;padding:10px 14px;margin:8px 0;">⚪ En espera: ahora no hay nada en marcha.</p>
@@ -672,6 +673,7 @@
 <aside id="panel-trabajo" aria-label="Informe de trabajo en vivo">
   <h2 style="margin-top:0">📊 La Máquina, en vivo</h2>
   <p id="pt-ahora-a"><b>Motor:</b> —</p>
+  <p id="pt-libro-actual"></p>
   <h3>✒ Escribir</h3>
   <p id="pt-escribir">—</p>
   <div class="barra"><div id="pt-barra-escribir"></div></div>
@@ -1634,6 +1636,16 @@ function termometroLibros(libros){
   out.sort(function(a, b){ return (b.olor - a.olor) || (a.nota - b.nota); });
   return out.filter(function(x){ return x.olor >= 40 || x.nota < 3.5; });
 }
+/* v130 · Las medias de UN libro para su tarjeta de la Biblioteca:
+   nota media y olor medio de sus capítulos ya medidos. */
+function mediasDelLibro(l){
+  var medidos = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0 && typeof c.nota === "number"; });
+  if (!medidos.length) return null;
+  var nM = medidos.reduce(function(a, c){ return a + c.nota; }, 0) / medidos.length;
+  var conOlor = medidos.filter(function(c){ return typeof c.olor === "number"; });
+  var oM = conOlor.length ? Math.round(conOlor.reduce(function(a, c){ return a + c.olor; }, 0) / conOlor.length) : null;
+  return { nota: Math.round(nM * 10) / 10, olor: oM, caps: medidos.length };
+}
 function pintarReporte(){
   var z = $("registro-reporte");
   if (!z || !estado) return;
@@ -1726,6 +1738,15 @@ function fmtDuracion(ms){
   var m = Math.floor(s / 60);
   return m > 0 ? (m + " min " + (s % 60) + " s") : (s + " s");
 }
+function fmtDuracionLarga(ms){
+  var min = Math.round((ms || 0) / 60000);
+  if (min < 60) return min + " min";
+  var h = Math.floor(min / 60), m = min % 60;
+  if (h < 24) return h + " h" + (m ? " " + m + " min" : "");
+  var hTot = Math.round(min / 60);
+  var d = Math.floor(hTot / 24), hr = hTot % 24;
+  return d + (d === 1 ? " día" : " días") + (hr ? " " + hr + " h" : "");
+}
 /* ---------- El informe en vivo (el lateral) ---------- */
 var sesion = { capsEscritos: 0, palabrasEscritas: 0, capsRevisados: 0, palabrasRevisadas: 0, tokens: 0, tokensDelMotor: false, inicio: null };
 var tareaCont = null;
@@ -1743,6 +1764,7 @@ function estadisticasBiblioteca(){
   if (statsBiblio126 && firma === firmaBiblio126) return statsBiblio126;
   var palabrasTotales = 0, capsConTexto = 0, librosConTexto = 0;
   var termEscritos = 0, palabrasTerminados = 0, capsTerminados = 0, termDelTodo = 0;
+  var librosConTiempo = 0, sumaTiempoMs = 0;
   libros.forEach(function(l){
     var caps = (l.capitulos || []).filter(function(c){ return palabras(c.texto) > 0; });
     if (!caps.length) return;
@@ -1755,6 +1777,7 @@ function estadisticasBiblioteca(){
       palabrasTerminados += pl;
       capsTerminados += caps.length;
       if (revisarHecho(l)) termDelTodo++;
+      if (l.tiempoEscribiendoMs > 0){ librosConTiempo++; sumaTiempoMs += l.tiempoEscribiendoMs; }
     }
   });
   statsBiblio126 = {
@@ -1765,7 +1788,9 @@ function estadisticasBiblioteca(){
     terminados: termEscritos, palabrasTerminados: palabrasTerminados,
     mediaLibroTerminado: termEscritos ? Math.round(palabrasTerminados / termEscritos) : 0,
     mediaCapituloTerminado: capsTerminados ? Math.round(palabrasTerminados / capsTerminados) : 0,
-    terminadosDelTodo: termDelTodo
+    terminadosDelTodo: termDelTodo,
+    librosConTiempo: librosConTiempo,
+    mediaTiempoLibroMs: librosConTiempo ? Math.round(sumaTiempoMs / librosConTiempo) : 0
   };
   firmaBiblio126 = firma;
   return statsBiblio126;
@@ -1780,8 +1805,36 @@ function pintarBiblioteca126(){
   lineas.push("Media por capítulo: <b>" + fmtNum(s.mediaCapitulo) + "</b> palabras · Media por libro: <b>" + fmtNum(s.mediaLibro) + "</b> palabras.");
   if (s.terminados) lineas.push("Libros terminados de escribir: <b>" + s.terminados + "</b>, con <b>" + fmtNum(s.palabrasTerminados) + "</b> palabras: media de <b>" + fmtNum(s.mediaLibroTerminado) + "</b> palabras por libro terminado y de <b>" + fmtNum(s.mediaCapituloTerminado) + "</b> por capítulo.");
   else lineas.push("Libros terminados de escribir: <b>0</b> todavía.");
+  if (s.librosConTiempo) lineas.push("⏱ Escribir cada libro terminado lleva de media <b>" + fmtDuracionLarga(s.mediaTiempoLibroMs) + "</b> de tiempo de máquina, sumado capítulo a capítulo (contado en " + s.librosConTiempo + (s.librosConTiempo === 1 ? " libro" : " libros") + ").");
+  else if (s.terminados) lineas.push("⏱ El tiempo que tarda en escribirse cada libro se empieza a contar desde esta versión: los ya terminados no lo tienen apuntado.");
   if (s.terminadosDelTodo) lineas.push("Terminados del todo, escritos y revisados: <b>" + s.terminadosDelTodo + "</b>.");
   el.innerHTML = lineas.join("<br>");
+}
+/* v131 · El libro que se está trabajando ahora y cómo va, para el panel. */
+function pintarLibroActual131(){
+  var el = $("pt-libro-actual");
+  if (!el) return;
+  var l = null;
+  var t = trabajoPorMotor.bionic;
+  if (t && t.texto){
+    var m = String(t.texto).match(/«([^»]+)»/);
+    if (m) l = (estado.libros || []).find(function(x){ return (x.titulo || "") === m[1]; }) || null;
+  }
+  if (!l && estado.prioridad) l = (estado.libros || []).find(function(x){ return x.id === estado.prioridad.libroId; }) || null;
+  if (!l){ el.style.display = "none"; el.innerHTML = ""; return; }
+  el.style.display = "";
+  var caps = l.capitulos || [];
+  var conTexto = caps.filter(function(c){ return palabras(c.texto) > 0; }).length;
+  var medidos = caps.filter(function(c){ return palabras(c.texto) > 0 && typeof c.nota === "number"; }).length;
+  var partes = [];
+  if (caps.length) partes.push("<b>" + conTexto + "</b> de <b>" + caps.length + "</b> capítulos escritos");
+  else { var falta = faseQueFalta(l); partes.push(falta ? "en creación: le falta " + (PASOS[falta] ? PASOS[falta].titulo : falta) : "en creación"); }
+  if (conTexto) partes.push("<b>" + fmtNum(palabrasDelLibro(l)) + "</b> palabras");
+  if (caps.length && conTexto < caps.length) partes.push("quedan <b>" + (caps.length - conTexto) + "</b> por escribir");
+  if (medidos) partes.push("revisados <b>" + medidos + "</b> de " + conTexto);
+  var md = mediasDelLibro(l);
+  if (md) partes.push("nota media <b>" + fmtNota(md.nota) + "</b>/5" + (md.olor != null ? " · olor <b>" + md.olor + "</b>/100" : ""));
+  el.innerHTML = "📖 Ahora con «" + esc(l.titulo || "Sin título") + "»: " + partes.join(" · ");
 }
 function pintarPanelTrabajo(){
   if (!estado) return;
@@ -1829,6 +1882,7 @@ function pintarPanelTrabajo(){
   $("pt-sesion").innerHTML = sesionTxt126;
   $("pt-tokens").innerHTML = "Tokens usados: <b>" + fmtNum(sesion.tokens) + "</b>" + (sesion.tokensDelMotor ? " (los cuenta el propio motor)" : " (aprox., calculados por la Máquina)");
   $("pt-tiempo").textContent = sesion.inicio ? ("La sesión de trabajo lleva " + fmtDuracion(Date.now() - sesion.inicio) + ".") : "";
+  pintarLibroActual131();
   pintarBiblioteca126();
 }
 function pintarCartelTrabajo(){
@@ -2048,7 +2102,9 @@ function tarjetaLibro(l){
   var cubierta = l.portada
     ? '<div class="cubierta"><img alt="Portada" src="' + l.portada + '"></div>'
     : '<div class="cubierta" style="background:' + colorCubierta(l) + '"><div class="c-formato">' + esc(f.nombre) + '</div><div class="c-titulo">' + esc(l.titulo || "Sin título") + '</div><div class="c-autor">Iris Alcázar<br>y David Fernández</div></div>';
-  div.innerHTML = cubierta + '<p class="tarjeta-titulo">' + esc(l.titulo || "Sin título") + "</p>";
+  var medias130 = mediasDelLibro(l);
+  var lineaMedias130 = medias130 ? '<p class="tarjeta-medias">Nota media: <b>' + fmtNota(medias130.nota) + "</b>/5" + (medias130.olor != null ? " · Olor a IA: <b>" + medias130.olor + "</b>/100" : "") + "</p>" : "";
+  div.innerHTML = cubierta + '<p class="tarjeta-titulo">' + esc(l.titulo || "Sin título") + "</p>" + lineaMedias130;
   div.title = "Toca para abrir el libro";
   div.addEventListener("click", function(){ abrirLibro(l.id); });
   return div;
@@ -3894,6 +3950,7 @@ async function escribirCapitulo(l, indice, motor){
   if (falta) throw new Error("Candado: a «" + (l.titulo || "Sin título") + "» le falta " + PASOS[falta].titulo + "; no escribo capítulos sin la cadena completa.");
   var cap = l.capitulos[indice];
   var f = FORMATOS[l.formato] || FORMATOS.novela;
+  var t0Tiempo129 = Date.now();
   try { await generarBriefingCapitulo(l, indice, motor); } catch (eBrief) {}
   var texto = await chatLM([
     { role: "system", content: SISTEMA_ESCRITORA },
@@ -3920,6 +3977,7 @@ async function escribirCapitulo(l, indice, motor){
   await actualizarConocimientos(l, indice, motor);
   await actualizarReloj(l, indice, motor);
   guardarEstado();
+  l.tiempoEscribiendoMs = (l.tiempoEscribiendoMs || 0) + (Date.now() - t0Tiempo129);
   registroAnadir("Capítulo " + (indice + 1) + " de «" + (l.titulo || "Sin título") + "» escrito (" + fmtNum(palabras(texto)) + " palabras) y guardado.");
   return true;
 }
@@ -5427,7 +5485,7 @@ function rehacerLibroEntero(l, desdeIdea){
     return nc;
   });
   l.resumenSpoiler = ""; l.mapaCoherencia = ""; l.planReparacion = ""; l.veredictoFinal = ""; l.contraportada = ""; l.lecturaCorrida = "";
-  l.hechosVivos = []; l.promesas = []; l.conocimientos = []; l.reloj = []; l.ampliacionesMinimo = 0; l.minimoAvisado = false; l.revisionFinal = false;
+  l.hechosVivos = []; l.promesas = []; l.conocimientos = []; l.reloj = []; l.ampliacionesMinimo = 0; l.minimoAvisado = false; l.revisionFinal = false; l.tiempoEscribiendoMs = 0;
   delete l.transformarPendiente; delete l.transformarOrden;
   return viejos;
 }
