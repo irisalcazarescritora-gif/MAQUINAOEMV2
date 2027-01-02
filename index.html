@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="maquina-version" content="limpia-v667-2027-01-01">
+<meta name="maquina-version" content="limpia-v668-2027-01-02">
 <title>IRIS</title>
 <link rel="manifest" href="manifest.json">
 <style>
@@ -117,7 +117,7 @@
   <button class="btn btn-principal" id="btn-actualizar">💾 Guardar todo y actualizar ahora</button>
 </div>
 <header>
-  <h1>IRIS <span id="version-titulo">· v667</span></h1>
+  <h1>IRIS <span id="version-titulo">· v668</span></h1>
   <p style="margin:2px 0 0;color:#5a5a5a">La máquina de escribir de Iris Alcázar</p>
   <p id="libro-actual-nombre">Sin libro abierto</p>
   <p id="estado-motor">Motores: sin comprobar</p>
@@ -2639,6 +2639,10 @@ var ultimoIntentoCargaAuto = 0;
 function cargaAutomaticaModelo(motor){
   if (motor !== "bionic") return;
   if (cargandoModelo) return;
+  /* v668: si ya hay una petición en curso, esa misma petición está
+     cargando el modelo que necesita; pedir otra carga a la vez solo
+     estorba (las dos cargas se reparten la memoria y tardan el doble). */
+  if (trabajoActual) return;
   var ahora = Date.now();
   if (ahora - ultimoIntentoCargaAuto < 120000) return;
   ultimoIntentoCargaAuto = ahora;
@@ -2681,16 +2685,22 @@ async function cargarModeloLM(){
       }
     }
     var cargadoOk = false;
-    for (var espera = 0; espera < 16 && !cargadoOk; espera++){
+    /* v668: en Ollama un modelo grande (el 26, el juez de 32) tarda
+       minutos en cargarse, no segundos: la espera corta de antes
+       soltaba el aviso de «no ha cargado» cuando solo era lento. */
+    var esOllama668 = programaMotor("bionic") === "ollama";
+    var esperasMax668 = esOllama668 ? 60 : 16;
+    var esperaMs668 = esOllama668 ? 4000 : ESPERA_CARGA_MS;
+    for (var espera = 0; espera < esperasMax668 && !cargadoOk; espera++){
       try {
         var lista = await modelosDetallados("bionic");
         if (lista.some(function(m){ return m.cargado; })) cargadoOk = true;
       } catch (eL) {}
-      if (!cargadoOk) await new Promise(function(res){ setTimeout(res, ESPERA_CARGA_MS); });
+      if (!cargadoOk) await new Promise(function(res){ setTimeout(res, esperaMs668); });
     }
     if (cargadoOk) registroAnadir("✅ " + nombrePrograma("bionic") + " ya tiene el modelo cargado: la Máquina sigue sola.");
     else registroAnadir(programaMotor("bionic") === "ollama"
-      ? "⚠ Ollama no ha cargado el modelo desde aquí. Ábrelo tú en la ventana de Ollama (un chat con ese modelo) y la Máquina lo detecta sola."
+      ? "⏳ Ollama está tardando en cargar el modelo (es grande y va despacio): no toques nada, la propia petición de la Máquina lo termina de cargar y sigo sola."
       : "⚠ LM Studio no ha cargado el modelo desde aquí (su versión puede no dejarlo por la red). Cárgalo a mano en LM Studio: Biblioteca → el modelo → cargar.");
     await comprobarSaludMotores(true);
   } finally {
